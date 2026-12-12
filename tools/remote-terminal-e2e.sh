@@ -325,12 +325,13 @@ fi
 # time (90th percentile) is compared, with room for its noise.
 sleep 2
 pid_before=$(adb shell pidof $PKG | tr -d '\r')
-adb logcat -c
+# A mark in the log instead of logcat -c, which this emulator does not always empty.
+adb shell log -t OMBackground "e2e-mark-back"
 adb shell input keyevent KEYCODE_HOME; sleep 1
 adb shell am start -W -n "$MAIN" >/dev/null 2>&1; sleep 2
 pid_after=$(adb shell pidof $PKG | tr -d '\r')
 gfx_bg=$(gfx_scroll)
-againlog=$(adb logcat -d -s OMBackground | sed 's/.*OMBackground *: //' | tr -d '\r')
+againlog=$(adb logcat -d -s OMBackground | sed 's/.*OMBackground *: //' | tr -d '\r' | sed '1,/^e2e-mark-back/d')
 [ -n "$againlog" ] && log "$(printf '%s' "$againlog" | sed 's/^/      back: /')"
 reprocessed=$(printf '%s' "$againlog" | grep -c "^processed ")
 redecoded=$(printf '%s' "$againlog" | grep -c "^loaded ")
@@ -338,7 +339,8 @@ allowed=0; [ "$pid_before" != "$pid_after" ] && allowed=1
 log "      pid $pid_before -> $pid_after; gfxinfo while scrolling: $gfx_plain without, $gfx_bg with the background"
 pp=$(printf '%s' "$gfx_plain" | sed -n 's/.*p90=\([0-9]*\)ms.*/\1/p')
 pb=$(printf '%s' "$gfx_bg" | sed -n 's/.*p90=\([0-9]*\)ms.*/\1/p')
-if [ "$reprocessed" = 0 ] && [ "$redecoded" -le "$allowed" ] && [ -n "$pb" ] && [ -n "$pp" ] \
+marked=$(adb logcat -d -s OMBackground | grep -c "e2e-mark-back")
+if [ "$marked" -ge 1 ] && [ "$reprocessed" = 0 ] && [ "$redecoded" -le "$allowed" ] && [ -n "$pb" ] && [ -n "$pp" ] \
     && [ "$pb" -le $((pp * 3 / 2 + 16)) ]; then
     pass "coming back redoes nothing and scrolling over the picture keeps its pace (p90 $pp ms -> $pb ms)"
 else
