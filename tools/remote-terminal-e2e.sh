@@ -354,8 +354,14 @@ done
 rpos=""
 if [ -n "$bpos" ]; then
     read -r bx by <<< "$bpos"
-    adb shell input swipe $((tw / 2)) $by $((tw / 2)) $((th / 4)) 400; sleep 1
-    rpos=$(find_text "Restore default background" "Restaurar fondo por defecto")
+    # Slow drags from the middle of the list (a drag that starts on the navigation bar may pull
+    # the notification shade down), until the rows under the picture are on screen.
+    for _ in 1 2 3 4; do
+        rpos=$(find_text "Restore default background" "Restaurar fondo por defecto") && [ "$rpos" != "0 0" ] && break
+        rpos=""
+        adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 3)) 900; sleep 1
+    done
+    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
 fi
 shot 00g_custom_background_settings
 if [ -n "$rpos" ] && find_text "Darken background" "Oscurecer el fondo" >/dev/null \
@@ -9340,9 +9346,10 @@ fi
 # Settings › About held for 7 s: the vault's settings, after the password.
 adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 apos=""
-for _ in $(seq 1 25); do
+for _ in $(seq 1 45); do
     # A row laid out below the screen has bounds [0,0][0,0]: keep scrolling until it is visible.
     apos=$(find_text "About" "Información") && [ "$apos" != "0 0" ] && break
+    apos=""
     adb shell input swipe 360 1150 360 350 250; sleep 1
 done
 if [ -n "$apos" ]; then
@@ -9374,9 +9381,10 @@ adb shell mv /sdcard/Android/.omdata /sdcard/.omdata
 adb logcat -c
 adb shell am start -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 apos=""
-for _ in $(seq 1 25); do
+for _ in $(seq 1 45); do
     # A row laid out below the screen has bounds [0,0][0,0]: keep scrolling until it is visible.
     apos=$(find_text "About" "Información") && [ "$apos" != "0 0" ] && break
+    apos=""
     adb shell input swipe 360 1150 360 350 250; sleep 1
 done
 [ -n "$apos" ] && { adb shell input swipe $apos $apos 7600; sleep 2; }
