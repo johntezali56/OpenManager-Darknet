@@ -76,7 +76,7 @@ object ArchiveReader {
                     break
                 }
                 entries[parentPath] = createDirectoryEntry(parentPath.toString())
-                implicit += parentPath
+                implicit.add(parentPath)
                 path = parentPath
             }
         }
