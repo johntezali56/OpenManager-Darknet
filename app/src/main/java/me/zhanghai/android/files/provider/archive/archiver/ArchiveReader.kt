@@ -81,8 +81,9 @@ object ArchiveReader {
             }
         }
         // A folder the archive has no entry for (APKEditor writes none) showed 1970: it takes the
-        // time of its newest entry, as 7-Zip and MT Manager show it.
-        val times = newestChildTimes(implicit - rootPath, { it.nameCount }, { tree[it] }) {
+        // time of its newest entry, as 7-Zip and MT Manager show it. filter, not `- rootPath`: a
+        // Path is an Iterable, so minus would iterate its names (ArchivePath does not support it).
+        val times = newestChildTimes(implicit.filter { it != rootPath }, { it.nameCount }, { tree[it] }) {
             entries[it]?.lastModifiedTime
         }
         for ((path, time) in times) {
