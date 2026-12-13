@@ -2657,7 +2657,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
     }
 
-    private companion object {
+    internal companion object {
+        // Constants are internal for the unit tests (TextEditorHardFilesTest).
         // Above this size word wrap is laid out in the background.
         const val LONG_TEXT_CHARS = 100_000
         // Lines over 10 KB (minified JSON/JS): no coloring and sora's basic display mode.
