@@ -170,6 +170,7 @@ import me.zhanghai.android.files.util.createViewIntent
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.extraPathList
 import me.zhanghai.android.files.util.fadeToVisibilityUnsafe
+import me.zhanghai.android.files.util.fadeInUnsafe
 import me.zhanghai.android.files.util.getDimensionDp
 import me.zhanghai.android.files.util.getQuantityString
 import me.zhanghai.android.files.util.hasSw600Dp
@@ -1682,7 +1683,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }
         val hiddenOnly = stateful is Success && isHiddenOnly(files)
-        binding.emptyView.fadeToVisibilityUnsafe(stateful is Success && (!hasFiles || hiddenOnly))
+        showEmptyView(stateful is Success && (!hasFiles || hiddenOnly))
         if (files != null) {
             updateAdapterFileList(restoreStateAndHighlight = stateful is Success)
         } else {
@@ -2290,6 +2291,21 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         files != null && files.isNotEmpty() && !Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat &&
             !viewModel.searchState.isSearching && files.all { it.isHidden }
 
+    /**
+     * "No files" fades in, but goes at once: fading out, it was drawn over the list of the folder
+     * the panel went back to (Telegram, AldyHK: "it's flickering"). MT Manager does not fade it.
+     */
+    private fun showEmptyView(visible: Boolean) {
+        val emptyView = binding.emptyView
+        if (visible) {
+            emptyView.fadeInUnsafe()
+        } else {
+            emptyView.animate().cancel()
+            emptyView.alpha = 0f
+            emptyView.visibility = View.INVISIBLE
+        }
+    }
+
     private fun updateHiddenOnlyHint(files: List<FileItem>, showHidden: Boolean, isSearching: Boolean) {
         val hiddenCount = if (!showHidden && !isSearching && isHiddenOnly(files)) files.size else 0
         val emptyView = binding.emptyView as? android.widget.TextView ?: return
@@ -2302,7 +2318,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             emptyView.isClickable = false
             emptyView.setOnClickListener(null)
             // Hidden files are shown now (or the folder changed): the hint goes away.
-            emptyView.fadeToVisibilityUnsafe(files.isEmpty())
+            showEmptyView(files.isEmpty())
         }
     }
 
