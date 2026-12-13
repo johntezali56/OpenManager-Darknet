@@ -128,6 +128,18 @@ class ArchiveEditEntriesTest {
     }
 
     @Test
+    fun aFolderWithoutItsOwnEntryTakesItsNewestTime() {
+        // After a rewrite "z/" and "z/sub/" have no entry: they used to show 1970.
+        val t = { millis: Long -> java8.nio.file.attribute.FileTime.fromMillis(millis) }
+        val tree = mapOf("z" to listOf("z/sub", "z/a.txt"), "z/sub" to listOf("z/sub/b.txt"), "empty" to emptyList())
+        val files = mapOf("z/a.txt" to t(1_000), "z/sub/b.txt" to t(5_000))
+        val times = me.zhanghai.android.files.provider.archive.archiver.ArchiveReader.newestChildTimes(
+            listOf("z", "z/sub", "empty"), { it.count { c -> c == '/' } }, { tree[it] }, { files[it] }
+        )
+        assertEquals(mapOf("z" to t(5_000), "z/sub" to t(5_000)), times)
+    }
+
+    @Test
     fun theUiOffersTheEditsAndTheSignature() {
         val main = File("src/main").takeIf { it.isDirectory } ?: File("app/src/main")
         val fragment = File(main, "java/me/zhanghai/android/files/filelist/FileListFragment.kt").readText()

@@ -61,6 +61,7 @@ object ArchiveReader {
         entries.getOrPut(rootPath) { createDirectoryEntry("") }
         val tree = mutableMapOf<Path, MutableList<Path>>()
         tree[rootPath] = mutableListOf()
+        val implicit = mutableSetOf<Path>()
         val paths = entries.keys.toList()
         for (path in paths) {
             var path = path
@@ -75,10 +76,41 @@ object ArchiveReader {
                     break
                 }
                 entries[parentPath] = createDirectoryEntry(parentPath.toString())
+                implicit += parentPath
                 path = parentPath
             }
         }
+        // A folder the archive has no entry for (APKEditor writes none) showed 1970: it takes the
+        // time of its newest entry, as 7-Zip and MT Manager show it.
+        val times = newestChildTimes(implicit - rootPath, { it.nameCount }, { tree[it] }) {
+            entries[it]?.lastModifiedTime
+        }
+        for ((path, time) in times) {
+            entries[path] = ReadArchive.Entry(
+                entries[path]!!.name, false, time, null, null, PosixFileType.DIRECTORY, 0, null,
+                null, PosixFileMode.DIRECTORY_DEFAULT, null
+            )
+        }
         return entries to tree
+    }
+
+    /**
+     * The newest time among the children of each of [directories], deepest first so a folder
+     * inside another counts with the time it just got. Folders with no dated child are left out.
+     */
+    internal fun <K> newestChildTimes(
+        directories: Collection<K>,
+        depth: (K) -> Int,
+        children: (K) -> List<K>?,
+        time: (K) -> FileTime?
+    ): Map<K, FileTime> {
+        val result = mutableMapOf<K, FileTime>()
+        for (directory in directories.sortedByDescending(depth)) {
+            val newest = children(directory).orEmpty().mapNotNull { result[it] ?: time(it) }.maxOrNull()
+                ?: continue
+            result[directory] = newest
+        }
+        return result
     }
 
     private fun createDirectoryEntry(name: String): ReadArchive.Entry {
