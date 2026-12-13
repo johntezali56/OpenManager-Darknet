@@ -106,8 +106,9 @@ object ArchiveReader {
     ): Map<K, FileTime> {
         val result = mutableMapOf<K, FileTime>()
         for (directory in directories.sortedByDescending(depth)) {
-            val newest = children(directory).orEmpty().mapNotNull { result[it] ?: time(it) }.maxOrNull()
-                ?: continue
+            // By millis: retrofile's FileTime.compareTo throws UnsupportedOperationException.
+            val newest = children(directory).orEmpty().mapNotNull { result[it] ?: time(it) }
+                .maxByOrNull { it.toMillis() } ?: continue
             result[directory] = newest
         }
         return result
