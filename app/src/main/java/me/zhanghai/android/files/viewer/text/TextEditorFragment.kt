@@ -2181,6 +2181,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     private fun describeLoadError(throwable: Throwable): String {
         val ctx = requireContext()
+        if (throwable is TextEditorViewModel.ArchiveGoneException) {
+            return getString(R.string.om_archive_gone_format, throwable.archive.substringAfterLast('/'))
+        }
         return if (throwable is TextEditorViewModel.FileTooLargeException) {
             getString(
                 R.string.om_text_editor_too_large,

@@ -5,6 +5,8 @@
 
 package me.zhanghai.android.files.viewer.text
 
+import me.zhanghai.android.files.provider.archive.isArchiveGone
+import me.zhanghai.android.files.provider.archive.outermostArchiveFile
 import android.content.Context
 import android.os.Parcelable
 import androidx.lifecycle.ViewModel
@@ -197,6 +199,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         try {
             val partial = isPartial.value
             val (bytes, size, modTime) = runInterruptible(Dispatchers.IO) {
+                // Inside an archive deleted meanwhile (from the other panel): the archive's listing
+                // is still in memory, so its sizes are; say what happened, not "too large".
+                if (file.isArchiveGone()) throw ArchiveGoneException(file.outermostArchiveFile.toString())
                 val size = file.size()
                 val modTime = try {
                     if (file.isLinuxPath) file.toFile().lastModified() else file.getLastModifiedTime().toMillis()
@@ -227,11 +232,21 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         } catch (e: CancellationException) {
             e.printStackTrace()
         } catch (e: Exception) {
-            _bytesState.value = _bytesState.value.toError(e)
+            _bytesState.value = _bytesState.value.toError(
+                if (e !is ArchiveGoneException && file.isArchiveGone()) {
+                    ArchiveGoneException(file.outermostArchiveFile.toString())
+                } else {
+                    e
+                }
+            )
         } catch (e: OutOfMemoryError) {
             // Said on screen (with the HEX editor and parts offers) instead of closing the app.
             _bytesState.value = _bytesState.value.toError(
-                FileTooLargeException(fileSize.value.coerceAtLeast(maxFileSize + 1), maxFileSize)
+                if (file.isArchiveGone()) {
+                    ArchiveGoneException(file.outermostArchiveFile.toString())
+                } else {
+                    FileTooLargeException(fileSize.value.coerceAtLeast(maxFileSize + 1), maxFileSize)
+                }
             )
         } catch (e: StackOverflowError) {
             _bytesState.value = _bytesState.value.toError(IOException(e.toString()))
@@ -623,6 +638,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         }
         return head.copyOf(end)
     }
+
+    /** The archive holding the file was deleted or moved (from another panel, another app). */
+    class ArchiveGoneException(val archive: String) : java8.nio.file.NoSuchFileException(archive)
 
     /** The file is bigger than the editor accepts. */
     class FileTooLargeException(val size: Long, val maxSize: Long) :

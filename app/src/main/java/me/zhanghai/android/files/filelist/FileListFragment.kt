@@ -119,6 +119,9 @@ import me.zhanghai.android.files.navigation.NavigationRootMapLiveData
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.archive.existingFolderAboveArchive
+import me.zhanghai.android.files.provider.archive.isArchiveGone
+import me.zhanghai.android.files.provider.archive.outermostArchiveFile
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.compat.pathFileCompat
 import me.zhanghai.android.files.provider.sftp.isSftpRoot
@@ -1073,9 +1076,24 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 ensureNotificationPermission()
             }
         }
+        if (leaveGoneArchive(currentPath)) return
         if (viewModel.fileListLiveData.value is Failure) {
             viewModel.reload()
         }
+    }
+
+    /**
+     * When [path] is inside an archive that is no longer there (deleted or moved, e.g. from the
+     * other panel), tells the user and goes to the nearest folder that still exists. Returns
+     * whether it did.
+     */
+    private fun leaveGoneArchive(path: Path): Boolean {
+        if (!path.isArchivePath || !path.isArchiveGone()) return false
+        val name = try { path.outermostArchiveFile.fileName?.toString() } catch (_: Throwable) { null } ?: ""
+        showToast(getString(R.string.om_archive_gone_format, name))
+        val target = path.existingFolderAboveArchive()
+        if (target != null) navigateTo(target)
+        return true
     }
 
     // Ultra RAM: rows of a hidden explorer (another screen on top, or app in background) are
@@ -1388,6 +1406,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun onFileListChanged(stateful: Stateful<List<FileItem>>) {
+        if (stateful is Failure && leaveGoneArchive(currentPath)) return
         val files = stateful.value
         val isSearching = viewModel.searchState.isSearching
         val isLoading = stateful is Loading
@@ -3015,6 +3034,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun openFile(file: FileItem) {
+        // The archive was deleted or moved meanwhile (from the other panel): say so and leave it,
+        // instead of a misleading error from the viewer.
+        if (leaveGoneArchive(file.path)) return
         if (file.isParentDirectoryItem) {
             navigateUp()
             return
