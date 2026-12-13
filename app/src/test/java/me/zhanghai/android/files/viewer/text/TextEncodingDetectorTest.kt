@@ -36,7 +36,7 @@ class TextEncodingDetectorTest {
     @Test
     fun theReportedFileOpensAsWindows1251() {
         // The first bytes of the file from the report.
-        val head = byteArrayOf(
+        val head = intArrayOf(
             0xC0, 0xED, 0xE5, 0xEA, 0xE4, 0xEE, 0xF2, 0xFB, 0x2E, 0x20, 0xD7, 0xE0, 0xF1, 0xF2, 0xFC, 0x20, 0x31, 0x2E
         ).map { it.toByte() }.toByteArray()
         assertEquals("windows-1251", detect(head).name())
