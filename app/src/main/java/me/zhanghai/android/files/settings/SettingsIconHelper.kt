@@ -383,6 +383,10 @@ object SettingsIconHelper {
                 ChoiceOptionSpec(
                     R.drawable.fileyou_directory_icon, COLOR_INDIGO,
                     subtitle = context.getString(R.string.settings_file_icon_style_opt_5_desc), preserveOriginalColors = true
+                ),
+                ChoiceOptionSpec(
+                    R.drawable.fileduo_directory_icon, COLOR_BLUE,
+                    subtitle = context.getString(R.string.settings_file_icon_style_opt_6_desc), preserveOriginalColors = true
                 )
             )
             "key_ui_icon_style" -> listOf(
@@ -408,9 +412,8 @@ object SettingsIconHelper {
                 )
             )
             "key_launcher_icon" -> listOf(
-                ChoiceOptionSpec(R.drawable.ic_day_mode_24dp, COLOR_CYAN),
-                ChoiceOptionSpec(R.drawable.ic_vector_shapes_24dp, COLOR_AMBER),
-                ChoiceOptionSpec(R.drawable.ic_palette_swatch_24dp, COLOR_BLUE)
+                ChoiceOptionSpec(R.drawable.launcher_default_preview, COLOR_SLATE, preserveOriginalColors = true),
+                ChoiceOptionSpec(R.drawable.launcher_duo_preview, COLOR_BLUE, preserveOriginalColors = true)
             )
             "key_max_lines_file_name" -> listOf(
                 ChoiceOptionSpec(R.drawable.ic_list_dividers_24dp, COLOR_BLUE),

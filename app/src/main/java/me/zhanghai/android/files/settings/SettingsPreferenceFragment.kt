@@ -205,6 +205,13 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
             true
         }
 
+        // 3.5.8: the launcher icon switches the enabled launcher alias.
+        findPreference<androidx.preference.Preference>(getString(R.string.pref_key_launcher_icon))
+            ?.setOnPreferenceChangeListener { _, newValue ->
+                LauncherIcons.apply(requireContext().applicationContext, newValue as? String)
+                true
+            }
+
         findPreference<SwitchPreferenceCompat>(getString(R.string.pref_key_move_to_recycle_bin_on_delete))
             ?.setOnPreferenceChangeListener { _, newValue ->
                 val isEnabled = newValue as Boolean

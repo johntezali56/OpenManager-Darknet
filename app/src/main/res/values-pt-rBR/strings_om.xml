@@ -232,6 +232,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Pastas amarelas e folhas brancas, no estilo do Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Pastas planas em âmbar fosco e arquivos na mesma folha com um selo discreto</string>
     <string name="settings_file_icon_style_opt_5_desc">Pastas planas com as cores do seu papel de parede (Android 12+) e arquivos na mesma folha</string>
+    <string name="settings_file_icon_style_opt_6_desc">Folhas coloridas com pictograma branco, pastas azuis em dois tons (vetorial, nítido em qualquer tamanho)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clássico (padrão)</item>
         <item>3D</item>
@@ -239,6 +240,7 @@
         <item>Área de trabalho</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Ícones do app (barra lateral e botões)</string>
     <string name="settings_custom_background_title">Imagem de fundo</string>
@@ -262,9 +264,8 @@
         <item>Linear</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Fundo claro (adaptável)</item>
-        <item>Rústico</item>
-        <item>Clássico</item>
+        <item>Padrão</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_file_list_size_title">Tamanho da lista de arquivos</string>
     <string-array name="settings_file_list_size_entries">

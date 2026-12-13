@@ -139,10 +139,10 @@
     <!-- MT Manager Appearance Preferences -->
     <string name="pref_key_launcher_icon">key_launcher_icon</string>
     <string name="pref_default_value_launcher_icon">0</string>
+    <!-- 3.5.8: 0 default, 3 Duotone (1 and 2 were never drawn); see LauncherIcons. -->
     <string-array name="pref_entry_values_launcher_icon">
         <item>0</item>
-        <item>1</item>
-        <item>2</item>
+        <item>3</item>
     </string-array>
     <string name="pref_key_file_icon_style">key_file_icon_style</string>
     <string name="pref_default_value_file_icon_style">0</string>
@@ -153,6 +153,7 @@
         <item>3</item>
         <item>4</item>
         <item>5</item>
+        <item>6</item>
     </string-array>
     <string name="pref_key_ui_icon_style">key_ui_icon_style</string>
     <string name="pref_default_value_ui_icon_style">0</string>

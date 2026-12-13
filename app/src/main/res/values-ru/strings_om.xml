@@ -232,6 +232,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Жёлтые папки и белые листы в стиле Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Плоские матовые янтарные папки, файлы на одном листе с небольшим значком</string>
     <string name="settings_file_icon_style_opt_5_desc">Плоские папки в цветах ваших обоев (Android 12+), файлы на одном листе</string>
+    <string name="settings_file_icon_style_opt_6_desc">Цветные листы с белой пиктограммой, двухцветные синие папки (вектор, чёткие в любом размере)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Классический (по умолчанию)</item>
         <item>3D</item>
@@ -239,6 +240,7 @@
         <item>Рабочий стол</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Дуотон</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Значки приложения (боковая панель и кнопки)</string>
     <string name="settings_custom_background_title">Фоновое изображение</string>
@@ -262,9 +264,8 @@
         <item>Линейный</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Светлый фон (адаптивный)</item>
-        <item>Деревенский</item>
-        <item>Классический</item>
+        <item>По умолчанию</item>
+        <item>Дуотон</item>
     </string-array>
     <string name="settings_file_list_size_title">Размер списка файлов</string>
     <string-array name="settings_file_list_size_entries">

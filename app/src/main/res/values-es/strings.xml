@@ -949,6 +949,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Carpetas amarillas y hojas blancas, al estilo de Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Carpetas planas en ámbar mate y archivos en una misma hoja con un badge discreto</string>
     <string name="settings_file_icon_style_opt_5_desc">Carpetas planas con los colores del fondo de pantalla (Android 12+) y archivos en una misma hoja</string>
+    <string name="settings_file_icon_style_opt_6_desc">Hojas de color con pictograma blanco, carpetas azules en dos tonos (vectorial, nítido a cualquier tamaño)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clásico (por defecto)</item>
         <item>3D</item>
@@ -956,6 +957,7 @@
         <item>Escritorio</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Iconos de la app (barra lateral y botones)</string>
     <string name="settings_custom_background_title">Imagen de fondo</string>
@@ -979,9 +981,8 @@
         <item>Lineal</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Fondo claro (adaptativo)</item>
-        <item>Rústico</item>
-        <item>Clásico</item>
+        <item>Predeterminado</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_file_list_size_title">Tamaño de la lista de archivos</string>
     <string-array name="settings_file_list_size_entries">

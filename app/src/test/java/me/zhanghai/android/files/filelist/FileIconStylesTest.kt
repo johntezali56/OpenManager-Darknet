@@ -43,6 +43,11 @@ class FileIconStylesTest {
             assertNotEquals(icon, material)
             assertNotEquals(material, you)
             assertNotEquals(desktop, material)
+            // 3.5.8: Duotone has its own drawables too.
+            val duo = FileIconStyles.styled(icon, FileIconStyles.DUOTONE)
+            assertNotEquals(icon, duo)
+            assertNotEquals(you, duo)
+            assertNotEquals(material, duo)
             assertEquals(icon, FileIconStyles.styled(icon, FileIconStyles.CLASSIC))
             // A styled icon maps to itself (MimeType.iconRes is styled, the list styles it again).
             assertEquals(three, FileIconStyles.styled(three, FileIconStyles.THREE_D))
@@ -61,6 +66,7 @@ class FileIconStylesTest {
         assertEquals(FileIconStyles.DESKTOP, FileIconStyles.parse("3"))
         assertEquals(FileIconStyles.MATERIAL, FileIconStyles.parse("4"))
         assertEquals(FileIconStyles.MATERIAL_YOU, FileIconStyles.parse("5"))
+        assertEquals(FileIconStyles.DUOTONE, FileIconStyles.parse("6"))
     }
 
     @Test
@@ -69,8 +75,8 @@ class FileIconStylesTest {
         val drawable = File(res, "drawable")
         val v24 = File(res, "drawable-v24")
         val styled = drawable.listFiles { f -> f.name.startsWith("file3d_") || f.name.startsWith("filepaper_") || f.name.startsWith("filedesk_") ||
-            f.name.startsWith("filem3_") || f.name.startsWith("fileyou_") }!!
-        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87 + 58)
+            f.name.startsWith("filem3_") || f.name.startsWith("fileyou_") || f.name.startsWith("fileduo_") }!!
+        assertTrue("generated icons missing: ${styled.size}", styled.size >= 87 + 58 + 30)
         for (file in styled) {
             val text = file.readText()
             // minSdk 23: no gradients (aapt:attr) in drawable/, they need API 24.
@@ -99,5 +105,22 @@ class FileIconStylesTest {
         assertTrue(Regex("name=\"om_icon_you_folder\">#").containsMatchIn(base))
         // Material (amber) never depends on the wallpaper.
         assertFalse(File(res, "drawable/filem3_directory_icon.xml").readText().contains("om_icon_you_"))
+    }
+
+    /**
+     * 3.5.8: the Duotone pack is vector only (sharp at every density, nothing to build from raster
+     * sources for F-Droid), and its app icon is a launcher alias with an adaptive icon.
+     */
+    @Test
+    fun duotoneIsAllVectorWithItsOwnLauncherIcon() {
+        val res = res()
+        val duo = File(res, "drawable").listFiles { f -> f.name.startsWith("fileduo_") }!!
+        assertEquals(30, duo.size)
+        for (file in duo) assertTrue(file.name, file.readText().contains("<vector"))
+        assertTrue(res.walkTopDown().none { it.name.startsWith("fileduo_") && !it.name.endsWith(".xml") })
+        assertTrue(File(res, "mipmap-anydpi-v26/launcher_icon_duo.xml").readText().contains("<monochrome"))
+        assertTrue(File(res, "mipmap/launcher_icon_duo.xml").readText().contains("<vector"))
+        val manifest = File(res.parentFile, "AndroidManifest.xml").readText()
+        assertTrue(manifest.contains("android:icon=\"@mipmap/launcher_icon_duo\""))
     }
 }

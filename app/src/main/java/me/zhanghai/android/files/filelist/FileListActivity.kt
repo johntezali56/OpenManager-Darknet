@@ -1014,7 +1014,7 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
-                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5" ->
+                    "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5", "icon_style_6" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
                     "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))

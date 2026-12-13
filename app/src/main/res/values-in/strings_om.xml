@@ -232,6 +232,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Folder kuning dan lembar putih, gaya Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Folder datar kuning matte, file pada satu lembar dengan lencana kecil</string>
     <string name="settings_file_icon_style_opt_5_desc">Folder datar dengan warna wallpaper Anda (Android 12+), file pada satu lembar</string>
+    <string name="settings_file_icon_style_opt_6_desc">Lembar berwarna dengan piktogram putih, folder biru dua warna (vektor, tajam di ukuran apa pun)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Klasik (bawaan)</item>
         <item>3D</item>
@@ -239,6 +240,7 @@
         <item>Desktop</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Ikon aplikasi (bilah samping dan tombol)</string>
     <string name="settings_custom_background_title">Gambar latar</string>
@@ -262,9 +264,8 @@
         <item>Garis</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Latar terang (adaptif)</item>
-        <item>Rustic</item>
-        <item>Klasik</item>
+        <item>Bawaan</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_file_list_size_title">Ukuran daftar file</string>
     <string-array name="settings_file_list_size_entries">

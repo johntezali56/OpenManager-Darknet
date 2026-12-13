@@ -232,6 +232,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Thư mục vàng và trang giấy trắng, phong cách Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Thư mục phẳng màu hổ phách mờ, tệp trên cùng một trang với huy hiệu nhỏ</string>
     <string name="settings_file_icon_style_opt_5_desc">Thư mục phẳng theo màu hình nền (Android 12+), tệp trên cùng một trang</string>
+    <string name="settings_file_icon_style_opt_6_desc">Trang màu với biểu tượng trắng, thư mục xanh hai tông (vector, sắc nét ở mọi kích thước)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Cổ điển (mặc định)</item>
         <item>3D</item>
@@ -239,6 +240,7 @@
         <item>Máy tính</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Hai tông màu</item>
     </string-array>
     <string name="settings_ui_icon_style_title">Biểu tượng ứng dụng (thanh bên và nút)</string>
     <string name="settings_custom_background_title">Ảnh nền</string>
@@ -262,9 +264,8 @@
         <item>Nét mảnh</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Nền sáng (thích ứng)</item>
-        <item>Mộc mạc</item>
-        <item>Cổ điển</item>
+        <item>Mặc định</item>
+        <item>Hai tông màu</item>
     </string-array>
     <string name="settings_file_list_size_title">Cỡ danh sách tệp</string>
     <string-array name="settings_file_list_size_entries">

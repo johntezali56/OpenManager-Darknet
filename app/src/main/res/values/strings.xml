@@ -1054,6 +1054,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Manila folders and white sheets, Windows 11 style</string>
     <string name="settings_file_icon_style_opt_4_desc">Flat matte amber folders, files on one sheet with a small badge</string>
     <string name="settings_file_icon_style_opt_5_desc">Flat folders in your wallpaper colors (Android 12+), files on one sheet</string>
+    <string name="settings_file_icon_style_opt_6_desc">Colored sheets with a white pictogram, two-tone blue folders (vector, sharp at any size)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
@@ -1061,6 +1062,7 @@
         <item>Desktop</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_ui_icon_style_title">App icons (side bar and buttons)</string>
     <string name="settings_custom_background_title">Background image</string>
@@ -1084,9 +1086,8 @@
         <item>Linear</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>Light background (adaptive)</item>
-        <item>Rustic</item>
-        <item>Classic</item>
+        <item>Default</item>
+        <item>Duotone</item>
     </string-array>
     <string name="settings_file_list_size_title">File list size</string>
     <string-array name="settings_file_list_size_entries">

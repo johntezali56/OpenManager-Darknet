@@ -233,6 +233,7 @@
     <string name="settings_file_icon_style_opt_3_desc">黄色文件夹和白色文档，Windows 11 风格</string>
     <string name="settings_file_icon_style_opt_4_desc">扁平哑光琥珀色文件夹，文件使用统一底板并带小标记</string>
     <string name="settings_file_icon_style_opt_5_desc">扁平文件夹跟随壁纸颜色（Android 12+），文件使用统一底板</string>
+    <string name="settings_file_icon_style_opt_6_desc">彩色纸张配白色图标，双色蓝色文件夹（矢量，任意尺寸都清晰）</string>
     <string-array name="settings_file_icon_style_entries">
         <item>经典（默认）</item>
         <item>3D</item>
@@ -240,6 +241,7 @@
         <item>桌面</item>
         <item>Material</item>
         <item>Material You</item>
+        <item>双色</item>
     </string-array>
     <string name="settings_ui_icon_style_title">应用图标（侧边栏和按钮）</string>
     <string name="settings_custom_background_title">背景图片</string>
@@ -263,9 +265,8 @@
         <item>线条</item>
     </string-array>
     <string-array name="settings_launcher_icon_entries">
-        <item>浅色背景（自适应）</item>
-        <item>质朴</item>
-        <item>经典</item>
+        <item>默认</item>
+        <item>双色</item>
     </string-array>
     <string name="settings_file_list_size_title">文件列表大小</string>
     <string-array name="settings_file_list_size_entries">
