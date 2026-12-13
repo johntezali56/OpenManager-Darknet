@@ -53,7 +53,7 @@ class DonationSectionTest {
     fun theDrawablesUseFixedColorsOnly() {
         for (name in donateDrawables) {
             val text = File(res, "drawable/$name.xml").readText()
-            assertFalse("$name refers to a theme attribute", text.contains("\"?"))
+            assertFalse("$name refers to a theme attribute", text.contains("=\"?"))
         }
     }
 
