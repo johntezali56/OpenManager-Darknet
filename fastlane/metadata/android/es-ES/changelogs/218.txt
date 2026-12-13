@@ -1,0 +1,3 @@
+• El editor de texto abre cada archivo en su codificación: los textos rusos en Windows-1251, KOI8-R o CP866 ya no salen con "�" (también UTF-16 y otras páginas de códigos)
+• Ya no parpadea "No hay archivos" al volver de una carpeta vacía
+• Corregido "No se pudo abrir el archivo" en archivos dentro de un APK o ZIP (3.5.8)

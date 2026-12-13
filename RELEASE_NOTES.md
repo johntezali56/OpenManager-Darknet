@@ -1,3 +1,16 @@
+# OpenManager v3.5.9: el editor abre textos rusos (Windows-1251) sin caracteres raros, sin parpadeo al volver de una carpeta vacía y archivos dentro de APK que vuelven a abrirse
+
+### 📝 El editor detecta la codificación del archivo
+- Un `.txt` ruso guardado en **Windows-1251** (lo normal en Windows) se abría como UTF-8 y cada letra salía como "�". Ahora el editor **detecta la codificación al abrir**, como MT Manager: marca BOM, UTF-16 sin marca, UTF-8, el detector ICU de Android (7+) y, para ruso, **Windows-1251, KOI8-R y CP866**.
+- Al guardar se mantiene la misma codificación, y la barra muestra cuál es. Si se elige otra en el menú **Codificación**, esa elección se respeta.
+- Los archivos en UTF-8 o ASCII y los binarios se abren igual que antes.
+
+### ✨ Sin parpadeo al volver de una carpeta vacía
+- Al salir de una carpeta vacía, el icono de "No hay archivos" se desvanecía encima de la lista de la carpeta anterior y parecía un parpadeo. Ahora desaparece al instante y solo se anima al aparecer, igual que en MT Manager. Las transiciones siguen funcionando sin tener que activar el modo rendimiento.
+
+### 🗜️ Archivos dentro de un APK o ZIP
+- En la 3.5.8, abrir un archivo dentro de algunos APK daba "No se pudo abrir el archivo: UnsupportedOperationException". Ya está corregido.
+
 # OpenManager v3.5.8: editar dentro de APK y ZIP, pack de iconos Duotone, comprimidos borrados desde el otro panel y metadatos para F-Droid
 
 ### 🗜️ Editar dentro de un APK o ZIP como en una carpeta
