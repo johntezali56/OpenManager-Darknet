@@ -7,6 +7,7 @@ package me.zhanghai.android.files.vault
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 3.4.8: thumbnails past the black opening, large thumbnails with a quality badge. */
@@ -79,5 +80,18 @@ class VaultViewTest {
         assertEquals(VaultConfig.VIEW_GRID, VaultConfig.nextViewMode(VaultConfig.VIEW_LIST))
         assertEquals(VaultConfig.VIEW_LARGE, VaultConfig.nextViewMode(VaultConfig.VIEW_GRID))
         assertEquals(VaultConfig.VIEW_LIST, VaultConfig.nextViewMode(VaultConfig.VIEW_LARGE))
+    }
+
+    @Test
+    fun theThumbnailCacheIsAShareOfTheHeap() {
+        val mb = 1024L * 1024
+        // About a sixth of the heap (15-20 %).
+        val normal = VaultConfig.thumbCacheBytes(512 * mb, ultraRam = false).toLong()
+        assertTrue(normal in (512 * mb * 15 / 100)..(512 * mb * 20 / 100))
+        // Ultra RAM: much smaller, never past 8 MB.
+        assertEquals(8 * mb, VaultConfig.thumbCacheBytes(512 * mb, ultraRam = true).toLong())
+        assertTrue(VaultConfig.thumbCacheBytes(128 * mb, ultraRam = true) < VaultConfig.thumbCacheBytes(128 * mb, ultraRam = false))
+        // A tiny heap still keeps a screenful.
+        assertEquals(4 * mb, VaultConfig.thumbCacheBytes(16 * mb, ultraRam = true).toLong())
     }
 }

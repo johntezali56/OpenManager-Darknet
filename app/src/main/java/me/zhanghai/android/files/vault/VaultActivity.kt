@@ -74,11 +74,12 @@ class VaultActivity : VaultBaseActivity() {
     private val loadGeneration = AtomicInteger()
 
     /**
-     * Decoded thumbnails by file name, at the size of the view mode's cells (RGB_565): a few
-     * screens' worth, never the whole vault. Emptied when the vault locks.
+     * Decoded thumbnails by file name (the vault id), at the size of the view mode's cells
+     * (RGB_565): about a sixth of the heap, much less with Ultra RAM, never the whole vault.
+     * Emptied when the vault locks.
      */
     private val thumbCache = object : LruCache<String, Bitmap>(
-        if (PerformanceModeManager.isEnabled) 8 * 1024 * 1024 else 24 * 1024 * 1024
+        VaultConfig.thumbCacheBytes(Runtime.getRuntime().maxMemory(), PerformanceModeManager.isEnabled)
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
@@ -101,6 +102,8 @@ class VaultActivity : VaultBaseActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         setTitle(R.string.om_vault_title)
         recyclerView = findViewById(R.id.recyclerView)
+        // A thumbnail arriving must not fade the row out and in.
+        (recyclerView.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
         emptyView = findViewById(R.id.emptyView)
         fab = findViewById(R.id.fab)
         progressView = findViewById(R.id.progressView)
@@ -236,6 +239,7 @@ class VaultActivity : VaultBaseActivity() {
         thumbCache.evictAll()
         synchronized(thumbLoading) { thumbLoading.clear() }
         items.clear()
+        stableIds.clear()
         adapter.notifyDataSetChanged()
     }
 
@@ -275,17 +279,31 @@ class VaultActivity : VaultBaseActivity() {
         }
     }
 
-    /** Shows [item]'s thumbnail in [holder]: from [thumbCache], or decoded in the background. */
+    /**
+     * Shows [item]'s thumbnail in [holder]. A cached one is set at once, in this frame: no
+     * placeholder, no thread, no read or decryption. Otherwise the placeholder shows while it is
+     * decoded in the background; the row's previous decode is cancelled if it has not started (the
+     * row now shows another video), and the result goes only to the row still bound to it.
+     */
     private fun bindThumbnail(holder: Holder, item: Item) {
         val key = item.file.name
+        if (holder.boundName != key) cancelThumbnail(holder)
         holder.boundName = key
         val cached = thumbCache.get(key)
-        holder.thumbnail.setImageBitmap(cached)
-        if (cached != null) return
+        if (cached != null) {
+            if (holder.shownBitmap !== cached) {
+                holder.thumbnail.setImageBitmap(cached)
+                holder.shownBitmap = cached
+            }
+            return
+        }
+        holder.thumbnail.setImageBitmap(null)
+        holder.shownBitmap = null
         synchronized(thumbLoading) { if (!thumbLoading.add(key)) return }
         val generation = loadGeneration.get()
         val cellPx = thumbCellPx
-        thumbDecoder.execute {
+        holder.thumbKey = key
+        holder.thumbJob = thumbDecoder.submit(Runnable {
             val bitmap = try {
                 if (generation != loadGeneration.get() || !VaultSession.isUnlocked) null
                 else VaultSession.open(item.file).let { ref ->
@@ -303,7 +321,16 @@ class VaultActivity : VaultBaseActivity() {
                 if (generation != loadGeneration.get() || bitmap == null) return@runOnUiThread
                 showThumbnail(key, bitmap)
             }
-        }
+        })
+    }
+
+    /** Drops [holder]'s pending decode if it has not started yet (a started one finishes). */
+    private fun cancelThumbnail(holder: Holder) {
+        val job = holder.thumbJob ?: return
+        val key = holder.thumbKey
+        holder.thumbJob = null
+        holder.thumbKey = null
+        if (job.cancel(false) && key != null) synchronized(thumbLoading) { thumbLoading.remove(key) }
     }
 
     /** Keeps [bitmap] as [key]'s thumbnail and puts it in the row showing it, if any. */
@@ -311,7 +338,14 @@ class VaultActivity : VaultBaseActivity() {
         thumbCache.put(key, bitmap)
         for (i in 0 until recyclerView.childCount) {
             val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? Holder ?: continue
-            if (holder.boundName == key) holder.thumbnail.setImageBitmap(bitmap)
+            if (holder.boundName == key) {
+                holder.thumbnail.setImageBitmap(bitmap)
+                holder.shownBitmap = bitmap
+                if (holder.thumbKey == key) {
+                    holder.thumbJob = null
+                    holder.thumbKey = null
+                }
+            }
         }
     }
 
@@ -551,8 +585,23 @@ class VaultActivity : VaultBaseActivity() {
             .show()
     }
 
+    /** A stable id per video (its file name), so a refreshed list rebinds rows in place. */
+    private val stableIds = HashMap<String, Long>()
+
     private inner class Adapter : RecyclerView.Adapter<Holder>() {
+        init {
+            setHasStableIds(true)
+        }
+
         override fun getItemCount(): Int = items.size
+
+        override fun getItemId(position: Int): Long =
+            stableIds.getOrPut(items[position].file.name) { stableIds.size.toLong() }
+
+        override fun onViewRecycled(holder: Holder) {
+            cancelThumbnail(holder)
+            holder.boundName = null
+        }
 
         override fun getItemViewType(position: Int): Int = viewMode
 
@@ -599,6 +648,10 @@ class VaultActivity : VaultBaseActivity() {
         val duration: TextView? = view.findViewById(R.id.duration)
         val quality: TextView? = view.findViewById(R.id.quality)
         var boundName: String? = null
+        /** The bitmap set in [thumbnail] (a cached one is not set again on a rebind). */
+        var shownBitmap: Bitmap? = null
+        var thumbJob: java.util.concurrent.Future<*>? = null
+        var thumbKey: String? = null
     }
 
     companion object {

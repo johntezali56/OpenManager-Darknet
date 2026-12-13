@@ -262,6 +262,15 @@ object VaultConfig {
     /** The bigger thumbnail of [om4], when it was taken again past its room inside. */
     fun thumbFile(om4: File): File = File(File(om4.parentFile, THUMB_DIR), om4.name)
 
+    /**
+     * Bytes kept for decoded thumbnails: about 1/6 (16.7 %) of the app's heap, so scrolling back
+     * shows them at once; with Ultra RAM 1/24, at most 8 MB. Never under 4 MB (a screenful).
+     */
+    fun thumbCacheBytes(maxHeap: Long, ultraRam: Boolean): Int {
+        val share = if (ultraRam) (maxHeap / 24).coerceAtMost(8L * 1024 * 1024) else maxHeap / 6
+        return share.coerceIn(4L * 1024 * 1024, Int.MAX_VALUE.toLong()).toInt()
+    }
+
     /** The power-of-two sample size that keeps a [width] px picture at least [cellPx] wide. */
     fun thumbSampleSize(width: Int, cellPx: Int): Int {
         var sample = 1
