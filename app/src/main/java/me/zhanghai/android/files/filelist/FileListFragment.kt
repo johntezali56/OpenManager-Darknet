@@ -181,6 +181,7 @@ import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.util.viewModels
 import me.zhanghai.android.files.util.withChooser
 import android.provider.DocumentsContract
+import me.zhanghai.android.files.util.createDocumentsUiViewDirectoryIntent
 import android.widget.Button
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
@@ -285,13 +286,86 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             val treeUri = uri.asDocumentTreeUriOrNull()
             if (treeUri != null) {
                 val isObb = pendingSafIsObb
-                val name = if (isObb) "Android/obb" else "Android/data"
+                val docId = try { treeUri.documentId } catch (_: Exception) { null }
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMAndroidData", "picker returned $docId obb=$isObb")
+                }
+                val rel = AndroidDataTrees.relativeOf(docId, isObb)
+                if (rel == null) {
+                    // Android 11+ no longer lets the picker grant Android/data or obb: it hands
+                    // back another folder (Download). Never keep that one as Android/data.
+                    try {
+                        requireContext().contentResolver.releasePersistableUriPermission(uri, flags)
+                    } catch (_: Exception) {
+                    }
+                    showAndroidDataPickerRefused(isObb, AndroidDataTrees.shownName(docId))
+                    return@registerForActivityResult
+                }
+                val base = if (isObb) "Android/obb" else "Android/data"
+                val name = if (rel.isEmpty()) base else "$base/$rel"
                 val documentTree = DocumentTree(null, name, treeUri)
                 Storages.addOrReplace(documentTree)
                 navigateTo(documentTree.path)
                 showToast(getString(R.string.saf_permission_granted_format, name))
             }
         }
+    }
+
+    /**
+     * Android 10 and older: Android/data and obb are plain folders for an app with the storage
+     * permission (as in MT, NP and apktool M). True when [path] can be listed directly.
+     */
+    private fun isDirectlyReadable(path: Path): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return false
+        val file = (path as? me.zhanghai.android.files.provider.linux.LinuxPath)?.toFile() ?: return false
+        return try { file.list() != null } catch (_: Exception) { false }
+    }
+
+    /** Shizuku gives full access to Android/data without root: start it, or say how. */
+    private fun useShizukuForAndroidData(path: Path) {
+        val open = {
+            if (Settings.ROOT_STRATEGY.valueCompat != RootStrategy.ALWAYS) {
+                Settings.ROOT_STRATEGY.putValue(RootStrategy.AUTOMATIC)
+            }
+            navigateTo(path)
+        }
+        if (ShizukuManager.ready()) {
+            open()
+            return
+        }
+        val activity = activity ?: return
+        me.zhanghai.android.files.settings.ShizukuDiagnosis.show(activity) {
+            if (isAdded && ShizukuManager.ready()) open()
+        }
+    }
+
+    /** Opens Android/data (or obb) in the system file manager, as the "system storage" shortcuts do. */
+    private fun openAndroidDataInSystemFiles(isObb: Boolean) {
+        val documentUri = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", AndroidDataTrees.rootDocId(isObb)
+        )
+        val intent = documentUri.createDocumentsUiViewDirectoryIntent()
+        try {
+            startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                // Without the DocumentsUI package set: some phones ship it under another name.
+                startActivity(intent.setPackage(null))
+            } catch (e2: Exception) {
+                showToast(R.string.activity_not_found)
+            }
+        }
+    }
+
+    private fun showAndroidDataPickerRefused(isObb: Boolean, returned: String) {
+        val path = Paths.get(if (isObb) "/storage/emulated/0/Android/obb" else "/storage/emulated/0/Android/data")
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(if (isObb) R.string.android_obb_permission_title else R.string.android_data_permission_title)
+            .setMessage(getString(R.string.om_android_data_picker_refused_format, returned, if (isObb) "Android/obb" else "Android/data"))
+            .setPositiveButton(R.string.action_use_shizuku) { _, _ -> useShizukuForAndroidData(path) }
+            .setNeutralButton(R.string.om_android_data_open_system_files) { _, _ -> openAndroidDataInSystemFiles(isObb) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun isAndroidData(path: Path): Boolean {
@@ -325,25 +399,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             pathStr.substring(idx + marker.length).trimStart('/')
         } else ""
 
-        val tree = storages.filterIsInstance<DocumentTree>().firstOrNull { t ->
-            val uriStr = t.uri.value.toString()
-            val customName = t.customName ?: ""
-            if (isData) {
-                uriStr.contains("Android%2Fdata", ignoreCase = true) ||
-                uriStr.contains("Android:data", ignoreCase = true) ||
-                customName.contains("Android/data", ignoreCase = true)
-            } else {
-                uriStr.contains("Android%2Fobb", ignoreCase = true) ||
-                uriStr.contains("Android:obb", ignoreCase = true) ||
-                customName.contains("Android/obb", ignoreCase = true)
-            }
-        } ?: return null
+        val trees = storages.filterIsInstance<DocumentTree>()
+        fun docIdOf(t: DocumentTree): String? = try { t.uri.documentId } catch (_: Exception) { null }
+        // Older versions saved the picker's fallback (Download) under the name "Android/data":
+        // drop those, they opened Download/<package> instead of the package's folder.
+        for (bad in trees.filter { AndroidDataTrees.isMislabeled(it.customName, docIdOf(it)) }) {
+            Storages.remove(bad)
+        }
+        val (tree, rest) = AndroidDataTrees.pick(trees, ::docIdOf, subPathStr, isObb) ?: return null
 
-        val targetPath = if (subPathStr.isEmpty()) {
+        val targetPath = if (rest.isEmpty()) {
             tree.path
         } else {
             try {
-                tree.path.resolve(subPathStr)
+                tree.path.resolve(rest)
             } catch (e: Exception) {
                 tree.path
             }
@@ -408,15 +477,23 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val isObb = isAndroidObb(path)
         val builder = MaterialAlertDialogBuilder(requireContext())
             .setTitle(if (isObb) R.string.android_obb_permission_title else R.string.android_data_permission_title)
-            .setMessage(if (isObb) R.string.android_obb_permission_message else R.string.android_data_permission_message)
-            .setPositiveButton(R.string.grant_permission) { _, _ ->
-                launchSafPermissionForAndroidDataOrObb(path)
+            .setMessage(getString(R.string.om_android_data_no_root_message_format, if (isObb) "Android/obb" else "Android/data"))
+            .setPositiveButton(R.string.action_use_shizuku) { _, _ ->
+                useShizukuForAndroidData(path)
             }
             .setNegativeButton(android.R.string.cancel, null)
         if (LibSuFileServiceLauncher.isSuAvailable()) {
             builder.setNeutralButton(R.string.action_retry_root) { _, _ ->
                 retryWithRoot()
             }
+        } else {
+            // The folder grant still works on some phones (Android 11-12, a few vendor pickers).
+            builder.setNeutralButton(R.string.om_android_data_try_folder_grant) { _, _ ->
+                launchSafPermissionForAndroidDataOrObb(path)
+            }
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d("OMAndroidData", "no-root dialog for $path")
         }
         builder.show()
     }
@@ -1391,7 +1468,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             binding.directoryProgressBar.visibility = View.GONE
         }
         val isFailureWithoutFiles = stateful is Failure && !hasFiles
-        val isAndroidDataOrObbCurrent = isAndroidDataOrObb(currentPath) && !currentPath.isDocumentPath
+        val isAndroidDataOrObbCurrent = isAndroidDataOrObb(currentPath) && !currentPath.isDocumentPath && !isDirectlyReadable(currentPath)
 
         // Show error layout for any inaccessible directory without files (includes back and home buttons)
         binding.layoutError.fadeToVisibilityUnsafe(isFailureWithoutFiles)
@@ -2838,6 +2915,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
 
+        if (pasteState.copy && copyIntoArchiveIfPossible(validFiles.map { it.path }, targetDirectory)) {
+            viewModel.clearPasteState()
+            return
+        }
+
         if (!canWriteTo(targetDirectory)) {
             val msgRes = if (targetDirectory.isArchivePath) {
                 R.string.om_err_paste_into_archive
@@ -2984,6 +3066,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         if (file.attributes.isDirectory) {
+            if (isAndroidDataOrObb(file.path) && !file.path.isDocumentPath && isDirectlyReadable(file.path)) {
+                if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                    android.util.Log.d("OMAndroidData", "direct ${file.path}")
+                }
+                navigateTo(file.path)
+                return
+            }
             if (isAndroidDataOrObb(file.path) && !file.path.isDocumentPath) {
                 val match = findMatchingDocumentTree(file.path)
                 if (match != null) {
@@ -3640,6 +3729,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
 
+        if (copyIntoArchiveIfPossible(validFiles.map { it.path }, targetDirectory)) {
+            viewModel.selectFiles(files, false)
+            return
+        }
+
         if (!canWriteTo(targetDirectory)) {
             val msgRes = if (targetDirectory.isArchivePath) {
                 R.string.om_err_copy_into_archive
@@ -3659,6 +3753,70 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
         FileJobService.copy(makePathListForJob(fileItemSetOf(validFiles)), targetDirectory, requireContext())
         viewModel.selectFiles(files, false)
+    }
+
+    /**
+     * Copy into a folder of a ZIP, APK, JAR or AAR (MT Manager does it; user report a612): the
+     * archive is rewritten with the new entries, then an APK is offered for signing. False when
+     * [target] is not such a folder, so the caller goes on as before.
+     */
+    fun copyIntoArchiveIfPossible(sources: List<Path>, target: Path): Boolean {
+        if (!target.isArchivePath ||
+            !me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(target)) {
+            return false
+        }
+        if (sources.isEmpty()) return true
+        val context = requireContext().applicationContext
+        val archiveName = try { target.archiveFile.fileName.toString() } catch (_: Exception) { "?" }
+        if (sources.any { it.isArchivePath && it.archiveFile == target.archiveFile }) {
+            showToast(R.string.om_err_copy_into_archive)
+            return true
+        }
+        showToast(getString(R.string.om_archive_adding_format, sources.size, archiveName))
+        val host = activity as? FileListActivity
+        val lifecycleScopeOwner = viewLifecycleOwner
+        lifecycleScopeOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    me.zhanghai.android.files.provider.archive.ArchiveWriteBack.addFiles(context, target, sources)
+                }
+            }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.i(
+                    "OMArchiveAdd",
+                    result.fold(
+                        { "Added ${it.names.joinToString(",")} into ${it.archive.name} apk=${it.isApk}" },
+                        { "Failed into $archiveName: $it" }
+                    )
+                )
+            }
+            result.onSuccess { added ->
+                if (isAdded) reload()
+                host?.let { activity ->
+                    if (!activity.isFinishing) {
+                        runCatching { activity.getOppositeFragment(this@FileListFragment).reload() }
+                    }
+                }
+                val activity = activity ?: return@onSuccess
+                if (added.isApk) {
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.om_archive_saved_apk_title)
+                        .setMessage(getString(R.string.om_archive_added_apk_message, added.names.size, added.archive.name))
+                        .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                            ApkSignerHelper.signApk(activity, Paths.get(added.archive.absolutePath))
+                        }
+                        .setNegativeButton(R.string.close, null)
+                        .show()
+                } else {
+                    showToast(getString(R.string.om_archive_added_format, added.names.size, added.archive.name))
+                }
+            }.onFailure { error ->
+                if (isAdded) {
+                    showToast(getString(R.string.om_archive_add_failed_format, archiveName, error.message ?: error.javaClass.simpleName))
+                }
+            }
+        }
+        return true
     }
 
     fun moveFilesTo(files: FileItemSet, targetDirectory: Path) {

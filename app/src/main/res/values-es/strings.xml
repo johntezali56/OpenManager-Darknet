@@ -3973,4 +3973,12 @@
     <string name="om_update_frequency_weekly">Cada semana</string>
     <string name="om_update_frequency_never">Nunca (desactivado)</string>
     <string name="om_update_frequency_summary">%1$s. Mantén pulsado «Buscar actualizaciones» para cambiar cada cuánto.</string>
+    <string name="om_android_data_no_root_message_format">Android 11 y posteriores bloquean %1$s para las apps sin root. Shizuku (gratis, sin root: se inicia con la depuración inalámbrica) da a OpenManager acceso completo, como en MT Manager. En algunos teléfonos el permiso de carpeta del sistema aún funciona; en las versiones nuevas de Android solo ofrece Download.</string>
+    <string name="om_android_data_try_folder_grant">Probar permiso de carpeta</string>
+    <string name="om_android_data_picker_refused_format">El selector del sistema devolvió la carpeta “%1$s” en vez de %2$s: esta versión de Android ya no deja abrirla a las apps sin root. Usa Shizuku (no necesita root), o abre %2$s en la app Archivos del sistema para copiar lo que necesites a Download.</string>
+    <string name="om_android_data_open_system_files">Archivos del sistema</string>
+    <string name="om_archive_adding_format">Añadiendo %1$d elemento(s) a %2$s…</string>
+    <string name="om_archive_added_format">%1$d archivo(s) añadido(s) a %2$s</string>
+    <string name="om_archive_added_apk_message">%1$d archivo(s) añadido(s) a %2$s. Su firma ya no coincide: fírmalo para instalarlo.</string>
+    <string name="om_archive_add_failed_format">No se pudo añadir a %1$s: %2$s</string>
 </resources>

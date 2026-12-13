@@ -4077,4 +4077,12 @@
     <string name="om_update_frequency_weekly">Every week</string>
     <string name="om_update_frequency_never">Never (off)</string>
     <string name="om_update_frequency_summary">%1$s. Hold “Check for updates” to change how often.</string>
+    <string name="om_android_data_no_root_message_format">Android 11 and newer block %1$s for apps without root. Shizuku (free, no root: it starts over Wireless debugging) gives OpenManager full access, as in MT Manager. On some phones the system folder grant still works; on newer Android versions it only offers Download.</string>
+    <string name="om_android_data_try_folder_grant">Try folder grant</string>
+    <string name="om_android_data_picker_refused_format">The system picker gave the folder “%1$s” instead of %2$s: this Android version no longer lets apps without root open it. Use Shizuku (no root needed), or open %2$s in the system Files app to copy what you need to Download.</string>
+    <string name="om_android_data_open_system_files">System Files app</string>
+    <string name="om_archive_adding_format">Adding %1$d item(s) into %2$s…</string>
+    <string name="om_archive_added_format">%1$d file(s) added into %2$s</string>
+    <string name="om_archive_added_apk_message">%1$d file(s) added into %2$s. Its signature no longer matches: sign it to install it.</string>
+    <string name="om_archive_add_failed_format">Could not add into %1$s: %2$s</string>
 </resources>

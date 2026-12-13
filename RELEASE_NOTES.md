@@ -1,3 +1,16 @@
+# OpenManager v3.5.5: Android/data sin root (Android 10 directo, Shizuku en 11+) y copiar dentro de APK/ZIP
+
+### 📂 Android/data y Android/obb sin root
+- **Android 10 y anteriores: Android/data y Android/obb se abren directamente**, como en MT, NP Manager o apktool M, sin root, sin Shizuku y sin pedir permiso de carpeta. Antes OpenManager pedía el permiso del sistema aunque no hiciera falta.
+- **Arreglado (Android 11–16): «Ruta no encontrada» en `Download/<paquete>`**. En las versiones nuevas de Android, el selector del sistema ya no deja elegir Android/data y devuelve otra carpeta (Download). OpenManager la guardaba como si fuera Android/data, así que al entrar en un paquete abría `Download/<paquete>`. Ahora se comprueba qué carpeta devolvió el selector: si no es Android/data (u obb), no se guarda y se explica por qué.
+- Los permisos mal guardados por versiones anteriores **se borran solos**.
+- **Diálogo más claro sin root**: propone **Shizuku** (gratis y sin root; si no está instalado o activo, el diagnóstico de Shizuku te guía paso a paso). El permiso de carpeta del sistema sigue disponible como «Probar permiso de carpeta» para los teléfonos donde aún funciona. Si el selector se niega, hay un botón para abrir Android/data en la app **Archivos del sistema** y copiar a Download lo que necesites.
+
+### 🗜️ Copiar y pegar dentro de APK, ZIP, JAR y AAR
+- **Ahora se puede copiar un archivo o una carpeta dentro de una carpeta de un APK/ZIP** (por ejemplo, `index.android.bundle` a `assets/`), como en MT Manager: con «Copiar al otro panel» o con copiar y pegar. Antes salía «No se puede copiar en un archivo comprimido».
+- Solo cambian las entradas añadidas; el resto del archivo queda igual (mismos bytes y misma compresión). En un APK, `resources.arsc` y las librerías `.so` nuevas se guardan sin comprimir y alineadas, como exige Android.
+- Un archivo con el mismo nombre se reemplaza. En un APK, al terminar se ofrece **firmarlo**, porque su firma ya no coincide.
+
 # OpenManager v3.5.4: fondo personalizado, huella directa en la bóveda, miniaturas nítidas y menú lateral compacto
 
 ### 🖼️ Fondo personalizado

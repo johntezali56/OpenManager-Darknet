@@ -8,10 +8,13 @@ package me.zhanghai.android.files.provider.archive
 import android.content.Context
 import com.reandroid.apk.ApkModule
 import com.reandroid.archive.ByteInputSource
+import com.reandroid.archive.FileInputSource
 import com.reandroid.archive.writer.ZipAligner
+import java8.nio.file.Files
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.AxmlDecoder
 import me.zhanghai.android.files.filelist.XmlCompiler
+import me.zhanghai.android.files.provider.linux.LinuxPath
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.File
 import java.io.IOException
@@ -114,5 +117,101 @@ object ArchiveWriteBack {
         }
         runCatching { path.archiveRefresh() }
         return Result(archive, name, isApk, compiled)
+    }
+
+    data class AddResult(val archive: File, val names: List<String>, val isApk: Boolean)
+
+    /**
+     * Zip method for a new entry: an APK keeps resources.arsc and native libraries stored (Android
+     * maps them in place: targetSdk 30+ refuses a compressed resources.arsc), the rest deflated.
+     */
+    fun methodFor(name: String, isApk: Boolean): Int =
+        if (isApk && (name == "resources.arsc" || (name.startsWith("lib/") && name.endsWith(".so")))) {
+            ZipEntry.STORED
+        } else {
+            ZipEntry.DEFLATED
+        }
+
+    /** The entry names [sources] get inside [targetDir]: folders walked, "dir/sub/file". */
+    fun entryNamesFor(targetDir: Path, sources: List<Path>): List<Pair<Path, String>> {
+        val prefix = entryName(targetDir).trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        val out = mutableListOf<Pair<Path, String>>()
+        fun walk(src: Path, name: String) {
+            if (Files.isDirectory(src)) {
+                Files.newDirectoryStream(src).use { children ->
+                    for (child in children) walk(child, "$name/${child.fileName}")
+                }
+            } else {
+                out += src to name
+            }
+        }
+        for (source in sources) walk(source, prefix + source.fileName.toString())
+        return out
+    }
+
+    /**
+     * Copies files and folders into a folder of a ZIP-family archive, as MT Manager does (user
+     * report a612: copying index.android.bundle into an APK's assets was refused). An entry with
+     * the same name is replaced and keeps its compression; the other entries stay as they are.
+     */
+    @Throws(IOException::class)
+    fun addFiles(context: Context, targetDir: Path, sources: List<Path>): AddResult {
+        if (!isSupported(targetDir)) throw IOException("not inside a ZIP, APK, JAR or AAR")
+        val archive = targetDir.archiveFile.toFile()
+        val isApk = archive.extension.equals("apk", true)
+        val entries = entryNamesFor(targetDir, sources)
+        val module = ApkModule.loadApkFile(archive)
+        val copies = mutableListOf<File>()
+        val temp = try {
+            File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
+        } catch (_: IOException) {
+            File.createTempFile("archive_", ".om-tmp", context.cacheDir)
+        }
+        try {
+            val map = module.zipEntryMap
+            for ((src, name) in entries) {
+                // A readable local file is read in place while writing; anything else (root only,
+                // another archive, a server) is copied to the cache first.
+                val local = (src as? LinuxPath)?.toFile()?.takeIf { it.isFile && it.canRead() }
+                val file = local ?: File.createTempFile("add_", ".om-tmp", context.cacheDir).also { copy ->
+                    copies += copy
+                    Files.newInputStream(src).use { input -> copy.outputStream().use { input.copyTo(it) } }
+                }
+                val old = map.getInputSource(name)
+                val source = FileInputSource(file, name)
+                source.method = old?.method ?: methodFor(name, isApk)
+                map.add(source)
+            }
+            if (isApk) runCatching { module.setApkSignatureBlock(null) }
+            module.createApkFileWriter(temp).use { writer ->
+                writer.zipAligner = if (isApk) {
+                    ZipAligner.apkAligner().apply {
+                        clearFileAlignment()
+                        setDefaultAlignment(4)
+                        setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
+                    }
+                } else {
+                    ZipAligner.noAlignment()
+                }
+                writer.write()
+            }
+        } catch (t: Throwable) {
+            temp.delete()
+            throw if (t is IOException) t else IOException(t.message ?: t.javaClass.simpleName, t)
+        } finally {
+            runCatching { module.close() }
+            for (copy in copies) copy.delete()
+        }
+        if (temp.parentFile == archive.parentFile) {
+            if (!temp.renameTo(archive)) {
+                temp.copyTo(archive, overwrite = true)
+                temp.delete()
+            }
+        } else {
+            temp.copyTo(archive, overwrite = true)
+            temp.delete()
+        }
+        runCatching { targetDir.archiveRefresh() }
+        return AddResult(archive, entries.map { it.second }, isApk)
     }
 }

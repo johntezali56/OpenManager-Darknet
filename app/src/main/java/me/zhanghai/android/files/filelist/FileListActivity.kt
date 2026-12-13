@@ -673,6 +673,25 @@ class FileListActivity : AppActivity() {
                     .putExtra(me.zhanghai.android.files.webaccess.WebAccessActivity.EXTRA_START, true)
             )
             "shizuku_diag" -> me.zhanghai.android.files.settings.ShizukuDiagnosis.show(this)
+            "archive_add" -> Thread {
+                // a612: a file copied from one panel into a folder of an APK open in the other.
+                val dir = java.io.File("/sdcard/om_arc").apply { deleteRecursively(); mkdirs() }
+                val apk = java.io.File(dir, "app.apk")
+                java.io.File(applicationInfo.sourceDir).copyTo(apk, overwrite = true)
+                val bundle = java.io.File(dir, "index.android.bundle")
+                bundle.writeText("var omAdded = 1;\n".repeat(200))
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    val target = java8.nio.file.Paths.get(apk.path).createArchiveRootPath().resolve("assets")
+                    fragmentA.navigateTo(target)
+                    fragmentB.navigateTo(java8.nio.file.Paths.get(dir.path))
+                    window.decorView.postDelayed({
+                        if (!isFinishing && !isDestroyed) {
+                            fragmentA.copyIntoArchiveIfPossible(listOf(java8.nio.file.Paths.get(bundle.path)), target)
+                        }
+                    }, 3000)
+                }
+            }.start()
             "script_dfroot" -> Thread {
                 // The group's storage-only script and an obfuscated one that deletes from /system,
                 // through the same checks a root run under DFRoot goes through.
@@ -999,7 +1018,8 @@ class FileListActivity : AppActivity() {
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
                     "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4" ->
                         Settings.UI_ICON_STYLE.putValue(action.takeLast(1))
-                    "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot" ->
+                    "batch_rename", "compare_files", "web_access", "compare_dex", "shizuku_diag", "script_dfroot",
+                    "archive_add" ->
                         handleToolsDemo(action)
                     "update_cooldown_expire" ->
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).edit()
@@ -2461,7 +2481,8 @@ class FileListActivity : AppActivity() {
                     Toast.makeText(this, R.string.om_sec_cannot_write_sys_part, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                if (!activeFragment.canWriteTo(opposite.currentPath)) {
+                if (!activeFragment.canWriteTo(opposite.currentPath) &&
+                    !me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(opposite.currentPath)) {
                     val msgRes = if (opposite.currentPath.isArchivePath) {
                         R.string.om_err_copy_into_archive
                     } else {

@@ -594,4 +594,12 @@
     <string name="about_base_project_note">Dựa trên Material Files của Hai Zhang (GPL-3.0)</string>
     <string name="om_text_editor_backup_on_save">Sao lưu khi lưu</string>
     <string name="om_text_editor_backup_on_save_summary">Giữ phiên bản trước dưới dạng tên.bak cạnh tệp</string>
+    <string name="om_android_data_no_root_message_format">Android 11 trở lên chặn %1$s với ứng dụng không có root. Shizuku (miễn phí, không cần root: khởi động qua Gỡ lỗi không dây) cho OpenManager toàn quyền truy cập, như MT Manager. Trên một số điện thoại, quyền thư mục của hệ thống vẫn hoạt động; ở các bản Android mới nó chỉ đưa ra Download.</string>
+    <string name="om_android_data_try_folder_grant">Thử quyền thư mục</string>
+    <string name="om_android_data_picker_refused_format">Trình chọn của hệ thống trả về thư mục “%1$s” thay vì %2$s: phiên bản Android này không còn cho ứng dụng không có root mở nó. Hãy dùng Shizuku (không cần root), hoặc mở %2$s trong ứng dụng Files của hệ thống để sao chép những gì cần vào Download.</string>
+    <string name="om_android_data_open_system_files">Ứng dụng Files hệ thống</string>
+    <string name="om_archive_adding_format">Đang thêm %1$d mục vào %2$s…</string>
+    <string name="om_archive_added_format">Đã thêm %1$d tệp vào %2$s</string>
+    <string name="om_archive_added_apk_message">Đã thêm %1$d tệp vào %2$s. Chữ ký không còn khớp: hãy ký để cài đặt.</string>
+    <string name="om_archive_add_failed_format">Không thể thêm vào %1$s: %2$s</string>
 </resources>

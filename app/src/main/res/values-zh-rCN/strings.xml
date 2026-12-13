@@ -692,4 +692,12 @@
     <string name="about_base_project_note">基于 Hai Zhang 的 Material Files（GPL-3.0）</string>
     <string name="om_text_editor_backup_on_save">保存时备份</string>
     <string name="om_text_editor_backup_on_save_summary">在文件旁将上一版本保存为 文件名.bak</string>
+    <string name="om_android_data_no_root_message_format">Android 11 及更高版本禁止无 root 的应用访问 %1$s。Shizuku（免费、无需 root，通过无线调试启动）可让 OpenManager 完全访问，与 MT 管理器相同。部分手机仍可使用系统文件夹授权；较新的 Android 版本只会提供 Download。</string>
+    <string name="om_android_data_try_folder_grant">尝试文件夹授权</string>
+    <string name="om_android_data_picker_refused_format">系统选择器返回了文件夹“%1$s”，而不是 %2$s：此 Android 版本已不允许无 root 的应用打开它。请使用 Shizuku（无需 root），或在系统“文件”应用中打开 %2$s，把需要的内容复制到 Download。</string>
+    <string name="om_android_data_open_system_files">系统文件应用</string>
+    <string name="om_archive_adding_format">正在向 %2$s 添加 %1$d 项…</string>
+    <string name="om_archive_added_format">已向 %2$s 添加 %1$d 个文件</string>
+    <string name="om_archive_added_apk_message">已向 %2$s 添加 %1$d 个文件。其签名已不匹配：请签名后再安装。</string>
+    <string name="om_archive_add_failed_format">无法添加到 %1$s：%2$s</string>
 </resources>

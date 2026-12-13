@@ -2729,6 +2729,82 @@ for spec in "png:image/png:19_image" "txt:text/plain:20_text"; do
     fi
 done
 
+log "=== Copy into an APK: a file from the other panel goes into its assets, then signing is offered (a612) ==="
+adb shell input keyevent KEYCODE_HOME; sleep 1
+timeout 10 adb shell log -t OMArchiveAdd "e2e-mark-archive-add"
+demo archive_add
+added=""
+for _ in $(seq 1 90); do
+    added=$(timeout 10 adb logcat -d -s OMArchiveAdd 2>/dev/null | sed '1,/e2e-mark-archive-add/d' | grep -E "Added|Failed" | tail -1 | sed 's/.*OMArchiveAdd *: //')
+    [ -n "$added" ] && break
+    sleep 1
+done
+sleep 2
+shot 33_archive_add_sign_offer
+offer=no
+find_text "Sign" "SIGN" "Firmar" "FIRMAR" >/dev/null && offer=yes
+if pos=$(find_text "Close" "CLOSE" "Cerrar" "CERRAR"); then adb shell input tap $pos; sleep 3; fi
+shot 34_archive_add_listing
+find_text "index.android.bundle" >/dev/null
+listed=$(grep -o 'text="index.android.bundle"' "$OUT/ui.xml" 2>/dev/null | wc -l | tr -d ' ')
+timeout 120 adb pull /sdcard/om_arc/app.apk "$OUT/arc_after.apk" >/dev/null 2>&1 || true
+timeout 30 adb pull /sdcard/om_arc/index.android.bundle "$OUT/arc_bundle" >/dev/null 2>&1 || true
+inside=$(python3 - "$APK" "$OUT/arc_after.apk" "$OUT/arc_bundle" <<'PY'
+import sys, zipfile
+try:
+    a, b = zipfile.ZipFile(sys.argv[1]), zipfile.ZipFile(sys.argv[2])
+except Exception as e:
+    print("unreadable %s" % e); sys.exit()
+want = open(sys.argv[3], "rb").read()
+name = "assets/index.android.bundle"
+if name not in b.namelist():
+    print("missing"); sys.exit()
+signing = lambda n: n.startswith("META-INF/")
+na = {i.filename for i in a.infolist() if not signing(i.filename)}
+nb = {i.filename for i in b.infolist() if not signing(i.filename)} - {name}
+changed = [n for n in na & nb if a.read(n) != b.read(n)]
+arsc = b.getinfo("resources.arsc").compress_type if "resources.arsc" in b.namelist() else -1
+print("ok" if b.read(name) == want and na == nb and not changed and arsc == 0 else
+      "differ same=%s others=%s changed=%s arsc_method=%s" % (b.read(name) == want, sorted(na ^ nb)[:5], changed[:5], arsc))
+PY
+)
+log "      add: ${added:-nothing logged} · sign offer: $offer · listed in both panels: $listed · APK: $inside"
+if printf '%s' "$added" | grep -q "^Added assets/index.android.bundle into app.apk apk=true" \
+    && [ "$offer" = yes ] && [ "${listed:-0}" -ge 2 ] && [ "$inside" = ok ]; then
+    pass "a file copied into an APK's folder is added to it, the other entries untouched, and signing is offered"
+else
+    fail "copy into an APK: '${added:-none}', sign offer $offer, listed $listed, APK $inside (see 33/34)"
+fi
+adb shell rm -rf /sdcard/om_arc
+
+log "=== Android 10: Android/data opens directly, no root and no folder grant (a618, a619) ==="
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -le 29 ]; then
+    adb shell mkdir -p /sdcard/Android/data/aaa.om.probe
+    adb shell "echo probe > /sdcard/Android/data/aaa.om.probe/om_ad_probe.txt"
+    timeout 10 adb shell log -t OMAndroidData "e2e-mark-android-data"
+    timeout 30 adb shell am start -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/Android" >/dev/null 2>&1
+    sleep 4
+    shot 35_android_folder
+    if pos=$(wait_text 15 "data"); then adb shell input tap $pos; sleep 3; fi
+    shot 36_android_data_direct
+    how=$(timeout 10 adb logcat -d -s OMAndroidData 2>/dev/null | sed '1,/e2e-mark-android-data/d' | grep -E "direct|no-root dialog|picker" | tail -1 | sed 's/.*OMAndroidData *: //')
+    if pos=$(wait_text 15 "aaa.om.probe"); then adb shell input tap $pos; sleep 3; fi
+    seen=no
+    wait_text 15 "om_ad_probe.txt" >/dev/null && seen=yes
+    shot 37_android_data_inside
+    log "      tap on data: ${how:-nothing logged} · file inside another package's folder listed: $seen"
+    if printf '%s' "$how" | grep -q "^direct " && [ "$seen" = yes ]; then
+        pass "Android/data opens as a plain folder on Android 10 and shows another package's files"
+    else
+        fail "Android/data on Android 10: '${how:-none}', file listed $seen (see 35-37)"
+    fi
+    adb shell rm -rf /sdcard/Android/data/aaa.om.probe
+    adb shell input keyevent KEYCODE_HOME; sleep 1
+else
+    log "SKIP  Android/data direct access is only possible up to Android 10"
+fi
+
 log "=== Batch rename: pattern with counter, live preview, nothing else touched ==="
 adb shell input keyevent KEYCODE_HOME; sleep 1
 demo batch_rename

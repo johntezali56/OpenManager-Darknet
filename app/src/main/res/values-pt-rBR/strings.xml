@@ -755,4 +755,12 @@
     <string name="about_base_project_note">Baseado no Material Files de Hai Zhang (GPL-3.0)</string>
     <string name="om_text_editor_backup_on_save">Backup ao salvar</string>
     <string name="om_text_editor_backup_on_save_summary">Mantém a versão anterior como nome.bak ao lado do arquivo</string>
+    <string name="om_android_data_no_root_message_format">O Android 11 e mais recentes bloqueiam %1$s para apps sem root. O Shizuku (grátis, sem root: inicia pela depuração sem fio) dá ao OpenManager acesso completo, como no MT Manager. Em alguns celulares a permissão de pasta do sistema ainda funciona; nas versões novas do Android ela só oferece Download.</string>
+    <string name="om_android_data_try_folder_grant">Tentar permissão de pasta</string>
+    <string name="om_android_data_picker_refused_format">O seletor do sistema devolveu a pasta “%1$s” em vez de %2$s: esta versão do Android não deixa mais apps sem root abri-la. Use o Shizuku (não precisa de root) ou abra %2$s no app Arquivos do sistema para copiar o que precisar para Download.</string>
+    <string name="om_android_data_open_system_files">Arquivos do sistema</string>
+    <string name="om_archive_adding_format">Adicionando %1$d item(ns) em %2$s…</string>
+    <string name="om_archive_added_format">%1$d arquivo(s) adicionado(s) em %2$s</string>
+    <string name="om_archive_added_apk_message">%1$d arquivo(s) adicionado(s) em %2$s. A assinatura não confere mais: assine para instalar.</string>
+    <string name="om_archive_add_failed_format">Não foi possível adicionar em %1$s: %2$s</string>
 </resources>

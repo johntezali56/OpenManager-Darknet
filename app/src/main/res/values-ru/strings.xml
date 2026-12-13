@@ -786,4 +786,12 @@
     <string name="about_base_project_note">Основано на Material Files от Hai Zhang (GPL-3.0)</string>
     <string name="om_text_editor_backup_on_save">Резервная копия при сохранении</string>
     <string name="om_text_editor_backup_on_save_summary">Сохранять прежнюю версию рядом с файлом как имя.bak</string>
+    <string name="om_android_data_no_root_message_format">Android 11 и новее закрывают %1$s для приложений без root. Shizuku (бесплатно, без root: запускается через отладку по Wi-Fi) даёт OpenManager полный доступ, как в MT Manager. На некоторых телефонах системный доступ к папке ещё работает; в новых версиях Android он предлагает только Download.</string>
+    <string name="om_android_data_try_folder_grant">Доступ к папке</string>
+    <string name="om_android_data_picker_refused_format">Системный выбор папки вернул «%1$s» вместо %2$s: эта версия Android больше не даёт открыть её приложениям без root. Используйте Shizuku (root не нужен) или откройте %2$s в системном приложении «Файлы», чтобы скопировать нужное в Download.</string>
+    <string name="om_android_data_open_system_files">Системные «Файлы»</string>
+    <string name="om_archive_adding_format">Добавление элементов (%1$d) в %2$s…</string>
+    <string name="om_archive_added_format">Добавлено файлов в %2$s: %1$d</string>
+    <string name="om_archive_added_apk_message">Добавлено файлов в %2$s: %1$d. Подпись больше не совпадает: подпишите APK, чтобы установить его.</string>
+    <string name="om_archive_add_failed_format">Не удалось добавить в %1$s: %2$s</string>
 </resources>
