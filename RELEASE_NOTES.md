@@ -1,7 +1,7 @@
 # OpenManager v3.5.9: el editor abre textos rusos (Windows-1251) sin caracteres raros, sin parpadeo al volver de una carpeta vacía y archivos dentro de APK que vuelven a abrirse
 
 ### 📝 El editor detecta la codificación del archivo
-- Un `.txt` ruso guardado en **Windows-1251** (lo normal en Windows) se abría como UTF-8 y cada letra salía como "�". Ahora el editor **detecta la codificación al abrir**, como MT Manager: marca BOM, UTF-16 sin marca, UTF-8, el detector ICU de Android (7+) y, para ruso, **Windows-1251, KOI8-R y CP866**.
+- Un `.txt` ruso guardado en **Windows-1251** (lo normal en Windows) se abría como UTF-8 y cada letra salía como "�". Ahora el editor **detecta la codificación al abrir**, como MT Manager: marca BOM, UTF-16 sin marca, UTF-8, ruso en **Windows-1251, KOI8-R o CP866**, chino en **GB18030/GBK** y texto occidental en **Windows-1252** (é, ñ, ü).
 - Al guardar se mantiene la misma codificación, y la barra muestra cuál es. Si se elige otra en el menú **Codificación**, esa elección se respeta.
 - Los archivos en UTF-8 o ASCII y los binarios se abren igual que antes.
 
