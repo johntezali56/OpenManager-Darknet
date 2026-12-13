@@ -66,7 +66,7 @@ def build():
 
 # The app icon of the pack (Settings > Appearance > Launcher icon > Duotone): the same folder in
 # white on a two-tone blue tile, two panes on its front for the dual-panel explorer. 108 grid
-# (adaptive icon), the folder scaled 2.2x about the center so it stays inside the 66 dp safe zone.
+# (adaptive icon), the folder scaled 2.5x about the center so it stays inside the 66 dp safe zone.
 FOLDER_BACK_PATH = ("M4,4 H9.2 A1.2,1.2 0 0 1 10.05,4.35 L11.7,6 H20 A2,2 0 0 1 22,8 V18 A2,2 0 0 1 20,20 H4 "
                     "A2,2 0 0 1 2,18 V6 A2,2 0 0 1 4,4 Z")
 FOLDER_FRONT_PATH = "M2,9.6 A1.6,1.6 0 0 1 3.6,8 H20.4 A1.6,1.6 0 0 1 22,9.6 V18 A2,2 0 0 1 20,20 H4 A2,2 0 0 1 2,18 Z"
@@ -91,8 +91,8 @@ def path(d, color, alpha=None, even_odd=False):
 
 
 def folder_group(inner):
-    return ('    <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27.6" '
-            'android:translateY="27.6">\n%s    </group>\n' % inner)
+    return ('    <group android:scaleX="2.5" android:scaleY="2.5" android:translateX="24" '
+            'android:translateY="24">\n%s    </group>\n' % inner)
 
 
 def launcher_files():
