@@ -349,9 +349,12 @@ fi
 # Settings: the darkening and blur sliders and Restore default background are there with a picture.
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 bpos=""
+# The Appearance chip brings its section up; quick flings used to fly past the picture's row
+# to the end of Settings on the slow emulator, so the rest is slow drags.
+if cpos=$(find_text "Appearance" "Apariencia"); then adb shell input tap $cpos; sleep 2; fi
 for _ in $(seq 1 25); do
     bpos=$(find_text "Background image" "Imagen de fondo") && break
-    adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 4)) 250; sleep 1
+    adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 3)) 900; sleep 1
 done
 rpos=""
 if [ -n "$bpos" ]; then
