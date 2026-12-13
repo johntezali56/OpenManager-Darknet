@@ -220,7 +220,13 @@ read -r tw th <<< "$(adb shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9]*\)x
 adb shell am start -W -n $PKG/me.zhanghai.android.files.settings.SettingsActivity >/dev/null 2>&1; sleep 3
 cpos=""
 for _ in $(seq 1 25); do
-    cpos=$(find_text "Check for updates" "Buscar actualizaciones") && break
+    if cpos=$(find_text "Check for updates" "Buscar actualizaciones"); then
+        # Found under the navigation bar (last row of the list): the hold would land on the bar.
+        [ "${cpos#* }" -lt $((th * 85 / 100)) ] && break
+        cpos=""
+        timeout 10 adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 2)) 400; sleep 1
+        continue
+    fi
     adb shell input swipe $((tw / 2)) $((th * 3 / 4)) $((tw / 2)) $((th / 4)) 250; sleep 1
 done
 if [ -n "$cpos" ]; then
