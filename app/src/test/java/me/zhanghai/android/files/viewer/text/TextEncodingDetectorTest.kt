@@ -31,7 +31,7 @@ class TextEncodingDetectorTest {
         - Не знаю, милочка, что с ним и делать?! Сорок лет мужику - а ведёт себя как ребёнок.
     """.trimIndent().replace("\n", "\r\n")
 
-    private fun detect(bytes: ByteArray): Charset = TextEncodingDetector.detect(bytes, useIcu = false)
+    private fun detect(bytes: ByteArray): Charset = TextEncodingDetector.detect(bytes)
 
     @Test
     fun theReportedFileOpensAsWindows1251() {
@@ -73,9 +73,17 @@ class TextEncodingDetectorTest {
     }
 
     @Test
-    fun latinAndBinaryAreNotTakenForRussian() {
+    fun chineseInGb18030() {
+        val chinese = "这是一个用于测试的中文文本文件，里面有很多汉字。我们希望编辑器能够正确地显示它们。"
+        assertEquals("GB18030", detect(chinese.toByteArray(Charset.forName("GB18030"))).name())
+        // And Russian is not taken for Chinese.
+        assertEquals("windows-1251", detect(russian.toByteArray(Charset.forName("windows-1251"))).name())
+    }
+
+    @Test
+    fun westernTextAndBinary() {
         val french = "Le cœur a ses raisons que la raison ne connaît point. Où est la bibliothèque? Déjà vu, très élégant."
-        assertEquals(StandardCharsets.UTF_8, detect(french.toByteArray(Charset.forName("windows-1252"))))
+        assertEquals("windows-1252", detect(french.toByteArray(Charset.forName("windows-1252"))).name())
         val binary = ByteArray(4096) { (it * 31 + 7).toByte() }
         assertEquals(StandardCharsets.UTF_8, detect(binary))
     }

@@ -5,22 +5,23 @@
 
 package me.zhanghai.android.files.viewer.text
 
-import android.os.Build
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
 /**
  * The encoding a text file opens with (3.5.9, Telegram, Valknut_077: a Russian .txt in
  * Windows-1251 opened as UTF-8 showed only "�", where MT Manager shows the text). In order:
- * a byte order mark, UTF-16 without a mark, valid UTF-8 (plain ASCII too), then ICU's detector
- * (Android 7+) for the legacy code pages, else a Cyrillic guess (Windows-1251, KOI8-R, CP866).
- * Binary bytes, or anything unsure, stay UTF-8 as before.
+ * a byte order mark, UTF-16 without a mark, valid UTF-8 (plain ASCII too), Russian (Windows-1251,
+ * KOI8-R, CP866), Chinese (GB18030), then Western text (Windows-1252). Binary bytes, or anything
+ * unsure, stay UTF-8 as before. (Android's ICU does not make its CharsetDetector public.)
  */
 internal object TextEncodingDetector {
     private const val SAMPLE_SIZE = 256 * 1024
-    private const val MIN_ICU_CONFIDENCE = 25
 
-    fun detect(bytes: ByteArray, useIcu: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N): Charset {
+    fun detect(bytes: ByteArray): Charset {
         bom(bytes)?.let { return it }
         val size = minOf(bytes.size, SAMPLE_SIZE)
         if (size == 0) return StandardCharsets.UTF_8
@@ -29,10 +30,9 @@ internal object TextEncodingDetector {
         if (looksUtf8(bytes, size, truncated = size < bytes.size)) return StandardCharsets.UTF_8
         // NUL bytes that are not UTF-16: a binary file, shown as before.
         for (i in 0 until size) if (bytes[i] == 0.toByte()) return StandardCharsets.UTF_8
-        if (useIcu) {
-            runCatching { icu(bytes, size) }.getOrNull()?.let { return it }
-        }
-        return cyrillic(bytes, size) ?: StandardCharsets.UTF_8
+        cyrillic(bytes, size)?.let { return it }
+        chinese(bytes, size, truncated = size < bytes.size)?.let { return it }
+        return western(bytes, size) ?: StandardCharsets.UTF_8
     }
 
     private fun bom(b: ByteArray): Charset? {
@@ -111,31 +111,6 @@ internal object TextEncodingDetector {
         }
     }
 
-    private fun icu(b: ByteArray, size: Int): Charset? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return null
-        val detector = android.icu.text.CharsetDetector()
-        detector.setText(if (size == b.size) b else b.copyOf(size))
-        for (match in detector.detectAll() ?: return null) {
-            if (match.confidence < MIN_ICU_CONFIDENCE) break
-            val name = match.name ?: continue
-            if (name.equals("UTF-8", true)) return StandardCharsets.UTF_8
-            // ISO-8859-1 by ICU is Windows-1252 in practice (and its superset: “ ” – € …).
-            val charset = charsetOrNull(if (name.equals("ISO-8859-1", true)) "windows-1252" else name)
-                ?: continue
-            // A Russian file in a Latin code page is the old bug again: let the Cyrillic guess
-            // overrule ICU when it is sure.
-            cyrillic(b, size)?.let { if (!isCyrillic(charset)) return it }
-            return charset
-        }
-        return null
-    }
-
-    private fun isCyrillic(charset: Charset): Boolean =
-        charset.name().let {
-            it.equals("windows-1251", true) || it.equals("KOI8-R", true) || it.equals("KOI8-U", true) ||
-                it.equals("IBM866", true) || it.equals("ISO-8859-5", true)
-        }
-
     /**
      * Russian text in one of the three usual code pages, told apart by its lowercase letters: they
      * are most of any running text, and each code page puts them elsewhere. Null when no code
@@ -148,10 +123,12 @@ internal object TextEncodingDetector {
         var koi8 = 0
         var cp866 = 0
         var latin = 0
+        var spaces = 0
         for (i in 0 until size) {
             val c = b[i].toInt() and 0xFF
             if (c < 0x80) {
                 if (c in 0x41..0x5A || c in 0x61..0x7A) latin++
+                if (c == 0x20 || c == 0x0A) spaces++
                 continue
             }
             high++
@@ -162,6 +139,8 @@ internal object TextEncodingDetector {
         // Accented Latin (é, à, ü in Windows-1252) sits where Cyrillic lowercase does, but it is a
         // few letters among many ASCII ones; Russian text is mostly high bytes.
         if (high < 4 || high * 2 < latin) return null
+        // Russian words are a few letters between spaces; Chinese (GBK) has none.
+        if (high >= 40 && spaces * 15 < high) return null
         val best = maxOf(cp1251, koi8, cp866)
         if (best * 10 < high * 6) return null
         return when (best) {
@@ -170,6 +149,55 @@ internal object TextEncodingDetector {
             else -> charsetOrNull("IBM866")
         }
     }
+
+    /**
+     * Chinese text in GB18030 (GBK, GB2312): most bytes high, and all of them read as GB18030
+     * without an error. Russian has been ruled out before.
+     */
+    private fun chinese(b: ByteArray, size: Int, truncated: Boolean): Charset? {
+        var high = 0
+        for (i in 0 until size) if (b[i] < 0) high++
+        if (high < 4 || high * 3 < size) return null
+        val charset = charsetOrNull("GB18030") ?: return null
+        // A sample cut in the middle of a character: leave out its last byte or three.
+        var end = size
+        val tries = if (truncated) 4 else 1
+        repeat(tries) {
+            if (decodesStrictly(b, end, charset)) return charset
+            end--
+        }
+        return null
+    }
+
+    /**
+     * Western text in Windows-1252 (é, ñ, ü, “ ”, €): a few high bytes among many ASCII letters,
+     * none of them unused in that code page.
+     */
+    private fun western(b: ByteArray, size: Int): Charset? {
+        var high = 0
+        var latin = 0
+        for (i in 0 until size) {
+            val c = b[i].toInt() and 0xFF
+            when {
+                c in 0x41..0x5A || c in 0x61..0x7A -> latin++
+                c == 0x81 || c == 0x8D || c == 0x8F || c == 0x90 || c == 0x9D -> return null
+                c >= 0x80 -> high++
+            }
+        }
+        if (high == 0 || high * 2 >= latin) return null
+        return charsetOrNull("windows-1252")
+    }
+
+    private fun decodesStrictly(b: ByteArray, size: Int, charset: Charset): Boolean =
+        try {
+            charset.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(b, 0, size))
+            true
+        } catch (_: CharacterCodingException) {
+            false
+        }
 
     private fun charsetOrNull(name: String): Charset? =
         try {
