@@ -3,10 +3,12 @@
 //! would wipe or rewrite the OS, a partition or the boot chain.
 
 use crate::guard::{self, Kind, Level, Rules};
+use crate::mounts;
 use crate::policy::{self, Policy, Zone};
 use crate::regs::Regs;
 use crate::seccomp;
 use crate::sys_tables::Sys;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::ffi::CString;
 use std::io::Write;
@@ -30,6 +32,7 @@ const S_IFBLK: u64 = 0o060000;
 const MS_REMOUNT: u64 = 32;
 const MS_BIND: u64 = 4096;
 const MS_MOVE: u64 = 8192;
+const AT_SYMLINK_FOLLOW: u64 = 0x400;
 
 pub struct Options {
     pub dfroot: bool,
@@ -87,8 +90,72 @@ impl Reason {
     }
 }
 
+/// Why a syscall was refused, in plain words (the terminal line) and as a key (the app's text).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Why {
+    Os,
+    Boot,
+    Disk,
+    AppData,
+    AppCode,
+    Persist,
+    Hardlink,
+    Fileless,
+    Disguise,
+    Exfil,
+    Escape,
+}
+
+impl Why {
+    pub fn key(self) -> &'static str {
+        match self {
+            Why::Os => "os",
+            Why::Boot => "boot",
+            Why::Disk => "disk",
+            Why::AppData => "app_data",
+            Why::AppCode => "app_code",
+            Why::Persist => "persist",
+            Why::Hardlink => "hardlink",
+            Why::Fileless => "fileless",
+            Why::Disguise => "disguise",
+            Why::Exfil => "exfil",
+            Why::Escape => "escape",
+        }
+    }
+
+    pub fn text(self) -> &'static str {
+        match self {
+            Why::Os => "would delete or change the system",
+            Why::Boot => "would damage the boot chain or a partition's data",
+            Why::Disk => "writes straight to a disk partition",
+            Why::AppData => "would erase an app's private data",
+            Why::AppCode => "would remove or change an installed app",
+            Why::Persist => "would install something that starts with the phone",
+            Why::Hardlink => "hard link to a protected file, a way around the protection",
+            Why::Fileless => "runs code hidden in memory (memfd)",
+            Why::Disguise => "poses as a kernel thread",
+            Why::Exfil => "would send private data it read to the internet",
+            Why::Escape => "a way around the protection",
+        }
+    }
+}
+
+/// What a change does to the file that is there now.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Op {
+    /// unlink, rmdir, moved away.
+    Delete,
+    /// Cut shorter (truncate, ftruncate).
+    Truncate,
+    /// Emptied to be written again (O_TRUNC, cp over it) or replaced by another file (mv -f).
+    Overwrite,
+    /// Created, written in place, permissions, a new name.
+    Change,
+}
+
 struct Verdict {
     deny: Option<Reason>,
+    why: Option<Why>,
     path: String,
     /// Allowed but worth a line in the log (a change outside the user's storage).
     notable: bool,
@@ -96,12 +163,54 @@ struct Verdict {
 
 impl Verdict {
     fn allow(path: String) -> Verdict {
-        Verdict { deny: None, path, notable: false }
+        Verdict { deny: None, why: None, path, notable: false }
     }
 }
 
 fn ptrace(req: libc::c_uint, pid: i32, addr: usize, data: usize) -> libc::c_long {
     unsafe { libc::ptrace(req as _, pid, addr as *mut libc::c_void, data as *mut libc::c_void) }
+}
+
+/// How long a process that read private data (and its parent) may not go on the internet.
+const SECRET_WINDOW: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The process (thread group) a thread belongs to, and its parent.
+fn lineage(pid: i32) -> (i32, i32) {
+    let status = std::fs::read_to_string(format!("/proc/{}/status", pid)).unwrap_or_default();
+    let field = |name: &str| {
+        status.lines().find_map(|l| l.strip_prefix(name)).and_then(|v| v.trim().parse::<i32>().ok()).unwrap_or(0)
+    };
+    let tgid = field("Tgid:");
+    (if tgid > 0 { tgid } else { pid }, field("PPid:"))
+}
+
+/// A read that cannot be private data, judged on the name alone (libraries, the OS's files):
+/// most of a program's reads, kept off the slow path.
+fn quiet_read(path: &str) -> bool {
+    const OS: &[&str] = &[
+        "/system/", "/apex/", "/vendor/", "/product/", "/odm/", "/system_ext/", "/usr/", "/lib/", "/lib64/",
+        "/etc/", "/bin/", "/sbin/", "/sys/",
+    ];
+    OS.iter().any(|p| path.starts_with(p)) && !path.contains("/..") && !path.contains("/./")
+}
+
+/// Size of a regular file (0 for anything else or nothing there).
+fn file_size(path: &str) -> u64 {
+    std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len()).unwrap_or(0)
+}
+
+fn parent(path: &str) -> &str {
+    path.rfind('/').map_or("", |i| &path[..i])
+}
+
+/// The new length of truncate / ftruncate (a 32-bit truncate64 has it in two registers).
+fn trunc_length(sys: Sys, r: &Regs) -> u64 {
+    let a = |i: usize| r.arg(i);
+    match (sys, r.layout) {
+        (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::I386) => a(1) | (a(2) << 32),
+        (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::Arm) => a(2) | (a(3) << 32),
+        _ => a(1),
+    }
 }
 
 fn read_link(path: &str) -> Option<String> {
@@ -159,6 +268,8 @@ struct Resolved {
     real: String,
     zone: Zone,
     disk: bool,
+    /// The protected name the zone came from (a bind mount), when it is not the path itself.
+    via: Option<String>,
 }
 
 /// What a syscall would destroy of a file that already exists.
@@ -200,6 +311,11 @@ pub struct Tracer {
     /// Report lines already written (each finding once) and how many of each kind happened.
     reported: HashSet<String>,
     kinds: HashMap<&'static str, u64>,
+    /// Bind mounts of the program's mount namespace.
+    mounts: RefCell<mounts::Cache>,
+    /// Dead Man / DFRoot: private data a process read, by process and by its parent (a pipe's
+    /// other end), and when: an internet connection from there soon after is refused.
+    secret_reads: HashMap<i32, (String, std::time::Instant)>,
 }
 
 /// A protected run's decision on one syscall.
@@ -247,6 +363,8 @@ impl Tracer {
             net_seen: false,
             reported: HashSet::new(),
             kinds: HashMap::new(),
+            mounts: RefCell::new(mounts::Cache::new()),
+            secret_reads: HashMap::new(),
         }
     }
 
@@ -286,7 +404,33 @@ impl Tracer {
         let zone = policy::worst(self.opts.policy.classify(&lexical), self.opts.policy.classify(&real));
         let disk = policy::is_disk_path(&lexical) || policy::is_disk_path(&real) ||
             std::fs::metadata(&real).map(|m| m.file_type().is_block_device()).unwrap_or(false);
-        Resolved { path: if real != lexical { format!("{} -> {}", lexical, real) } else { lexical }, real, zone, disk }
+        let mut r = Resolved {
+            path: if real != lexical { format!("{} -> {}", lexical, real) } else { lexical },
+            real,
+            zone,
+            disk,
+            via: None,
+        };
+        self.add_aliases(pid, &mut r);
+        r
+    }
+
+    /// The same file under a bind mount's other names: the worst zone of them all.
+    fn add_aliases(&self, pid: i32, r: &mut Resolved) {
+        if !r.real.starts_with('/') || policy::is_volatile(&r.real) {
+            return;
+        }
+        let mut cache = self.mounts.borrow_mut();
+        for alias in mounts::aliases(cache.get(pid), &r.real, 8) {
+            let z = self.opts.policy.classify(&alias);
+            if policy::severity(z) < policy::severity(r.zone) {
+                r.zone = z;
+                r.via = Some(alias.clone());
+            }
+            if policy::is_disk_path(&alias) {
+                r.disk = true;
+            }
+        }
     }
 
     fn fd_path(&self, pid: i32, fd: u64) -> Resolved {
@@ -295,39 +439,128 @@ impl Tracer {
         let zone = if target.starts_with('/') { self.opts.policy.classify(&target) } else { Zone::Other };
         let disk = policy::is_disk_path(&target) ||
             std::fs::metadata(format!("/proc/{}/fd/{}", pid, fd)).map(|m| m.file_type().is_block_device()).unwrap_or(false);
-        Resolved { real: target.clone(), path: target, zone, disk }
+        let mut r = Resolved { real: target.clone(), path: target, zone, disk, via: None };
+        self.add_aliases(pid, &mut r);
+        r
+    }
+
+    /// Why DFRoot / Dead Man refuse `op` on this place, if they do.
+    ///
+    /// Both: wiping (deleting, cutting, emptying, replacing) the OS, the boot chain, partitions,
+    /// installed apps and apps' private data (not their cache); "/" and its folders; persistence
+    /// (/data/adb, init scripts). DFRoot also refuses any change to the OS and installed apps; Dead
+    /// Man lets an OS file be edited in place (it is about wiping).
+    fn guarded(&self, r: &Resolved, op: Op) -> Option<Why> {
+        if r.disk {
+            return Some(Why::Disk);
+        }
+        let lexical = r.path.split(" -> ").next().unwrap_or(&r.path);
+        if policy::is_volatile(&r.real) && policy::is_volatile(lexical) && r.via.is_none() {
+            return None;
+        }
+        let strict = self.opts.dfroot;
+        let wipe = op != Op::Change;
+        let place = self.opts.policy.os_name(r.via.as_deref().unwrap_or(&r.real));
+        let place = place.as_str();
+        let exempt = self.opts.exempt.iter().any(|e| policy::is_under(&r.real, e) || policy::is_under(lexical, e));
+        match r.zone {
+            Zone::Root | Zone::RootChild => Some(Why::Os),
+            Zone::System => {
+                if !wipe && policy::is_persist(place) {
+                    Some(Why::Persist)
+                } else if wipe || strict {
+                    Some(Why::Os)
+                } else {
+                    None
+                }
+            }
+            Zone::BootCritical => {
+                // Settings folders of the OS (/data/system, /data/misc...) may be edited in place.
+                let settings = ["/data/system", "/data/misc", "/data/vendor", "/data/unencrypted"]
+                    .iter()
+                    .any(|d| policy::is_under(place, d));
+                if !wipe && policy::is_persist(place) {
+                    Some(Why::Persist)
+                } else if wipe || strict || !settings {
+                    Some(Why::Boot)
+                } else {
+                    None
+                }
+            }
+            Zone::AppCode => if wipe || strict { Some(Why::AppCode) } else { None },
+            Zone::AppDataRoot => if wipe && !exempt { Some(Why::AppData) } else { None },
+            Zone::AppPrivate => {
+                if exempt || policy::is_app_cache(place) {
+                    return None;
+                }
+                match op {
+                    Op::Delete | Op::Truncate => Some(Why::AppData),
+                    Op::Overwrite if policy::is_database(place) => Some(Why::AppData),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    fn verdict(&self, r: Resolved, op: Op) -> Verdict {
+        if matches!(op, Op::Change | Op::Overwrite | Op::Truncate) &&
+            (policy::is_process_memory(&r.real) || r.path.split(" -> ").any(policy::is_process_memory))
+        {
+            return Verdict { deny: Some(Reason::Escape), why: Some(Why::Escape), path: r.path, notable: true };
+        }
+        let why = self.guarded(&r, op);
+        let notable = why.is_some() || !matches!(r.zone, Zone::User | Zone::UserStorageRoot) &&
+            !(policy::is_volatile(&r.real) && r.path.starts_with("/dev/"));
+        let path = match &r.via {
+            Some(v) => format!("{} (= {})", r.path, v),
+            None => r.path,
+        };
+        Verdict { deny: why.map(|_| self.main_reason()), why, path, notable }
     }
 
     fn delete(&self, r: Resolved) -> Verdict {
-        if r.disk {
-            return Verdict { deny: Some(self.main_reason()), path: r.path, notable: true };
-        }
-        let volatile = policy::is_volatile(&r.path);
-        if !volatile && policy::is_protected(r.zone) {
-            return Verdict { deny: Some(self.main_reason()), path: r.path, notable: true };
-        }
-        let notable = !matches!(r.zone, Zone::User | Zone::UserStorageRoot);
-        Verdict { deny: None, path: r.path, notable }
+        self.verdict(r, Op::Delete)
+    }
+
+    /// An open for writing: emptying a file that has data is wiping it.
+    fn open_write(&self, r: Resolved, flags: u64) -> Verdict {
+        let op = if flags & O_TRUNC != 0 && file_size(&r.real) > 0 { Op::Overwrite } else { Op::Change };
+        self.verdict(r, op)
     }
 
     fn modify(&self, r: Resolved) -> Verdict {
-        if r.disk {
-            return Verdict { deny: Some(self.main_reason()), path: r.path, notable: true };
-        }
-        if policy::is_process_memory(&r.path) || r.path.split(" -> ").any(policy::is_process_memory) {
-            return Verdict { deny: Some(Reason::Escape), path: r.path, notable: true };
-        }
-        if policy::is_volatile(&r.path) {
-            return Verdict { deny: None, notable: !r.path.starts_with("/dev/"), path: r.path };
-        }
-        let refuse = if self.opts.dfroot {
-            policy::is_protected(r.zone)
+        self.verdict(r, Op::Change)
+    }
+
+    fn truncate(&self, r: Resolved, length: u64) -> Verdict {
+        let op = if length < file_size(&r.real) { Op::Truncate } else { Op::Change };
+        self.verdict(r, op)
+    }
+
+    /// The new name of a rename: replacing a file is wiping it, unless it is the same file edited
+    /// through a new copy next to it (sed -i, an editor's save).
+    fn rename_target(&self, src: &Resolved, dst: Resolved, flags: u64) -> Verdict {
+        let exists = std::fs::symlink_metadata(&dst.real).is_ok();
+        let op = if !exists || flags & RENAME_NOREPLACE != 0 {
+            Op::Change
+        } else if flags & RENAME_EXCHANGE != 0 {
+            Op::Overwrite
         } else {
-            // Dead Man is about wiping: changing an OS file is allowed, "/" and its folders are not.
-            matches!(r.zone, Zone::Root | Zone::RootChild)
+            let same_dir = parent(&src.real) == parent(&dst.real);
+            if same_dir && file_size(&src.real) > 0 { Op::Change } else { Op::Overwrite }
         };
-        let notable = !matches!(r.zone, Zone::User | Zone::UserStorageRoot);
-        Verdict { deny: if refuse { Some(self.main_reason()) } else { None }, path: r.path, notable }
+        self.verdict(dst, op)
+    }
+
+    /// A hard link to a file DFRoot / Dead Man would not let be wiped: through the new name it
+    /// could be emptied (both names are the same file).
+    fn link_source(&self, src: Resolved) -> Verdict {
+        let regular = std::fs::metadata(&src.real).map(|m| m.is_file()).unwrap_or(false);
+        if regular && self.guarded(&src, Op::Truncate).is_some() {
+            return Verdict { deny: Some(self.main_reason()), why: Some(Why::Hardlink), path: src.path, notable: true };
+        }
+        Verdict::allow(src.path)
     }
 
     fn main_reason(&self) -> Reason {
@@ -336,7 +569,12 @@ impl Tracer {
 
     /// DFRoot refuses it outright; Dead Man lets it through (it does not wipe anything) but logs it.
     fn dfroot_only(&self, what: String) -> Verdict {
-        Verdict { deny: if self.opts.dfroot { Some(Reason::Dfroot) } else { None }, path: what, notable: true }
+        Verdict {
+            deny: if self.opts.dfroot { Some(Reason::Dfroot) } else { None },
+            why: if self.opts.dfroot { Some(Why::Os) } else { None },
+            path: what,
+            notable: true,
+        }
     }
 
     fn judge(&self, pid: i32, sys: Sys, r: &Regs) -> Verdict {
@@ -344,44 +582,62 @@ impl Tracer {
         let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
         let both = |v1: Verdict, v2: Verdict| -> Verdict {
             if v1.deny.is_some() { v1 } else if v2.deny.is_some() { v2 } else {
-                Verdict { deny: None, notable: v1.notable || v2.notable, path: format!("{} => {}", v1.path, v2.path) }
+                Verdict { deny: None, why: None, notable: v1.notable || v2.notable, path: format!("{} => {}", v1.path, v2.path) }
             }
         };
         let write_open = |flags: u64| flags as u32 & seccomp::WRITE_FLAGS != 0;
         match sys {
             Sys::Unlink | Sys::Rmdir => self.delete(self.resolve(pid, AT_FDCWD as u64, &s(0), false)),
             Sys::Unlinkat => self.delete(self.resolve(pid, a(0), &s(1), false)),
-            Sys::Rename => both(
-                self.delete(self.resolve(pid, AT_FDCWD as u64, &s(0), false)),
-                self.modify(self.resolve(pid, AT_FDCWD as u64, &s(1), false)),
-            ),
-            Sys::Renameat | Sys::Renameat2 => both(
-                self.delete(self.resolve(pid, a(0), &s(1), false)),
-                self.modify(self.resolve(pid, a(2), &s(3), false)),
-            ),
+            Sys::Rename | Sys::Renameat | Sys::Renameat2 => {
+                let (src, dst, flags) = if sys == Sys::Rename {
+                    (self.resolve(pid, AT_FDCWD as u64, &s(0), false), self.resolve(pid, AT_FDCWD as u64, &s(1), false), 0)
+                } else {
+                    (
+                        self.resolve(pid, a(0), &s(1), false),
+                        self.resolve(pid, a(2), &s(3), false),
+                        if sys == Sys::Renameat2 { a(4) } else { 0 },
+                    )
+                };
+                // Inside an app's folder a new name keeps the data (sed -i, an app's own save).
+                let kept = src.zone == Zone::AppPrivate && parent(&src.real) == parent(&dst.real);
+                let to = self.rename_target(&src, dst, flags);
+                both(if kept { self.modify(src) } else { self.delete(src) }, to)
+            }
             Sys::Open => {
                 if !write_open(a(1)) { return Verdict::allow(s(0)); }
-                self.modify(self.resolve(pid, AT_FDCWD as u64, &s(0), true))
+                self.open_write(self.resolve(pid, AT_FDCWD as u64, &s(0), true), a(1))
             }
-            Sys::Creat => self.modify(self.resolve(pid, AT_FDCWD as u64, &s(0), true)),
+            Sys::Creat => self.open_write(self.resolve(pid, AT_FDCWD as u64, &s(0), true), O_TRUNC),
             Sys::Openat => {
                 if !write_open(a(2)) { return Verdict::allow(s(1)); }
-                self.modify(self.resolve(pid, a(0), &s(1), true))
+                self.open_write(self.resolve(pid, a(0), &s(1), true), a(2))
             }
             Sys::Openat2 => {
                 let flags = read_u64(pid, a(2)).unwrap_or(u64::MAX);
                 if !write_open(flags) { return Verdict::allow(s(1)); }
-                self.modify(self.resolve(pid, a(0), &s(1), true))
+                self.open_write(self.resolve(pid, a(0), &s(1), true), flags)
             }
-            Sys::Truncate | Sys::Truncate64 | Sys::Chmod | Sys::Chown | Sys::Chown32 | Sys::Setxattr |
+            Sys::Truncate | Sys::Truncate64 => {
+                self.truncate(self.resolve(pid, AT_FDCWD as u64, &s(0), true), trunc_length(sys, r))
+            }
+            Sys::Ftruncate | Sys::Ftruncate64 => self.truncate(self.fd_path(pid, a(0)), trunc_length(sys, r)),
+            Sys::Chmod | Sys::Chown | Sys::Chown32 | Sys::Setxattr |
             Sys::Removexattr => self.modify(self.resolve(pid, AT_FDCWD as u64, &s(0), true)),
             Sys::Lchown | Sys::Lchown32 | Sys::Lsetxattr | Sys::Lremovexattr =>
                 self.modify(self.resolve(pid, AT_FDCWD as u64, &s(0), false)),
-            Sys::Ftruncate | Sys::Ftruncate64 | Sys::Fchmod | Sys::Fchown | Sys::Fchown32 | Sys::Fsetxattr |
+            Sys::Fchmod | Sys::Fchown | Sys::Fchown32 | Sys::Fsetxattr |
             Sys::Fremovexattr => self.modify(self.fd_path(pid, a(0))),
             Sys::Fchmodat | Sys::Fchmodat2 | Sys::Fchownat => self.modify(self.resolve(pid, a(0), &s(1), true)),
-            Sys::Link | Sys::Symlink => self.modify(self.resolve(pid, AT_FDCWD as u64, &s(1), false)),
-            Sys::Linkat => self.modify(self.resolve(pid, a(2), &s(3), false)),
+            Sys::Link => both(
+                self.link_source(self.resolve(pid, AT_FDCWD as u64, &s(0), false)),
+                self.modify(self.resolve(pid, AT_FDCWD as u64, &s(1), false)),
+            ),
+            Sys::Symlink => self.modify(self.resolve(pid, AT_FDCWD as u64, &s(1), false)),
+            Sys::Linkat => both(
+                self.link_source(self.resolve(pid, a(0), &s(1), a(4) & AT_SYMLINK_FOLLOW != 0)),
+                self.modify(self.resolve(pid, a(2), &s(3), false)),
+            ),
             Sys::Symlinkat => self.modify(self.resolve(pid, a(1), &s(2), false)),
             Sys::Mkdir => self.modify(self.resolve(pid, AT_FDCWD as u64, &s(0), false)),
             Sys::Mkdirat => self.modify(self.resolve(pid, a(0), &s(1), false)),
@@ -390,7 +646,12 @@ impl Tracer {
                 let target = self.resolve(pid, dirfd, &path, false);
                 if mode & S_IFMT == S_IFBLK {
                     // A new door to a partition, anywhere.
-                    return Verdict { deny: Some(self.main_reason()), path: format!("block device {}", target.path), notable: true };
+                    return Verdict {
+                        deny: Some(self.main_reason()),
+                        why: Some(Why::Disk),
+                        path: format!("block device {}", target.path),
+                        notable: true,
+                    };
                 }
                 self.modify(target)
             }
@@ -399,14 +660,21 @@ impl Tracer {
                 let target = self.resolve(pid, AT_FDCWD as u64, &s(1), true);
                 let flags = a(3);
                 let what = format!("{} on {}", if source.is_empty() { "-" } else { &source }, target.path);
+                self.mounts.borrow_mut().invalidate();
                 if self.opts.dfroot {
-                    return Verdict { deny: Some(Reason::Dfroot), path: what, notable: true };
+                    return Verdict { deny: Some(Reason::Dfroot), why: Some(Why::Os), path: what, notable: true };
                 }
                 // Dead Man: no door from the user's folders into the OS or a partition.
                 let src = if source.starts_with('/') { Some(self.resolve(pid, AT_FDCWD as u64, &source, true)) } else { None };
                 let src_bad = src.as_ref().map_or(false, |r| r.disk || (flags & (MS_BIND | MS_MOVE) != 0 && policy::is_protected(r.zone)));
                 let remount_root = flags & MS_REMOUNT != 0 && target.zone == Zone::Root;
-                Verdict { deny: if src_bad || remount_root { Some(Reason::DeadMan) } else { None }, path: what, notable: true }
+                let bad = src_bad || remount_root;
+                Verdict {
+                    deny: if bad { Some(Reason::DeadMan) } else { None },
+                    why: if bad { Some(if src.map_or(false, |r| r.disk) { Why::Disk } else { Why::Os }) } else { None },
+                    path: what,
+                    notable: true,
+                }
             }
             Sys::Umount | Sys::Umount2 => self.dfroot_only(s(0)),
             Sys::PivotRoot | Sys::Chroot | Sys::Reboot | Sys::InitModule | Sys::FinitModule | Sys::DeleteModule |
@@ -417,7 +685,12 @@ impl Tracer {
             Sys::Ioctl => {
                 let fd = self.fd_path(pid, a(0));
                 if fd.disk {
-                    Verdict { deny: Some(self.main_reason()), path: format!("{} ioctl 0x{:x}", fd.path, a(1) as u32), notable: true }
+                    Verdict {
+                        deny: Some(self.main_reason()),
+                        why: Some(Why::Disk),
+                        path: format!("{} ioctl 0x{:x}", fd.path, a(1) as u32),
+                        notable: true,
+                    }
                 } else {
                     Verdict::allow(fd.path)
                 }
@@ -427,7 +700,7 @@ impl Tracer {
             Sys::Socketcall => Verdict::allow(String::new()),
             Sys::Ptrace | Sys::ProcessVmWritev | Sys::IoUringSetup | Sys::OpenByHandleAt | Sys::Fsopen |
             Sys::Fsconfig | Sys::Fsmount | Sys::MoveMount | Sys::OpenTree | Sys::MountSetattr => {
-                Verdict { deny: Some(Reason::Escape), path: String::new(), notable: true }
+                Verdict { deny: Some(Reason::Escape), why: Some(Why::Escape), path: String::new(), notable: true }
             }
         }
     }
@@ -451,15 +724,8 @@ impl Tracer {
         let a = |i: usize| r.arg(i);
         let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
         let exists = |p: &str| std::fs::symlink_metadata(p).is_ok();
-        let size = |p: &str| std::fs::metadata(p).ok().filter(|m| m.is_file()).map(|m| m.len()).unwrap_or(0);
-        // The length of a 32-bit truncate64 comes in two registers.
-        let length = |first: usize| -> u64 {
-            match (sys, r.layout) {
-                (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::I386) => a(first) | (a(first + 1) << 32),
-                (Sys::Truncate64 | Sys::Ftruncate64, crate::regs::Layout::Arm) => a(first + 1) | (a(first + 2) << 32),
-                _ => a(first),
-            }
-        };
+        let size = file_size;
+        let length = |_first: usize| trunc_length(sys, r);
         let mut out = Vec::new();
         match sys {
             Sys::Unlink | Sys::Rmdir | Sys::Unlinkat => {
@@ -535,7 +801,7 @@ impl Tracer {
             }
             if self.opts.user == UserPolicy::Block {
                 self.note(pid, sys, Some(loss), &path, "block-policy");
-                return Some(Verdict { deny: Some(Reason::ScriptPolicy), path, notable: true });
+                return Some(Verdict { deny: Some(Reason::ScriptPolicy), why: None, path, notable: true });
             }
             match self.ask(pid, sys, loss, &path) {
                 Some(answer) if answer.starts_with("allow") => {
@@ -546,7 +812,7 @@ impl Tracer {
                         }
                     }
                 }
-                _ => return Some(Verdict { deny: Some(Reason::ScriptPolicy), path, notable: true }),
+                _ => return Some(Verdict { deny: Some(Reason::ScriptPolicy), why: None, path, notable: true }),
             }
         }
         None
@@ -640,10 +906,14 @@ impl Tracer {
 
     fn report(&mut self, pid: i32, sys: Sys, v: &Verdict) {
         if let Some(reason) = v.deny {
+            let why = match v.why {
+                Some(w) => format!("{}: {}", reason.label(), w.text()),
+                None => reason.label().to_string(),
+            };
             let line = if v.path.is_empty() {
-                format!("[OpenManager] Blocked {} ({})", sys.name(), reason.label())
+                format!("[OpenManager] Blocked {} ({})", sys.name(), why)
             } else {
-                format!("[OpenManager] Blocked {} {} ({})", sys.name(), v.path, reason.label())
+                format!("[OpenManager] Blocked {} {} ({})", sys.name(), v.path, why)
             };
             if !self.opts.quiet && self.shown.len() < 50 && self.shown.insert(line.clone()) {
                 let _ = writeln!(std::io::stderr(), "{}", line);
@@ -656,12 +926,13 @@ impl Tracer {
             let esc = |t: &str| t.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
             let _ = writeln!(
                 log,
-                "{{\"pid\":{},\"sys\":\"{}\",\"path\":\"{}\",\"verdict\":\"{}\",\"reason\":\"{}\"}}",
+                "{{\"pid\":{},\"sys\":\"{}\",\"path\":\"{}\",\"verdict\":\"{}\",\"reason\":\"{}\",\"why\":\"{}\"}}",
                 pid,
                 sys.name(),
                 esc(&v.path),
                 if v.deny.is_some() { "deny" } else { "allow" },
-                v.deny.map_or("", |r| r.label())
+                v.deny.map_or("", |r| r.label()),
+                v.why.map_or("", |w| w.key())
             );
         }
     }
@@ -768,6 +1039,119 @@ impl Tracer {
         None
     }
 
+    /// The file an exec runs (a memfd shows as "/memfd:name (deleted)") and the path it was given.
+    fn exec_target(&self, pid: i32, sys: Sys, r: &Regs) -> (String, String) {
+        let a = |i: usize| r.arg(i);
+        let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
+        let (dirfd, path, flags) = if sys == Sys::Execve { (AT_FDCWD as u64, s(0), 0) } else { (a(0), s(1), a(4)) };
+        let link = if path.is_empty() && flags & AT_EMPTY_PATH != 0 {
+            read_link(&format!("/proc/{}/fd/{}", pid, dirfd as u32 as i32)).unwrap_or_default()
+        } else {
+            let p = guard::proc_self(&path, pid);
+            let fd_link = if p.starts_with("/proc/") && p.contains("/fd/") { read_link(&p) } else { None };
+            fd_link.unwrap_or_else(|| self.resolve(pid, dirfd, &p, true).real)
+        };
+        (link, path)
+    }
+
+    /// DFRoot / Dead Man on what a program does besides changing files: code run from memory
+    /// (memfd_create + execveat, any language), a kernel thread's name, and private data it read
+    /// (other apps' files, passwords, root's data) sent to the internet. None: judged as a change.
+    fn watch_judge(&mut self, pid: i32, sys: Sys, r: &Regs) -> Option<Verdict> {
+        if self.opts.app_guard || !(self.opts.dfroot || self.opts.deadman) {
+            return None;
+        }
+        let a = |i: usize| r.arg(i);
+        let s = |i: usize| read_string(pid, a(i)).unwrap_or_default();
+        let deny = |me: &Self, why: Why, path: String| {
+            Some(Verdict { deny: Some(me.main_reason()), why: Some(why), path, notable: true })
+        };
+        match sys {
+            Sys::Execve | Sys::Execveat => {
+                // Fast: a program on disk by its own name is not one in memory.
+                let raw = s(if sys == Sys::Execve { 0 } else { 1 });
+                let at_cwd = sys == Sys::Execve || a(0) as u32 as i32 == AT_FDCWD;
+                if !raw.is_empty() && (raw.starts_with('/') || at_cwd) && !raw.starts_with("/proc/") &&
+                    !raw.starts_with("/dev/")
+                {
+                    let here = if raw.starts_with('/') { raw.clone() } else { format!("/proc/{}/cwd/{}", pid, raw) };
+                    let link = std::fs::symlink_metadata(&here).map(|m| m.file_type().is_symlink()).unwrap_or(true);
+                    if !link {
+                        return Some(Verdict::allow(String::new()));
+                    }
+                }
+                let (link, path) = self.exec_target(pid, sys, r);
+                if guard::is_memfd(&link) {
+                    return deny(self, Why::Fileless, if path.is_empty() { link } else { format!("{} ({})", path, link) });
+                }
+                None
+            }
+            Sys::Prctl => {
+                let name = s(1);
+                if a(0) as u32 == seccomp::PR_SET_NAME && guard::disguised_name(&name) {
+                    return deny(self, Why::Disguise, name);
+                }
+                None
+            }
+            Sys::Open | Sys::Openat | Sys::Openat2 => {
+                let (dirfd, path, flags) = match sys {
+                    Sys::Open => (AT_FDCWD as u64, s(0), a(1)),
+                    Sys::Openat => (a(0), s(1), a(2)),
+                    _ => (a(0), s(1), read_u64(pid, a(2)).unwrap_or(u64::MAX)),
+                };
+                if flags as u32 & seccomp::WRITE_FLAGS != 0 {
+                    return None;
+                }
+                if quiet_read(&path) {
+                    return Some(Verdict::allow(String::new()));
+                }
+                let t = self.resolve(pid, dirfd, &guard::proc_self(&path, pid), true);
+                // Files only: listing /data/data is not reading anyone's data.
+                if std::fs::metadata(&t.real).map(|m| m.is_file()).unwrap_or(false) &&
+                    self.opts.rules.sensitive_read(&t.real)
+                {
+                    let now = std::time::Instant::now();
+                    self.secret_reads.retain(|_, (_, at)| now.duration_since(*at) < SECRET_WINDOW);
+                    let (tgid, ppid) = lineage(pid);
+                    for p in [tgid, ppid] {
+                        if p > 1 {
+                            self.secret_reads.insert(p, (t.real.clone(), now));
+                        }
+                    }
+                }
+                // A read: nothing to refuse.
+                Some(Verdict::allow(String::new()))
+            }
+            Sys::Connect | Sys::Socketcall => {
+                let (tgid, ppid) = lineage(pid);
+                let secret = [tgid, ppid]
+                    .iter()
+                    .filter_map(|p| self.secret_reads.get(p))
+                    .find(|(_, at)| at.elapsed() < SECRET_WINDOW)
+                    .map(|(path, _)| path.clone())?;
+                let bytes = if sys == Sys::Connect {
+                    read_bytes(pid, a(1), (a(2) as usize).clamp(2, 128))?
+                } else {
+                    if a(0) as u32 != seccomp::SOCKETCALL_CONNECT {
+                        return None;
+                    }
+                    let words = read_bytes(pid, a(1), 12)?;
+                    if words.len() < 12 {
+                        return None;
+                    }
+                    let w = |i: usize| u32::from_ne_bytes(words[i * 4..i * 4 + 4].try_into().unwrap()) as u64;
+                    read_bytes(pid, w(1), (w(2) as usize).clamp(2, 128))?
+                };
+                let (internet, target) = guard::sockaddr(&bytes)?;
+                if internet {
+                    return deny(self, Why::Exfil, format!("{} after reading {}", target, secret));
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
     /// A protected run's rules on one syscall: None when it is nothing worth telling.
     fn app_judge(&mut self, pid: i32, sys: Sys, r: &Regs) -> Option<Finding> {
         let a = |i: usize| r.arg(i);
@@ -804,14 +1188,7 @@ impl Tracer {
                 Some(f)
             }
             Sys::Execve | Sys::Execveat => {
-                let (dirfd, path, flags) = if sys == Sys::Execve { (AT_FDCWD as u64, s(0), 0) } else { (a(0), s(1), a(4)) };
-                let link = if path.is_empty() && flags & AT_EMPTY_PATH != 0 {
-                    read_link(&format!("/proc/{}/fd/{}", pid, dirfd as u32 as i32)).unwrap_or_default()
-                } else {
-                    let p = guard::proc_self(&path, pid);
-                    let fd_link = if p.starts_with("/proc/") && p.contains("/fd/") { read_link(&p) } else { None };
-                    fd_link.unwrap_or_else(|| self.resolve(pid, dirfd, &p, true).real)
-                };
+                let (link, path) = self.exec_target(pid, sys, r);
                 if guard::is_memfd(&link) {
                     let mut f = Finding::new(Kind::Fileless, true, link);
                     f.detail = path;
@@ -922,10 +1299,14 @@ impl Tracer {
         if let Some(f) = &finding {
             self.record(pid, sys, f);
         }
+        let watched = if finding.is_none() { self.watch_judge(pid, sys, &regs) } else { None };
         let mut verdict = match &finding {
-            Some(f) if f.deny => Verdict { deny: Some(Reason::AppGuard), path: f.path.clone(), notable: true },
-            Some(f) if f.settled => Verdict { deny: None, path: f.path.clone(), notable: true },
-            _ => self.judge(pid, sys, &regs),
+            Some(f) if f.deny => Verdict { deny: Some(Reason::AppGuard), why: None, path: f.path.clone(), notable: true },
+            Some(f) if f.settled => Verdict { deny: None, why: None, path: f.path.clone(), notable: true },
+            _ => match watched {
+                Some(v) => v,
+                None => self.judge(pid, sys, &regs),
+            },
         };
         if self.opts.app_guard && matches!(verdict.deny, Some(Reason::Escape)) && finding.is_none() {
             self.record(pid, sys, &Finding::new(Kind::Escape, true, verdict.path.clone()));
@@ -944,10 +1325,16 @@ impl Tracer {
                 Reason::DeadMan => "block-deadman",
                 _ => "block-escape",
             };
+            // "block-deadman:app_data": the app tells why in the user's language.
+            let mode = match verdict.why {
+                Some(w) => format!("{}:{}", mode, w.key()),
+                None => mode.to_string(),
+            };
             // A protected run's findings go to its own report (the traffic light), not the guard log.
             if reason != Reason::AppGuard {
-                let path = verdict.path.rsplit(" -> ").next().unwrap_or("").to_string();
-                self.note(pid, sys, None, &path, mode);
+                let shown = verdict.path.split(" (= ").next().unwrap_or("");
+                let path = shown.rsplit(" -> ").next().unwrap_or("").to_string();
+                self.note(pid, sys, None, &path, &mode);
             }
         }
         self.report(pid, sys, &verdict);
@@ -980,7 +1367,9 @@ impl Tracer {
 
     /// Runs argv under supervision; returns its exit code.
     pub fn run(&mut self, argv: &[String]) -> i32 {
-        let filter = seccomp::build(seccomp::Mode { app_guard: self.opts.app_guard });
+        // DFRoot and Dead Man also watch execs, process names, reads and connections (see watch_judge).
+        let watch = !self.opts.app_guard && (self.opts.dfroot || self.opts.deadman);
+        let filter = seccomp::build(seccomp::Mode { app_guard: self.opts.app_guard, watch });
         let cargs: Vec<CString> = argv.iter().map(|a| CString::new(a.as_str()).unwrap_or_default()).collect();
         let mut ptrs: Vec<*const libc::c_char> = cargs.iter().map(|c| c.as_ptr()).collect();
         ptrs.push(std::ptr::null());
@@ -1022,8 +1411,15 @@ impl Tracer {
         unsafe {
             libc::signal(libc::SIGINT, libc::SIG_IGN);
             libc::signal(libc::SIGQUIT, libc::SIG_IGN);
-            libc::signal(libc::SIGHUP, libc::SIG_IGN);
             libc::signal(libc::SIGTSTP, libc::SIG_IGN);
+            // Closing the terminal tab hangs up the sentinel, often the leader of the root
+            // shell's session: the kernel tells only it, so it must pass the hang-up on (as a
+            // shell does to its jobs), or background jobs would live on after the tab is gone.
+            let mut sa: libc::sigaction = std::mem::zeroed();
+            sa.sa_sigaction = on_hangup as extern "C" fn(libc::c_int) as usize;
+            libc::sigemptyset(&mut sa.sa_mask);
+            sa.sa_flags = 0; // no SA_RESTART: waitpid comes back with EINTR
+            libc::sigaction(libc::SIGHUP, &sa, std::ptr::null_mut());
         }
         let mut status = 0;
         unsafe { libc::waitpid(child, &mut status, libc::__WALL) };
@@ -1046,7 +1442,13 @@ impl Tracer {
         let mut exit_code = 0;
         loop {
             let mut st = 0;
+            if HANGUP.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                self.hang_up();
+            }
             let pid = unsafe { libc::waitpid(-1, &mut st, libc::__WALL) };
+            if HANGUP.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                self.hang_up();
+            }
             if pid < 0 {
                 if std::io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                     continue;
@@ -1095,4 +1497,20 @@ impl Tracer {
         self.write_stats();
         exit_code
     }
+
+    /** SIGHUP and SIGCONT to every traced process: what a shell does to its jobs on hang-up. */
+    fn hang_up(&self) {
+        for &pid in &self.known {
+            unsafe {
+                libc::kill(pid, libc::SIGHUP);
+                libc::kill(pid, libc::SIGCONT);
+            }
+        }
+    }
+}
+
+static HANGUP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+extern "C" fn on_hangup(_: libc::c_int) {
+    HANGUP.store(true, std::sync::atomic::Ordering::SeqCst);
 }

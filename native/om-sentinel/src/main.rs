@@ -17,6 +17,7 @@
 //! goes to --report FILE (JSON lines) for the app's traffic light.
 
 mod guard;
+mod mounts;
 mod policy;
 mod regs;
 mod seccomp;
@@ -106,6 +107,7 @@ fn main() {
     let mut protect_uid: Option<u32> = None;
     let mut test_private = Vec::new();
     let mut test_persist = Vec::new();
+    let mut extra_app_private = Vec::new();
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
@@ -160,6 +162,12 @@ fn main() {
             "--stats" => {
                 i += 1;
                 stats = Some(args.get(i).cloned().unwrap_or_else(|| usage()));
+            }
+            "--test-app-data" => {
+                i += 1;
+                let dir = policy::normalize(args.get(i).map(String::as_str).unwrap_or_else(|| usage()));
+                test_private.push(dir.clone());
+                extra_app_private.push(dir);
             }
             "--test-system" => {
                 i += 1;
@@ -242,7 +250,7 @@ fn main() {
         deadman,
         log,
         quiet,
-        policy: policy::Policy { extra_system },
+        policy: policy::Policy { extra_system, extra_app_private },
         user,
         guard_dir,
         exempt,

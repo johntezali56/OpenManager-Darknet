@@ -247,18 +247,21 @@ object CommandGuardServer {
     ) {
         val path = (analysis.overwrites.firstOrNull() ?: analysis.targets.firstOrNull())?.path.orEmpty()
         if (mode != "ask") {
-            val reason = when (mode) {
+            // "block-deadman:app_data": the protection, then why it refused (see om-sentinel's Why).
+            val kind = mode.substringBefore(':')
+            val why = blockedWhy(context, mode.substringAfter(':', ""))
+            val reason = when (kind) {
                 "block-dfroot" -> CommandGuard.Reason.DFROOT
                 "block-deadman" -> CommandGuard.Reason.DEAD_MAN
                 else -> CommandGuard.Reason.POLICY_BLOCK
             }
-            val text = if (mode == "block-escape") {
+            val text = why ?: if (kind == "block-escape") {
                 context.getString(R.string.om_guard_reason_sentinel_escape)
             } else {
                 reasonText(context, reason, false)
             }
             BinaryTracerEngine.recordGuardDecision(display, cwd, analysis, false, reason, text)
-            if (reason in PROTECTION_REASONS) GuardPrompter.notifyProtectionBlocked(context, path, display, reason)
+            if (reason in PROTECTION_REASONS) GuardPrompter.notifyProtectionBlocked(context, path, display, reason, why)
             Log.i(TAG, "sentinel $mode ${privilege.name.lowercase()} $display")
             return
         }
@@ -293,6 +296,25 @@ object CommandGuardServer {
         if (allowed) allowedPaths += path
         BinaryTracerEngine.recordGuardDecision(display, cwd, analysis, allowed, finalReason, text)
         Log.i(TAG, "sentinel ${if (allowed) "allow" else "block"} [$finalReason] $display")
+    }
+
+    /** The words for om-sentinel's reason key ("os", "app_data"...), null for none or an unknown one. */
+    internal fun blockedWhy(context: Context, key: String): String? {
+        val res = when (key) {
+            "os" -> R.string.om_guard_why_os
+            "boot" -> R.string.om_guard_why_boot
+            "disk" -> R.string.om_guard_why_disk
+            "app_data" -> R.string.om_guard_why_app_data
+            "app_code" -> R.string.om_guard_why_app_code
+            "persist" -> R.string.om_guard_why_persist
+            "hardlink" -> R.string.om_guard_why_hardlink
+            "fileless" -> R.string.om_guard_why_fileless
+            "disguise" -> R.string.om_guard_why_disguise
+            "exfil" -> R.string.om_guard_why_exfil
+            "escape" -> R.string.om_guard_reason_sentinel_escape
+            else -> return null
+        }
+        return context.getString(res)
     }
 
     private val PROTECTION_REASONS = setOf(

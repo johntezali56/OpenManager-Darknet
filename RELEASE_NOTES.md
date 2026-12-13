@@ -1,3 +1,23 @@
+# OpenManager v3.5.6: DFRoot y Dead Man más estrictos, avisos que explican el bloqueo y pestañas que no dejan procesos vivos
+
+### 🛡️ DFRoot / Dead Man: lo que ahora se bloquea
+- **Vaciar o sobrescribir archivos del sistema** se bloquea igual que borrarlos: `cp /dev/null`, `truncate`, `: > archivo`, `dd of=` y `mv -f` sobre `/system`, `/vendor`, `/product`, `/data/adb`, `/efs`, `/persist`, `/dev/block`…
+- **Datos privados de las apps** (`/data/data`, `/data/user/*`): ya no se pueden borrar enteros ni vaciar sus bases de datos. Se sigue pudiendo **limpiar la caché** y **editar preferencias** (`sed -i`). `/data/app` (el código de las apps) también está protegido.
+- **Rutas disfrazadas**: además de los enlaces simbólicos y `..`, ahora se detectan los **montajes bind** (por ejemplo, `/system` montado dentro de `/data/local/tmp`) y los **enlaces duros** que apuntan a un archivo protegido.
+- **Dead Man, programas y scripts ocultos**: se bloquea ejecutar código escondido en memoria (`memfd`), **hacerse pasar por un hilo del kernel** (`kworker`), instalar **scripts que arrancan con el teléfono** y **enviar a internet datos privados** recién leídos.
+- **`/data/local/tmp` y tu almacenamiento siguen libres**: crear, vaciar, mover y borrar funciona como siempre.
+
+### 💬 Avisos que dicen qué y por qué
+- La terminal muestra `[OpenManager] Blocked <operación> <ruta> (<motivo>)` y la sesión sigue funcionando. Ejemplos: «would delete or change the system», «hard link to a protected file», «would send private data it read to the internet».
+- El aviso del teléfono y el historial de la calavera muestran el mismo motivo, **traducido a tu idioma**.
+
+### 📜 Análisis de scripts antes de ejecutarlos
+- Se detectan también `… | sh -s`, `cat <<EOF | sh`, código que llega por una tubería (`rev | sh`, `cat archivo | sh`) y los enlaces duros a archivos del sistema.
+
+### 🖥️ Terminal
+- **Cerrar una pestaña ya no deja procesos vivos**: primero se cuelga la sesión, como en una terminal de verdad (los trabajos en segundo plano, `cmd &`, terminan), y después se elimina lo que quede de ella. En root, la protección pasa el aviso a los procesos que vigila. Lo lanzado con `nohup` se mantiene, a propósito.
+- **Salidas largas más fluidas** (`cat`, `logcat`, `find /`): el hilo principal ya no recibe miles de avisos vacíos.
+
 # OpenManager v3.5.5: Android/data sin root (Android 10 directo, Shizuku en 11+) y copiar dentro de APK/ZIP
 
 ### 📂 Android/data y Android/obb sin root

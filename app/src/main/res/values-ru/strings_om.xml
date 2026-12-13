@@ -3134,4 +3134,14 @@
     <string name="om_update_frequency_weekly">Каждую неделю</string>
     <string name="om_update_frequency_never">Никогда (выкл.)</string>
     <string name="om_update_frequency_summary">%1$s. Удерживайте «Проверить обновления», чтобы изменить частоту.</string>
+    <string name="om_guard_why_os">Удалит или изменит систему</string>
+    <string name="om_guard_why_boot">Повредит загрузку или данные раздела</string>
+    <string name="om_guard_why_disk">Пишет напрямую в раздел диска</string>
+    <string name="om_guard_why_app_data">Сотрёт личные данные приложения</string>
+    <string name="om_guard_why_app_code">Удалит или изменит установленное приложение</string>
+    <string name="om_guard_why_persist">Установит то, что запускается вместе с телефоном</string>
+    <string name="om_guard_why_hardlink">Жёсткая ссылка на защищённый файл — способ обойти защиту</string>
+    <string name="om_guard_why_fileless">Запускает код, скрытый в памяти (memfd)</string>
+    <string name="om_guard_why_disguise">Выдаёт себя за поток ядра</string>
+    <string name="om_guard_why_exfil">Отправит в интернет прочитанные личные данные</string>
 </resources>

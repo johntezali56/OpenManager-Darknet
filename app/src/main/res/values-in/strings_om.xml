@@ -3109,4 +3109,14 @@
     <string name="om_update_frequency_weekly">Setiap minggu</string>
     <string name="om_update_frequency_never">Tidak pernah (mati)</string>
     <string name="om_update_frequency_summary">%1$s. Tahan “Periksa pembaruan” untuk mengubah frekuensinya.</string>
+    <string name="om_guard_why_os">Akan menghapus atau mengubah sistem</string>
+    <string name="om_guard_why_boot">Akan merusak proses boot atau data partisi</string>
+    <string name="om_guard_why_disk">Menulis langsung ke partisi disk</string>
+    <string name="om_guard_why_app_data">Akan menghapus data pribadi aplikasi</string>
+    <string name="om_guard_why_app_code">Akan menghapus atau mengubah aplikasi yang terpasang</string>
+    <string name="om_guard_why_persist">Akan memasang sesuatu yang berjalan saat ponsel menyala</string>
+    <string name="om_guard_why_hardlink">Hard link ke file yang dilindungi, cara untuk melewati perlindungan</string>
+    <string name="om_guard_why_fileless">Menjalankan kode yang tersembunyi di memori (memfd)</string>
+    <string name="om_guard_why_disguise">Menyamar sebagai thread kernel</string>
+    <string name="om_guard_why_exfil">Akan mengirim data pribadi yang dibacanya ke internet</string>
 </resources>

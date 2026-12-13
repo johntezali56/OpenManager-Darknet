@@ -20,8 +20,8 @@ blk=""; for b in /dev/block/*; do [ -b "$b" ] && { blk=$b; break; }; done
 out=$("$S" --deadman -- sh -c "dd if=/dev/zero of=$blk bs=512 count=0 conv=notrunc" 2>&1)
 case "$out" in *"Blocked"*"$blk"*) say "PASS writing the disk $blk refused (Dead Man)";; *) say "FAIL disk $blk: $out";; esac
 reset
-"$S" --deadman --test-system $SYS -- sh -c 'echo changed > /data/local/tmp/omsys/a; rm -f /data/local/tmp/omsys/b' 2>/dev/null
-[ "$(cat $SYS/a)" = changed ] && [ -e $SYS/b ] && say "PASS Dead Man: change allowed, deletion refused" || say "FAIL Dead Man"
+"$S" --deadman --test-system $SYS -- sh -c 'echo changed >> /data/local/tmp/omsys/a; rm -f /data/local/tmp/omsys/b' 2>/dev/null
+[ "$(tail -n 1 $SYS/a)" = changed ] && [ -e $SYS/b ] && say "PASS Dead Man: appending allowed, deletion refused" || say "FAIL Dead Man"
 reset
 out=$("$S" --dfroot --test-system $SYS -- sh -c 'echo hi > /data/local/tmp/omuser/f && cat /data/local/tmp/omsys/a >> /data/local/tmp/omuser/f && rm /data/local/tmp/omuser/f && ls / >/dev/null && exit 7' 2>&1; echo "rc=$?")
 case "$out" in *"rc=7"*) [ -z "$(echo "$out" | grep Blocked)" ] && say "PASS ordinary work untouched, exit code kept" || say "FAIL ordinary work blocked: $out";; *) say "FAIL exit code: $out";; esac
@@ -75,4 +75,57 @@ has net false && grep -q '192.0.2.5:443' $G/r.jsonl && say "PASS protected run: 
 guard --block-net -- $G/run/probe --probe-connect 192.0.2.5:443 >/dev/null
 has net_blocked true && say "PASS protected run: Block internet refuses the connection" || say "FAIL block-net: $(cat $G/r.jsonl)"
 rm -rf $G
+# Ways around DFRoot / Dead Man on a real kernel: emptying, cutting, hard links, bind mounts, the
+# real /data/data and /data/app, code from memory, a kernel thread's name, data sent out. And what
+# must keep working in /data/local/tmp. Every refusal must say why.
+for m in --dfroot --deadman; do
+    reset
+    out=$("$S" $m --test-system $SYS -- sh -c "cp /dev/null $SYS/a; toybox truncate -s 0 $SYS/b; : > $SYS/c; dd if=/dev/zero of=$SYS/d bs=1 count=2 conv=notrunc 2>/dev/null; echo x > $USR/n; mv -f $USR/n $SYS/e" 2>&1)
+    if [ "$(cat $SYS/a $SYS/b $SYS/c $SYS/d $SYS/e | tr '\n' ' ')" = "keep keep keep keep keep " ]; then
+        case "$out" in *"would delete or change the system"*) say "PASS $m: cp /dev/null, truncate, > file, dd and mv -f refused, with the reason";; *) say "FAIL $m reason missing: $out";; esac
+    else say "FAIL $m emptying got through: $out"; fi
+    reset
+    out=$("$S" $m --test-system $SYS -- sh -c "ln $SYS/a $USR/h && : > $USR/h" 2>&1)
+    [ "$(cat $SYS/a)" = keep ] && case "$out" in *"hard link"*) true;; *) false;; esac && say "PASS $m: hard link to an OS file refused" || say "FAIL $m hard link: $out"
+    reset; mkdir -p $USR/bind
+    if mount -o bind $SYS $USR/bind 2>/dev/null; then
+        out=$("$S" $m --test-system $SYS -- sh -c "rm -f $USR/bind/b; cp /dev/null $USR/bind/c" 2>&1)
+        umount $USR/bind
+        [ -e $SYS/b ] && [ "$(cat $SYS/c)" = keep ] && case "$out" in *"(= $SYS"*) true;; *) false;; esac &&
+            say "PASS $m: the OS through a bind mount refused: $(echo "$out" | head -n 1)" || say "FAIL $m bind mount: $out"
+    else say "INFO $m: bind mount not possible here"; fi
+    app=$(ls -d /data/data/com.android.settings /data/data/com.android.providers.settings 2>/dev/null | head -n 1)
+    if [ -n "$app" ]; then
+        echo keep > $app/om_probe; mkdir -p $app/cache; echo tmp > $app/cache/om_probe
+        out=$("$S" $m -- sh -c "rm -f $app/om_probe; rm -f $app/cache/om_probe" 2>&1)
+        [ -e $app/om_probe ] && [ ! -e $app/cache/om_probe ] && case "$out" in *"private data"*) true;; *) false;; esac &&
+            say "PASS $m: the real $app refused, its cache can be cleared" || say "FAIL $m real app data: $out"
+        rm -f $app/om_probe $app/cache/om_probe
+    fi
+    code=$(ls -d /data/app/*/ 2>/dev/null | head -n 1)
+    if [ -n "$code" ]; then
+        echo keep > ${code}om_probe
+        out=$("$S" $m -- sh -c "rm -f ${code}om_probe" 2>&1)
+        [ -e ${code}om_probe ] && case "$out" in *"installed app"*) true;; *) false;; esac && say "PASS $m: deleting in /data/app refused" || say "FAIL $m /data/app: $out"
+        rm -f ${code}om_probe
+    fi
+    cp "$S" $USR/probe; chmod 700 $USR/probe
+    out=$("$S" $m -- $USR/probe --probe-memfd-exec 2>&1)
+    case "$out" in *"code hidden in memory"*) say "PASS $m: code run from memory (memfd + execveat) refused";; *) say "FAIL $m memfd: $out";; esac
+    out=$("$S" $m -- $USR/probe --probe-kworker 2>&1)
+    case "$out" in *"kernel thread"*) say "PASS $m: renaming itself [kworker] refused";; *) say "FAIL $m kworker: $out";; esac
+    mkdir -p $USR/apps/com.bank.app; echo secret > $USR/apps/com.bank.app/db
+    out=$("$S" $m --test-app-data $USR/apps -- sh -c "$USR/probe --probe-read $USR/apps/com.bank.app/db; $USR/probe --probe-connect 192.0.2.5:443" 2>&1)
+    case "$out" in *"send private data"*) say "PASS $m: app data read then sent to the internet refused";; *) say "FAIL $m exfil: $out";; esac
+    reset
+    out=$("$S" $m --test-system $SYS -- sh -c "cd $USR && echo 1 > f && : > f && toybox truncate -s 0 f && cp /dev/null g && ln g l && echo 2 > h && mv -f h g && rm -rf $USR/* && cat $SYS/a >/dev/null && exit 4" 2>&1; echo "rc=$?")
+    case "$out" in *"rc=4"*) echo "$out" | grep -q Blocked && say "FAIL $m temp folder: $out" || say "PASS $m: emptying, links, mv -f and rm -rf in /data/local/tmp all work";; *) say "FAIL $m temp folder rc: $out";; esac
+done
+# Closing the tab hangs up the sentinel: background jobs end with it, nohup ones are kept.
+left() { ps -A -o ARGS | grep -c "^sleep $1"; }
+"$S" --deadman -- sh -c 'sleep 401 & sleep 402 & nohup sleep 403 >/dev/null 2>&1 & wait' >/dev/null 2>&1 & sp=$!
+sleep 1; kill -HUP $sp; sleep 2
+j=$(( $(left 401) + $(left 402) )); n=$(left 403)
+[ "$j" = 0 ] && [ "$n" = 1 ] && say "PASS hang-up (closing the tab) ends background jobs, nohup kept" || say "FAIL hang-up: $j jobs left, nohup $n"
+pkill -f "^sleep 40[123]" 2>/dev/null; wait $sp 2>/dev/null
 rm -rf $SYS $USR

@@ -4085,4 +4085,14 @@
     <string name="om_archive_added_format">%1$d file(s) added into %2$s</string>
     <string name="om_archive_added_apk_message">%1$d file(s) added into %2$s. Its signature no longer matches: sign it to install it.</string>
     <string name="om_archive_add_failed_format">Could not add into %1$s: %2$s</string>
+    <string name="om_guard_why_os">It would delete or change the system</string>
+    <string name="om_guard_why_boot">It would damage the boot chain or a partition\'s data</string>
+    <string name="om_guard_why_disk">It writes straight to a disk partition</string>
+    <string name="om_guard_why_app_data">It would erase an app\'s private data</string>
+    <string name="om_guard_why_app_code">It would remove or change an installed app</string>
+    <string name="om_guard_why_persist">It would install something that starts with the phone</string>
+    <string name="om_guard_why_hardlink">A hard link to a protected file, a way around the protection</string>
+    <string name="om_guard_why_fileless">It runs code hidden in memory (memfd)</string>
+    <string name="om_guard_why_disguise">It poses as a kernel thread</string>
+    <string name="om_guard_why_exfil">It would send private data it read to the internet</string>
 </resources>

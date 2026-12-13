@@ -12,6 +12,7 @@ import android.system.OsConstants
 import com.termux.terminal.TerminalSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -200,6 +201,37 @@ object ScriptExecutionManager {
         for (entry in entries.toList()) terminate(context, entry)
     }
 
+    /** Time the shell gets to end its jobs after the hang-up. */
+    private const val HANGUP_GRACE_MS = 300L
+
+    /**
+     * SIGKILL to every process of the terminal session [sid] (the shell is its leader, from
+     * setsid in term.c) that the app can see: jobs in their own process groups included.
+     */
+    internal fun killSession(sid: Int) {
+        val me = android.os.Process.myPid()
+        val pids = java.io.File("/proc").list() ?: return
+        for (name in pids) {
+            val pid = name.toIntOrNull() ?: continue
+            if (pid == me) continue
+            if (sessionOf(pid) == sid) runCatching { Os.kill(pid, OsConstants.SIGKILL) }
+        }
+        runCatching { Os.kill(-sid, OsConstants.SIGKILL) }
+        runCatching { Os.kill(sid, OsConstants.SIGKILL) }
+    }
+
+    /** Field 6 of /proc/<pid>/stat (after "pid (comm) state ppid pgrp"), -1 if unreadable. */
+    internal fun sessionOf(pid: Int): Int {
+        val stat = runCatching { java.io.File("/proc/$pid/stat").readText() }.getOrNull() ?: return -1
+        return parseSession(stat)
+    }
+
+    internal fun parseSession(stat: String): Int {
+        // The name may hold spaces and ')': the fields start after the last ')'.
+        val fields = stat.substringAfterLast(')').trim().split(' ')
+        return fields.getOrNull(3)?.toIntOrNull() ?: -1
+    }
+
     fun terminate(context: Context, entry: Entry): Boolean {
         if (!isTerminating.compareAndSet(false, true)) {
             return false
@@ -207,19 +239,24 @@ object ScriptExecutionManager {
         try {
             val pid = entry.pid
             entries.remove(entry)
-            if (entry.session.isRunning) {
-                runCatching { entry.session.finishIfRunning() }
-            }
             if (pid > 0) {
-                runCatching { Os.kill(pid, OsConstants.SIGKILL) }
-                runCatching { Os.kill(-pid, OsConstants.SIGKILL) }
-                if (entry.isRoot) {
-                    CoroutineScope(Dispatchers.IO).launch {
+                // Like closing a real terminal: a hang-up first, so the shell ends its background
+                // jobs (and su hangs up the root shell and its sentinel), then whatever is left of
+                // the session is killed. A plain SIGKILL left `cmd &` jobs running after the tab.
+                runCatching { Os.kill(pid, OsConstants.SIGHUP) }
+                runCatching { Os.kill(-pid, OsConstants.SIGHUP) }
+                CoroutineScope(Dispatchers.IO).launch {
+                    delay(HANGUP_GRACE_MS)
+                    runCatching { entry.session.finishIfRunning() }
+                    killSession(pid)
+                    if (entry.isRoot) {
                         runCatching {
                             com.topjohnwu.superuser.Shell.cmd("kill -9 $pid 2>/dev/null || true").exec()
                         }
                     }
                 }
+            } else if (entry.session.isRunning) {
+                runCatching { entry.session.finishIfRunning() }
             }
             lastExitCode = -9
             if (focused === entry) {

@@ -3981,4 +3981,14 @@
     <string name="om_archive_added_format">%1$d archivo(s) añadido(s) a %2$s</string>
     <string name="om_archive_added_apk_message">%1$d archivo(s) añadido(s) a %2$s. Su firma ya no coincide: fírmalo para instalarlo.</string>
     <string name="om_archive_add_failed_format">No se pudo añadir a %1$s: %2$s</string>
+    <string name="om_guard_why_os">Borraría o cambiaría el sistema</string>
+    <string name="om_guard_why_boot">Dañaría el arranque o los datos de una partición</string>
+    <string name="om_guard_why_disk">Escribe directamente en una partición del disco</string>
+    <string name="om_guard_why_app_data">Borraría los datos privados de una app</string>
+    <string name="om_guard_why_app_code">Quitaría o cambiaría una app instalada</string>
+    <string name="om_guard_why_persist">Instalaría algo que se inicia con el teléfono</string>
+    <string name="om_guard_why_hardlink">Enlace duro a un archivo protegido, una forma de saltarse la protección</string>
+    <string name="om_guard_why_fileless">Ejecuta código escondido en la memoria (memfd)</string>
+    <string name="om_guard_why_disguise">Se hace pasar por un hilo del kernel</string>
+    <string name="om_guard_why_exfil">Enviaría a internet datos privados que leyó</string>
 </resources>

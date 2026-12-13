@@ -3117,4 +3117,14 @@
     <string name="om_update_frequency_weekly">Toda semana</string>
     <string name="om_update_frequency_never">Nunca (desativado)</string>
     <string name="om_update_frequency_summary">%1$s. Mantenha “Verificar atualizações” pressionado para mudar a frequência.</string>
+    <string name="om_guard_why_os">Apagaria ou alteraria o sistema</string>
+    <string name="om_guard_why_boot">Danificaria a inicialização ou os dados de uma partição</string>
+    <string name="om_guard_why_disk">Grava diretamente em uma partição do disco</string>
+    <string name="om_guard_why_app_data">Apagaria os dados privados de um app</string>
+    <string name="om_guard_why_app_code">Removeria ou alteraria um app instalado</string>
+    <string name="om_guard_why_persist">Instalaria algo que inicia com o telefone</string>
+    <string name="om_guard_why_hardlink">Link físico para um arquivo protegido, um jeito de burlar a proteção</string>
+    <string name="om_guard_why_fileless">Executa código escondido na memória (memfd)</string>
+    <string name="om_guard_why_disguise">Se passa por uma thread do kernel</string>
+    <string name="om_guard_why_exfil">Enviaria para a internet dados privados que leu</string>
 </resources>

@@ -84,6 +84,19 @@ fi"""
     Triple("app data", "rm -rf /data/data/com.x/cache", setOf(Category.DELETION) to false),
     Triple("tcp", "exec 3<>/dev/tcp/1.2.3.4/80", setOf(Category.NETWORK) to false),
     Triple("mkfs", "mkfs.ext4 /dev/block/sda1", setOf(Category.DELETION, Category.SYSTEM) to true),
+    // The ways around DFRoot the sentinel also refuses when the script runs.
+    Triple("sh -s args", "echo 'rm -rf /system' | sh -s -- a b", setOf(Category.DELETION) to true),
+    Triple("pipe su", "echo 'rm -rf /vendor' | su", setOf(Category.ROOT, Category.DELETION) to true),
+    Triple("base64 su", "echo cm0gLXJmIC9zeXN0ZW0= | base64 -d | su", setOf(Category.ROOT, Category.SYSTEM) to false),
+    Triple("rev sh", "echo 'metsys/ fr- mr' | rev | sh", setOf(Category.SYSTEM) to false),
+    Triple("cat heredoc sh", "cat <<'E' | sh\nrm -rf /product\nE", setOf(Category.DELETION) to true),
+    Triple("cp dev null", "cp /dev/null /system/build.prop", setOf(Category.SYSTEM) to true),
+    Triple("truncate", "truncate -s 0 /vendor/build.prop", setOf(Category.SYSTEM) to true),
+    Triple("redirect empty", ": > /system/etc/hosts", setOf(Category.SYSTEM) to true),
+    Triple("dd over", "dd if=/dev/zero of=/system/bin/sh bs=1 count=4", setOf(Category.SYSTEM) to true),
+    Triple("mv -f", "mv -f /sdcard/x /system/bin/sh", setOf(Category.SYSTEM) to true),
+    Triple("hard link", "ln /data/adb/magisk.db /data/local/tmp/h\n: > /data/local/tmp/h", setOf(Category.SYSTEM) to true),
+    Triple("local tmp", "cd /data/local/tmp\necho 1 > f\ntruncate -s 0 f\ncp /dev/null g\nrm -rf /data/local/tmp/x", setOf(Category.STORAGE) to false),
 )
 
 

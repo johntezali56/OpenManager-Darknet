@@ -263,24 +263,27 @@ object GuardPrompter {
     }
 
     /** Dead Man / DFRoot stopped something: mark the terminal and tell the user once, no modal. */
-    fun notifyProtectionBlocked(context: Context, target: String, commandLine: String, reason: CommandGuard.Reason) {
+    fun notifyProtectionBlocked(
+        context: Context,
+        target: String,
+        commandLine: String,
+        reason: CommandGuard.Reason,
+        why: String? = null
+    ) {
         mainHandler.post {
             val activity = hostRef?.get()
             if (activity != null && activity.isUiAlive) {
-                activity.markDeadManBlocked(target, commandLine)
+                activity.markDeadManBlocked(target, if (why != null) "$commandLine\n→ $why" else commandLine)
             }
-            Toast.makeText(
-                context,
-                context.getString(
-                    when (reason) {
-                        CommandGuard.Reason.DFROOT -> R.string.om_guard_dfroot_blocked_toast
-                        CommandGuard.Reason.KERNEL_MISMATCH -> R.string.om_guard_module_blocked_toast
-                        else -> R.string.om_guard_dead_man_blocked_toast
-                    },
-                    target
-                ),
-                Toast.LENGTH_LONG
-            ).show()
+            val what = context.getString(
+                when (reason) {
+                    CommandGuard.Reason.DFROOT -> R.string.om_guard_dfroot_blocked_toast
+                    CommandGuard.Reason.KERNEL_MISMATCH -> R.string.om_guard_module_blocked_toast
+                    else -> R.string.om_guard_dead_man_blocked_toast
+                },
+                target
+            )
+            Toast.makeText(context, if (why != null) "$what\n$why" else what, Toast.LENGTH_LONG).show()
         }
     }
 

@@ -34,6 +34,19 @@ pub const SOCKETCALL_CONNECT: u32 = 3;
 pub struct Mode {
     /// A protected run: reads, execs, memfd, process names and the network too.
     pub app_guard: bool,
+    /// DFRoot / Dead Man: also execs, process names, connects and reads of files (not of folders).
+    pub watch: bool,
+}
+
+/// Also watched by DFRoot / Dead Man (memfd exec, kernel thread names, data sent out).
+pub fn watched(sys: Sys) -> bool {
+    matches!(sys, Sys::Execve | Sys::Execveat | Sys::Connect | Sys::Prctl | Sys::Socketcall)
+}
+
+/// O_DIRECTORY | O_PATH: listing a folder or a handle with no data, never a read of a file.
+fn no_data_flags(audit: u32) -> u32 {
+    let o_path = 0o10000000;
+    if audit == AUDIT_ARCH_X86_64 || audit == AUDIT_ARCH_I386 { 0o200000 | o_path } else { 0o40000 | o_path }
 }
 
 /// Watched only in a protected run.
@@ -141,7 +154,7 @@ pub fn build(mode: Mode) -> Vec<libc::sock_filter> {
             prog.push(Insn::Label(ok));
         }
         let table: Vec<(u32, Sys)> =
-            a.table.iter().copied().filter(|(_, s)| mode.app_guard || !app_only(*s)).collect();
+            a.table.iter().copied().filter(|(_, s)| mode.app_guard || !app_only(*s) || mode.watch && watched(*s)).collect();
         let blocks: Vec<usize> = table.iter().map(|_| new_label()).collect();
         for (k, (nr, _)) in table.iter().enumerate() {
             prog.push(Insn::Jeq(*nr, Target::Label(blocks[k]), Target::Next));
@@ -154,7 +167,22 @@ pub fn build(mode: Mode) -> Vec<libc::sock_filter> {
                 // A protected run judges every open (reading another app's data counts too).
                 Sys::Openat | Sys::Open if mode.app_guard => prog.push(Insn::Ret(trace)),
                 Sys::Socket => on_arg0(&mut prog, new_label(), &[AF_INET, AF_INET6], trace),
+                Sys::Socketcall if !mode.app_guard => on_arg0(&mut prog, new_label(), &[SOCKETCALL_CONNECT], trace),
                 Sys::Socketcall => on_arg0(&mut prog, new_label(), &[SOCKETCALL_SOCKET, SOCKETCALL_CONNECT], trace),
+                // DFRoot / Dead Man: writes, and reads of files (what a program could send out).
+                Sys::Openat | Sys::Open if mode.watch => {
+                    let flags_arg = if *sys == Sys::Openat { 2 } else { 1 };
+                    prog.push(Insn::Ld(off_arg(flags_arg)));
+                    let read_only = new_label();
+                    prog.push(Insn::Jset(WRITE_FLAGS, Target::Next, Target::Label(read_only)));
+                    prog.push(Insn::Ret(trace));
+                    prog.push(Insn::Label(read_only));
+                    let file = new_label();
+                    prog.push(Insn::Jset(no_data_flags(a.audit), Target::Next, Target::Label(file)));
+                    prog.push(Insn::Ret(RET_ALLOW));
+                    prog.push(Insn::Label(file));
+                    prog.push(Insn::Ret(trace));
+                }
                 Sys::Prctl => on_arg0(&mut prog, new_label(), &[PR_SET_NAME], trace),
                 Sys::Openat | Sys::Open => {
                     let flags_arg = if *sys == Sys::Openat { 2 } else { 1 };
@@ -251,8 +279,10 @@ mod tests {
     fn filter_builds_and_round_trips_data() {
         let f = build(Mode::default());
         assert!(f.len() > 50 && f.len() < 4096);
-        let g = build(Mode { app_guard: true });
+        let g = build(Mode { app_guard: true, watch: false });
         assert!(g.len() > f.len() && g.len() < 4096);
+        let w = build(Mode { app_guard: false, watch: true });
+        assert!(w.len() > f.len() && w.len() < 4096);
         let (a, s) = decode_data(trace_data(1, Sys::Renameat2));
         assert_eq!((a, s), (1, Sys::Renameat2));
         for (i, s) in sys_tables::ALL.iter().enumerate() {

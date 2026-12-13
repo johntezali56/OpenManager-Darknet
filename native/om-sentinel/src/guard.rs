@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn writes_are_classified() {
         let r = rules();
-        let os = Policy { extra_system: vec![] };
+        let os = Policy { extra_system: vec![], extra_app_private: vec![] };
         assert_eq!(r.write_kind(&os, "/data/adb/service.d/evil.sh"), Some(Kind::Persist));
         assert_eq!(r.write_kind(&os, "/data/adb/post-fs-data.d/x"), Some(Kind::Persist));
         assert_eq!(r.write_kind(&os, "/data/adb/modules/evil/module.prop"), Some(Kind::Persist));

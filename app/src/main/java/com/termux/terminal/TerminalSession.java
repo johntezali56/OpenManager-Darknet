@@ -181,7 +181,9 @@ public final class TerminalSession extends TerminalOutput {
                         int read = termIn.read(buffer);
                         if (read == -1) return;
                         if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
-                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                        // One pending message drains the whole queue: a long output (cat, logcat,
+                        // find /) no longer floods the main thread with thousands of empty ones.
+                        if (!mMainThreadHandler.hasMessages(MSG_NEW_INPUT)) mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
                     }
                 } catch (Exception e) {
                     // Ignore, just shutting down.
@@ -276,7 +278,7 @@ public final class TerminalSession extends TerminalOutput {
                         if (read == -1) break;
                         if (read == 0) continue;
                         if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) break;
-                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                        if (!mMainThreadHandler.hasMessages(MSG_NEW_INPUT)) mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
                     }
                 } catch (Exception e) {
                     // Connection dropped.

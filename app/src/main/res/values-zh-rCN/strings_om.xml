@@ -3108,4 +3108,14 @@
     <string name="om_update_frequency_weekly">每周</string>
     <string name="om_update_frequency_never">从不（关闭）</string>
     <string name="om_update_frequency_summary">%1$s。长按“检查更新”可更改频率。</string>
+    <string name="om_guard_why_os">会删除或修改系统</string>
+    <string name="om_guard_why_boot">会破坏启动链或分区数据</string>
+    <string name="om_guard_why_disk">直接写入磁盘分区</string>
+    <string name="om_guard_why_app_data">会清除应用的私有数据</string>
+    <string name="om_guard_why_app_code">会移除或修改已安装的应用</string>
+    <string name="om_guard_why_persist">会安装随手机启动的内容</string>
+    <string name="om_guard_why_hardlink">指向受保护文件的硬链接，用于绕过保护</string>
+    <string name="om_guard_why_fileless">运行隐藏在内存中的代码（memfd）</string>
+    <string name="om_guard_why_disguise">伪装成内核线程</string>
+    <string name="om_guard_why_exfil">会把读取的私有数据发送到互联网</string>
 </resources>

@@ -1566,6 +1566,10 @@ else
     fail "open in terminal did not make two tabs (see terminal_tabs.txt)"
 fi
 adb shell input text "pwd" >/dev/null 2>&1; adb shell input keyevent KEYCODE_ENTER; sleep 2
+# Two background jobs in the Music tab: closing that tab (below) must end them too.
+adb shell "input text 'sleep%s4242%s&%ssleep%s4243%s&'"; adb shell input keyevent KEYCODE_ENTER; sleep 2
+bg_jobs() { adb shell ps -A -o ARGS 2>/dev/null | tr -d '\r' | grep -c "^sleep 424[23]"; }
+log "      background jobs in the Music tab: $(bg_jobs)"
 open_sessions
 shot 14d2_sessions_list
 if pos=$(find_text "Terminal (Download)"); then
@@ -1644,6 +1648,13 @@ if pos=$(find_text "Close tab" "Cerrar pestaña"); then
         pass "Close tab in a session's long-press menu closes it"
     else
         fail "Close tab did not close the session"
+    fi
+    sleep 1
+    left=$(bg_jobs)
+    if [ "$left" = 0 ]; then
+        pass "closing a tab ends its background jobs too (sleep 4242 &, sleep 4243 &)"
+    else
+        fail "closing a tab left $left background jobs running"
     fi
 else
     fail "a session's long-press menu has no Close tab"

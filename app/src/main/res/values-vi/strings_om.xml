@@ -3203,4 +3203,14 @@
     <string name="om_update_frequency_weekly">Mỗi tuần</string>
     <string name="om_update_frequency_never">Không bao giờ (tắt)</string>
     <string name="om_update_frequency_summary">%1$s. Giữ “Kiểm tra cập nhật” để đổi tần suất.</string>
+    <string name="om_guard_why_os">Sẽ xóa hoặc thay đổi hệ thống</string>
+    <string name="om_guard_why_boot">Sẽ làm hỏng quá trình khởi động hoặc dữ liệu của một phân vùng</string>
+    <string name="om_guard_why_disk">Ghi trực tiếp vào phân vùng đĩa</string>
+    <string name="om_guard_why_app_data">Sẽ xóa dữ liệu riêng của một ứng dụng</string>
+    <string name="om_guard_why_app_code">Sẽ gỡ bỏ hoặc thay đổi một ứng dụng đã cài</string>
+    <string name="om_guard_why_persist">Sẽ cài thứ gì đó tự chạy khi điện thoại khởi động</string>
+    <string name="om_guard_why_hardlink">Liên kết cứng tới tệp được bảo vệ, một cách lách qua bảo vệ</string>
+    <string name="om_guard_why_fileless">Chạy mã ẩn trong bộ nhớ (memfd)</string>
+    <string name="om_guard_why_disguise">Giả làm luồng của nhân hệ điều hành</string>
+    <string name="om_guard_why_exfil">Sẽ gửi dữ liệu riêng tư đã đọc lên internet</string>
 </resources>

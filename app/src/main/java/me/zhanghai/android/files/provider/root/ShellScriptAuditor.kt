@@ -941,7 +941,8 @@ object ShellScriptAuditor {
                     if (c >= 0) {
                         val text = args.getOrNull(c + 1).orEmpty()
                         if (!runsUnknownText(text)) nested(text)
-                    } else if (args.none { !it.startsWith("-") }) {
+                    } else if (args.none { !it.startsWith("-") } || readsStdin(args)) {
+                        // `... | sh`, `... | sh -s -- args`: the commands come from the pipe.
                         pipedInto(previous, previousNames, env, depth)
                     }
                 }
@@ -1080,6 +1081,9 @@ object ShellScriptAuditor {
                         // A link from the storage into the OS: what goes through it reaches the OS.
                         if (isProtected(zoneOf(target, env)) && !isProtected(zoneOf(link, env))) add(Category.SYSTEM)
                         if (linkPath != null && targetPath != null) env.links[linkPath] = targetPath
+                    } else if (isProtected(zoneOf(target, env)) && !isProtected(zoneOf(link, env))) {
+                        // A hard link is the same file: emptying the link empties the OS file.
+                        add(Category.SYSTEM, dfroot = true)
                     }
                 }
                 name == "chmod" || name == "chown" || name == "chgrp" || name == "chcon" || name == "chattr" ||
@@ -1179,9 +1183,25 @@ object ShellScriptAuditor {
                     run(text.replace("\\n", "\n"), env.copy(), line, line, depth + 1)
                     currentLine = line
                 }
-            } else if (lastName == null) {
+            } else if (lastName == "cat" && last.redirects.any { it.hereDoc != null }) {
+                val line = currentLine
+                last.redirects.mapNotNull { it.hereDoc }.forEach { doc ->
+                    run(doc.body.replace(UNK, ' '), env.copy(), doc.line, null, depth + 1)
+                }
+                currentLine = line
+            } else {
+                // `cat file | sh`, `... | rev | sh`, `tr ... | sh`: code that is only seen when it runs.
                 add(Category.SYSTEM)
             }
+        }
+
+        /** `sh -s`, `bash -s --`, `sh -es`: the shell reads its commands from standard input. */
+        private fun readsStdin(args: List<String>): Boolean {
+            for (a in args) {
+                if (a == "--" || !a.startsWith("-")) return false
+                if (!a.startsWith("--") && 's' in a.substring(1)) return true
+            }
+            return false
         }
 
         private fun find(args: List<String>, env: Env, command: Command, depth: Int) {
