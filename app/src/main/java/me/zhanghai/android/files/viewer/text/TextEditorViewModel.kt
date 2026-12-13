@@ -255,7 +255,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         }
     }
 
-    val encoding = MutableStateFlow(StandardCharsets.UTF_8)
+    val encoding = MutableStateFlow<Charset>(StandardCharsets.UTF_8)
+
+    private var isEncodingDetected = false
 
     private val _textState = MutableStateFlow<DataState<CharSequence>>(DataState.Loading())
     val textState = _textState.asStateFlow()
@@ -275,6 +277,24 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                             return@collectLatest
                         }
                         _textState.value = _textState.value.toLoading()
+                        // Once, on the first read: the file's own encoding (a Russian .txt in
+                        // Windows-1251 showed only "�"). A later reload or a choice in the menu
+                        // keeps the encoding in use.
+                        if (!isEncodingDetected) {
+                            isEncodingDetected = true
+                            val detected = withContext(Dispatchers.Default) {
+                                if (AbxXml.isAbx(data) || AxmlDecoder.isAxml(data)) {
+                                    null
+                                } else {
+                                    runCatching { TextEncodingDetector.detect(data) }.getOrNull()
+                                }
+                            }
+                            if (detected != null && detected != encoding) {
+                                android.util.Log.d("OMEditor", "Encoding detected: ${detected.name()}")
+                                this@TextEditorViewModel.encoding.value = detected
+                                return@collectLatest
+                            }
+                        }
                         try {
                             val highlighted = withContext(Dispatchers.Default) {
                                 // ABX (Android 12+ /data/system files): decoded here, no abx2xml.
