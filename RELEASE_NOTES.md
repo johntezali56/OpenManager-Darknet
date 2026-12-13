@@ -1,3 +1,33 @@
+# OpenManager v3.5.8: editar dentro de APK y ZIP, pack de iconos Duotone, comprimidos borrados desde el otro panel y metadatos para F-Droid
+
+### 🗜️ Editar dentro de un APK o ZIP como en una carpeta
+- Dentro de un **ZIP, APK, JAR o AAR** ahora se puede **cortar, copiar, pegar, borrar y renombrar**, igual que en MT Manager. También se puede cortar desde una carpeta hacia el comprimido y sacar entradas del comprimido hacia una carpeta.
+- El archivo se reescribe copiando tal cual las demás entradas: se mantiene la alineación del APK (`resources.arsc` sigue sin comprimir) y se reemplaza de forma atómica. Si es un APK, se ofrece **volver a firmarlo**.
+- Pegar en la misma carpeta crea `nombre (1)`, y mover una carpeta dentro de sí misma se rechaza con un aviso claro.
+- Las carpetas de un comprimido que no tienen entrada propia (las que deja APKEditor o el compresor) ya no aparecen con fecha de 1970: muestran la fecha más reciente de su contenido, como 7-Zip y MT Manager.
+
+### 🎨 Pack de iconos Duotone
+- Nuevo estilo **Duotone** en *Ajustes > Apariencia > Iconos de carpetas y archivos*. Cada tipo de archivo es una hoja de su color con su pictograma en blanco: APK, ZIP/7z/RAR, código, texto, imagen, audio, vídeo, PDF, ELF, scripts, SQLite y más. Las carpetas son azules a dos tonos.
+- Todo es **VectorDrawable**, nítido en cualquier densidad, de diseño propio y generado por `tools/icons/gen_duotone_style.py`.
+- **Icono de la app:** *Ajustes > Icono del lanzador* ahora sí cambia el icono entre *Predeterminado* y *Duotone*. Antes la opción no hacía nada. Incluye icono adaptativo y monocromo (Android 13+).
+
+### 📂 Comprimido borrado desde el otro panel
+- Si el ZIP o APK que tienes abierto se borra o se mueve desde el otro panel, se muestra **«El archivo comprimido ya no existe»** (con su nombre) y el panel vuelve a la carpeta superior que siga existiendo, en vez de dar un error confuso al abrir una entrada. El editor de texto muestra el mismo aviso.
+
+### 🧹 Borrar y copiar no se detienen por lo que desaparece
+- **Arreglado: `NoSuchFileException … opendir` al borrar** (por ejemplo, `Android/data` de otra app en la tarjeta SD). Lo que desaparece a mitad de la operación se omite. Una ruta que ya no está cuenta como borrada. Las carpetas `Android/data` y `Android/obb` de otras apps dan un aviso claro con *Reintentar* y *Omitir*.
+
+### 🖼️ Bóveda más fluida
+- Las miniaturas de la Bóveda se guardan en una caché de memoria ajustada al heap. Una miniatura en caché se pone al instante, sin parpadeo. Una fila reutilizada cancela la decodificación que ya no necesita.
+
+### 📱 Apps
+- **La página Apps conserva el orden elegido** entre visitas; antes volvía siempre a *Nombre A-Z* (#7).
+
+### 📦 F-Droid, IzzyOnDroid y Obtainium
+- Los metadatos de `fastlane` son ahora de OpenManager: título, descripciones en inglés, español y chino, un changelog por versión, capturas nuevas, gráfico destacado y banner de TV.
+- El APK ya no incluye el bloque cifrado de metadatos de dependencias de Google. Se quitó un binario precompilado sin uso.
+- Insignia de **Obtainium** en el README. En `docs/fdroid` están el borrador de solicitud para IzzyOnDroid, la receta para fdroiddata y la lista de bloqueos pendientes.
+
 # OpenManager v3.5.7: copias de seguridad root completas, crear dentro de ZIP/APK, editor a prueba de archivos raros, listas más fluidas y donaciones
 
 ### 💾 Copia de seguridad y restauración con root
