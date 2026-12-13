@@ -472,6 +472,7 @@ if printf '%s' "$saved" | grep -q "^Saved AndroidManifest.xml into probe.apk apk
     pass "AndroidManifest.xml edited inside an APK is compiled and saved into it, the rest untouched, and signing is offered"
 else
     fail "editing inside an APK: save '${saved:-none}', manifest '${vn:-?}', others $others, sign offer $offer (see 06/07)"
+    adb logcat -d -s OMEditor:W 2>/dev/null | grep -A25 "Open failed" | head -40 | sed 's/^/      /' | tee -a "$REPORT" || true
 fi
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_wb

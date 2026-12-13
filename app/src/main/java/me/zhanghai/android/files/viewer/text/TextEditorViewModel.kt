@@ -232,6 +232,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         } catch (e: CancellationException) {
             e.printStackTrace()
         } catch (e: Exception) {
+            // The screen shows only the exception's name: the stack goes to the log.
+            android.util.Log.w("OMEditor", "Open failed: $file", e)
             _bytesState.value = _bytesState.value.toError(
                 if (e !is ArchiveGoneException && file.isArchiveGone()) {
                     ArchiveGoneException(file.outermostArchiveFile.toString())
