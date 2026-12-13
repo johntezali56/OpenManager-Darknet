@@ -1,0 +1,2 @@
+• USB ADB: keep push next to the new sync commands
+• USB ADB: remote file explorer, remote app manager, screenshot, logcat and installing several APKs

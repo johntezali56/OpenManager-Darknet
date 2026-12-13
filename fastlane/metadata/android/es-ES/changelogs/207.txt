@@ -1,0 +1,5 @@
+• El nombre de la app
+• Android/data con Shizuku
+• Bóveda
+• Ejecución protegida
+• Editor de texto

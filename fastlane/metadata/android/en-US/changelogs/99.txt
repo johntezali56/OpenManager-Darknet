@@ -1,0 +1,1 @@
+• Resolve UI insets overlap, startup lag, title truncation, and details formatting (v1.9.59)

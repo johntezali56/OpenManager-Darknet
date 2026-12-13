@@ -1,0 +1,4 @@
+• Selection bar: Select all button (clears when everything is selected)
+• Images from archives and Open with > Image viewer use OM's viewer; open_cache trimmed (a day, 256 MB)
+• Documents provider lists dot-files (the system picker's own switch hides or shows them)
+• Search: one MT-style dialog (wildcards, history with pinning, subfolders, case, regex, size range, contained text); org.json for JVM tests

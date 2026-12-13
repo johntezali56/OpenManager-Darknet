@@ -1,0 +1,6 @@
+• Autoría y Desarrollo Exclusivo de OpenManager: Uamo11
+• Sección Dedicada de Agradecimientos y Proyecto Base (Hai Zhang / Shangai)
+• Rediseño Modular de la Pantalla «Acerca de OpenManager» en Material Cards
+• Detección Dinámica de Superusuario en Caliente (Sin Reiniciar la App)
+• Corrección Integral de Renderizado y Calidad de Iconos de Root
+• Detección Robusta de DFRoot (DirtyFlag Exploit) y Gestores de Kernel

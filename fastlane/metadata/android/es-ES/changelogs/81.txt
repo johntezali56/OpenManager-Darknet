@@ -1,0 +1,3 @@
+• Flechas Dinámicas de Destino (`>>` y `<<`) en Mover y Copiar
+• Barra Inferior de Selección MT Manager (5 Columnas)
+• Menú Contextual de Archivo MT (`dialog_mt_file_menu.xml`)

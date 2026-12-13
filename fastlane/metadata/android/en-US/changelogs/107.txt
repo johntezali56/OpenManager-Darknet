@@ -1,0 +1,4 @@
+• Fix UI scale
+• 3-button/gesture dynamic nav insets
+• Compact 44dp toolbars & cutout resilience
+• Add FrameLayout import in PdfViewerActivity

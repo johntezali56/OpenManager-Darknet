@@ -1,0 +1,2 @@
+• Size the video sample buffer to the Java heap
+• Show big photos with tiles and make 4K playback smarter

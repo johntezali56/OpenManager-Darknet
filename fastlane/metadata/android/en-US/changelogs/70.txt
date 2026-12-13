@@ -1,0 +1,1 @@
+• Add Dead Man category and DFROOT boot protection system

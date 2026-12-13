@@ -1,0 +1,3 @@
+• Escritura sin retardo en la terminal
+• Centro de Conexiones (sustituye a "FTP" en el menú lateral)
+• Reproductor de vídeo nuevo (Media3 / ExoPlayer)

@@ -1,0 +1,7 @@
+• Adaptación Dinámica de la Barra Inferior a Botones y Gestos del Sistema
+• Optimización y Compactación de la Barra Superior ("Barra de arriba muy grande")
+• Pantalla Completa, Visores y Diálogos
+• Detección Multi-Versión Inteligente (Sin Depender de la Etiqueta "Latest")
+• Resiliencia Total: Bypass de Rate Limit de GitHub (HTTP 403) con Feed Atom
+• Historial de Cambios Acumulativo (Multi-Release Changelog)
+• Perfeccionamiento Estético del Diálogo de Actualización

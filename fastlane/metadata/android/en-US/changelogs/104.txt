@@ -1,0 +1,1 @@
+• Native zero-bug PDF Reader with vector scaling, themes & pinch-zoom (v1.9.64)

@@ -1,0 +1,2 @@
+• R8: keep media3 decoder buffers (dav1d JNI), keep all APKEditor frameworks (its scan stops at the first missing one). PiP when leaving is off by default (long press on the PiP button)
+• Player: picture-in-picture (Home while playing, button, rewind/play/forward actions; never for the vault). R8 shrinks the libraries (app code kept, no obfuscation), only the newest APKEditor framework

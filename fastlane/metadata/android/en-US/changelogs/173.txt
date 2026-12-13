@@ -1,0 +1,4 @@
+• Scripts are audited as the shell reads them (quotes, variables, $(...), heredocs, su -c, sh -c, eval, pipes)
+• A storage-only script is no longer a risk nor stopped by DFRoot
+• And the app's own root launch is no longer read as chmod on /system
+• App folders keep the folder icon with the app as a badge

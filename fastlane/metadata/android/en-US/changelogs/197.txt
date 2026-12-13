@@ -1,0 +1,1 @@
+• Vault: tagged heap pointers (arm64 Android 11+) are handles, not errors; sessions and files are freed on lock

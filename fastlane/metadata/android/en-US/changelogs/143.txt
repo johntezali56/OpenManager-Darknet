@@ -1,0 +1,3 @@
+• Terminal key bar: the explorer's gray on the dark theme even when the terminal is kept black
+• AV1 in software with dav1d 1.5.5 on every core when there is no AV1 hardware decoder (Media3 dav1d module, arm64 and x86_64)
+• Video gestures (seek, brightness, volume, hold for 2x, pinch), terminal key bar in the app's style, ARM-only release APK, background memory kills not reported; v2.0.29

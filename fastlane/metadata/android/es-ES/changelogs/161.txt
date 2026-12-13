@@ -1,0 +1,3 @@
+• Estabilidad y memoria (pruebas extremas con Ultra RAM)
+• Editor DEX (petición de usuario, como MT)
+• Editor HEX (reporte de usuario: desplazarse iba a tirones)

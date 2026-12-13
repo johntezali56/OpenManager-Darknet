@@ -1,0 +1,7 @@
+• Supresión de la Papelera al Borrar por Defecto
+• Ocultamiento Completo de la Papelera en la Barra Lateral
+• Habilitación Manual y Sub-Opciones Dependientes
+• Autoría y Desarrollo Exclusivo de OpenManager: Uamo11
+• Sección Dedicada de Agradecimientos y Proyecto Base (Hai Zhang / Shangai)
+• Rediseño Modular de la Pantalla «Acerca de OpenManager» en Material Cards
+• Detección Dinámica de Superusuario en Caliente (Sin Reiniciar la App)

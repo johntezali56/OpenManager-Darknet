@@ -1,0 +1,2 @@
+• DirtyFlag / DFRoot ya no salta con scripts normales
+• Carpetas de apps

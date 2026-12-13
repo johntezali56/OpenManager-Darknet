@@ -1,0 +1,2 @@
+• Fix ExceptionInInitializerError and UnsupportedOperationException with resilient Dexlib2/Baksmali engine and resolve drawables
+• Rename Extract APK to View Apps, add Running Apps activity & App Manager components viewer (v1.9.26)

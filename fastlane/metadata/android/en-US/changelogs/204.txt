@@ -1,0 +1,2 @@
+• Text editor: give the Open files menu entry an icon like the others
+• Text editor: choose the selection menu's buttons in Preferences, and open the files list only by tap

@@ -1,0 +1,7 @@
+• Rediseño Integral de la Interfaz de Terminal (Developer-Grade)
+• Auditoría y Mitigación Integral de Seguridad y Vulnerabilidades CVE
+• Ejecución Hardened de Scripts y Binarios Compilados en C/C++ (ELF)
+• Lectura en Vivo y Telemetría de Syscalls de Linux/Android
+• Transparencia Total y Detección de Syscalls de Riesgo
+• Sistema Integral de Auditoría de Scripts (.sh) Antes y Durante la Ejecución
+• Supresión Definitiva del Bucle de Notificaciones al Cerrar Scripts

@@ -1,0 +1,8 @@
+• Concurrent sessions
+• One-tap SSH key login
+• Verified SFTP and faster start-up
+• Log how long BouncyCastle registration takes in debug builds
+• Faster start-up, verified SFTP host keys and one-tap SSH key login
+• Send downloaded updates straight to the system installer
+• Run several terminal sessions at once, add a writing bar and keep the history in place
+• Add an end-to-end self-update test from an older published release

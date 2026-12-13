@@ -1,0 +1,1 @@
+• Dynamic root detection onResume, icon rendering fix, robust DFRoot and manager detection (v1.9.56)

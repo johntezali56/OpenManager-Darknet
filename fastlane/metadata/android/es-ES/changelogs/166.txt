@@ -1,0 +1,1 @@
+• Conexiones → ADB USB (otro teléfono con cable OTG, petición del grupo de MP Manager)

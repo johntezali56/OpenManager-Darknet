@@ -1,0 +1,1 @@
+• Add smart file opening, weird URI resolution, and location highlighting

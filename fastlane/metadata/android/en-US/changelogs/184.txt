@@ -1,0 +1,1 @@
+• Selection: Select same type in the selection menu adds every file with an extension already selected (folders with a folder), like MT Manager. Update: the releases feed fallback offers only a version whose APK is already uploaded (a tag pushed minutes ago made the download fail)

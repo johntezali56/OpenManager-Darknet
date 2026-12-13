@@ -1,0 +1,1 @@
+• Vault: pick videos to import in OpenManager's own file list, not the system picker

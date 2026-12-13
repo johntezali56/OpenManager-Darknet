@@ -1,0 +1,8 @@
+• AV1 4K60: se corrige el retroceso de la v2.0.31
+• Visor de HTML
+• payload.bin: ver su contenido sin extraer
+• PNG transparentes
+• Cambio rápido de tema
+• La búsqueda no se repite
+• Subtítulos que no se cortan
+• Gestos del reproductor

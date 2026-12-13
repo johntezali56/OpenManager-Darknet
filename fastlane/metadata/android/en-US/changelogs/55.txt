@@ -1,0 +1,2 @@
+• Remove unused overflow menu item handlers from FileListActivity
+• V1.9.15 dedicated apk extract icon, streamlined overflow menu & hidden directories setting

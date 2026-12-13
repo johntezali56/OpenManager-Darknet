@@ -1,0 +1,3 @@
+• Nuevas Utilidades Visuales y Estabilidad Global
+• Apps en Ejecución, Gestor de Apps y Diálogo de APK
+• Auditoría de Seguridad y Visores Endurecidos

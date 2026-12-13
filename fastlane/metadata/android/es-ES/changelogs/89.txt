@@ -1,0 +1,8 @@
+• Corrección de Exploración de ZIPs y ROMs desde Tarjeta SD / Almacenamiento Externo
+• Botón de Retroceso y Navegación al Explorar APKs
+• Rediseño Anti-Desbordamiento del Menú APK y Botón Ver con Lápiz
+• Buscador de Archivos Duplicados MT
+• Buscador y Reemplazador de Palabras en Archivos
+• Corrección de Visibilidad de Barra Inferior con Teclado
+• Rediseño Integral de la Interfaz de Terminal (Developer-Grade)
+• Auditoría y Mitigación Integral de Seguridad y Vulnerabilidades CVE

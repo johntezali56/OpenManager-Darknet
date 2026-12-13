@@ -1,0 +1,5 @@
+• Pass hostActivity to installApkWithShizuku and define escapeShellArg
+• Add UiStabilityUtils and harden dialogs, viewers, and edge-to-edge UI
+• Fix blank script audit dialog and harden script/ELF kernel auditing
+• Add onTrimMemory cache cleanup, background AppMetadataCache warm-up, ZipFile FD leak fix, and ViewHolder icon job cancellation
+• Fix truncated title/tabs, RAM header layout, persistent banner dismissal, and CPU% calculation

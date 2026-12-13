@@ -1,0 +1,4 @@
+• Editor: light accessibility on big texts, reveal jumps after background layout, system decides the keyboard
+• Shorter overflow menu: drop Refresh, Add bookmark and Exit
+• Tint the overflow menu icons with the theme so they show on the light theme
+• Rewrite the text editor on the sora-editor engine

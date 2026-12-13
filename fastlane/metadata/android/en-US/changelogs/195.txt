@@ -1,0 +1,3 @@
+• 3.2.2
+• Vault: fingerprint modes stay listed when the phone has a sensor, and picking one says why it cannot be used (none enrolled, not Class 3, status code)
+• Vault: a vault left in shared storage (reinstall, cleared data) is offered to open or replace instead of failing with error 4; fingerprint setup takes the master key before the prompt and says why it failed

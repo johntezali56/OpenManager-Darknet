@@ -1,0 +1,4 @@
+• Less CPU: thumbnails fetched 4 and decoded 2-4 at a time (not 64), Running apps refresh slows down when left alone (2.5 -> 5 -> 10 s), PSS of all processes read every 20 s
+• CPU probe: thumbnail burst of a 60-video folder
+• Vault: load libomvault with the class (the first native call failed); CPU probe: per-thread CPU per screen, idle, scrolling and in the background
+• Vault: read the typed secret with TextUtils.getChars

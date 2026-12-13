@@ -1,0 +1,1 @@
+• Dynamic directional move and copy indicators (>> / <<) and MT 5-column selection bar (v1.9.41)

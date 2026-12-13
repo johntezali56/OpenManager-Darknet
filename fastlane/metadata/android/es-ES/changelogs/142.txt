@@ -1,0 +1,5 @@
+• Barra de desplazamiento rápido
+• Filtro
+• Menús
+• Lector PDF
+• Editor

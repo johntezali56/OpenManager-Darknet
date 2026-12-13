@@ -1,0 +1,4 @@
+• Group reports
+• Applications: hide the toolbar under the selection bar; Toast cleaning cancelled at the very end leaves no APK
+• Applications: plain two-line rows, the bloatware level as a coloured word and bar only in its tab, Recommended by default, tabs on one line
+• Group reports: Toast cleaning writes each DEX once and can be cancelled, editor spaces and tabs, highlight the folder left when going up, full-page partitions chooser, select several apps

@@ -1,0 +1,5 @@
+• Claves SSH sin salir del móvil (algo que MT Manager no tiene)
+• Varias sesiones y scripts a la vez
+• Terminal
+• Seguridad y estabilidad
+• Rendimiento

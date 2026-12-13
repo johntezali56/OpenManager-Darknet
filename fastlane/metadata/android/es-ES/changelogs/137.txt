@@ -1,0 +1,1 @@
+• Corregido un cierre en Android 14–16 (Samsung y otros)

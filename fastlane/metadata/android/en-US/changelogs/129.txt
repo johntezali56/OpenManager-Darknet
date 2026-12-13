@@ -1,0 +1,6 @@
+• Let the hidden-files hint receive taps and resolve server symlinks 24 at a time
+• Fix the root VPS emulator check: login count and big folder order
+• Use the saved password on keyboard-interactive-only SSH servers
+• Make the VPS files work: write checks, shared SSH connection, no lag
+• Restart Settings safely on theme changes and keep the crash screen alive
+• Fix the Appearance settings and drop the archive CVE switches

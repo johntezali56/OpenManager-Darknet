@@ -1,0 +1,4 @@
+• The app is called OpenManager in every language
+• Editor backup on save
+• Vault: delete originals by default, thumbnails past the black opening, large thumbnails; protected run knows .so libraries
+• Android/data: Shizuku opens it without the folder-grant prompt (#5)

@@ -1,0 +1,3 @@
+• Pulsación larga personalizable en la barra inferior
+• Aplicaciones: también con Shizuku
+• Atrás con archivos seleccionados

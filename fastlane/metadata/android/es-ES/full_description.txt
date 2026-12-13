@@ -1,0 +1,24 @@
+<b>OpenManager</b> es un gestor de archivos de doble panel, libre y de código abierto, con una suite de ingeniería inversa integrada. Funciona sin root y va más allá con root (Magisk, KernelSU, APatch) o Shizuku.
+
+<b>Archivos</b>
+• Dos paneles lado a lado: copia, mueve y compara entre ellos
+• Comprimidos: explora, extrae y crea ZIP, 7z, RAR, TAR y más; edita dentro de un ZIP o APK como en una carpeta (cortar, copiar, pegar, borrar, renombrar, crear)
+• FTP, SFTP, SMB y WebDAV, marcadores, papelera, búsqueda, sumas de verificación
+• Bóveda cifrada (.om4) para archivos privados
+• Packs de iconos (Clásico, 3D, Papel, Material, Duotone y más) y temas Material You
+
+<b>APK e ingeniería inversa</b>
+• Información de APK, instalar, extraer, firmar (v1–v3) y AntiSplit (APKS/XAPK/APKM a APK)
+• Editor DEX/Smali, descompilador Java (JADX), ida y vuelta con Apktool
+• Editores ARSC y AXML, editor hex con inspector de datos, visor ELF, explorador SQLite
+
+<b>Herramientas</b>
+• Editor de código con resaltado para decenas de lenguajes
+• Terminal con root o Shizuku y un auditor de scripts que avisa antes de tocar el sistema
+• Gestor de apps y debloater, procesos en ejecución, monitor de RAM y CPU
+• Visores de imagen, vídeo (incluido AV1), audio y PDF
+
+<b>Privacidad</b>
+Sin anuncios, sin rastreadores, sin servicios de Google. La app solo se conecta a los servidores que tú añadas.
+
+Código fuente (GPL-3.0): https://github.com/uamo11/OpenManager

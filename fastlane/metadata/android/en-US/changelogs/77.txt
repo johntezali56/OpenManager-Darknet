@@ -1,0 +1,4 @@
+• Implement Dead Man Protection against forced system wipes with 5s countdown dialog
+• Implement binary & syscall activity tracer with non-fatal deletion guard and audit UI
+• Implement stable script execution system with background foreground service, notification controls, and safety validations
+• Implement C/C++ Dear ImGui test script & low-level syscall probe with Android binaries

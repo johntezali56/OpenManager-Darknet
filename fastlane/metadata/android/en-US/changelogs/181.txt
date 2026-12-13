@@ -1,0 +1,3 @@
+• App icon styles: the theme's drawer colors no longer tint the 3D and Modern tiles gray
+• App icon styles: import the settings value accessor
+• App icon styles: Settings > Appearance > App icons offers Classic (default), 3D (glossy tiles in each side bar row's own color, raised bar buttons) and Modern (soft rounded tonal tiles, the icon in the tile's color) for the side bar, the bottom bar, the selection bar and the side bar header; built from shapes over the same vector icons. Version 3.0.2

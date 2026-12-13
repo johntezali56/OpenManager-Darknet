@@ -1,0 +1,6 @@
+• Predictive echo
+• Connections hub and Media3 video player
+• Cap the video sample buffer to keep 4K playback off the Java heap
+• Decouple the echo predictor from the emulator so it is unit tested off-device
+• Fix playback speed index initialization
+• Add predictive echo, instant typing, Connections hub and a Media3 video player

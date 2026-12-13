@@ -1,0 +1,2 @@
+• Use clean mksh-compatible PS1 prompt on standard Android shell
+• Fix Apktool JADX ART crash, terminal pinch-to-zoom & unprivileged root directory browsing

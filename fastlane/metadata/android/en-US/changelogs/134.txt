@@ -1,0 +1,2 @@
+• Gallery parent tile as a clean square, debug thumbnail logs and swipe in the panel check
+• Light thumbnails in Ultra RAM, per-folder gallery view, instant APK dialog and swipe selection

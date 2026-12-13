@@ -1,0 +1,4 @@
+• Use java.time Instant/ZoneOffset in AppearanceThemeLogicTest
+• Fix SCROLL_STATE_SETTLING and missing valueCompat import
+• Improve global appearance theming, Light/AMOLED modes, and visual performance options
+• Improve Running Apps SH tab, live interval CPU, script paths, 3s confirmation, and real-time refresh

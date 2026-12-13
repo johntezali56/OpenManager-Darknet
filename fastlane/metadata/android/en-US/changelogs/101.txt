@@ -1,0 +1,1 @@
+• Refine update dialog button text padding and sizing (v1.9.61)

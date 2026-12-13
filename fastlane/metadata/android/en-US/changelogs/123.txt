@@ -1,0 +1,7 @@
+• Check for updates every time the app is opened, also in Ultra RAM mode
+• Fail the seatbelt check if isolation stops working on Android
+• Make the seatbelt's namespace private with busybox or Android's toybox syntax
+• Log how this Android's mount handles private propagation
+• Render the seatbelt script from the source for the emulator check
+• Run the seatbelt check from /data/local/tmp as root
+• Rework the command guard: nothing asked without root, real protections with root

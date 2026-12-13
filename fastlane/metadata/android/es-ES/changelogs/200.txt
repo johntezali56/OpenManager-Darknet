@@ -1,0 +1,3 @@
+• SSH / SFTP
+• Terminal: om-box
+• Servidor FTP

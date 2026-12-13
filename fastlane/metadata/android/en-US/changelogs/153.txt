@@ -1,0 +1,4 @@
+• File rows: text closer to the icon; no permissions inside archives
+• Bare .gz shows its file's real size from the gzip trailer; folders reload once when file jobs end instead of every second
+• App folder renamed to OM2 (old folder moved at start-up, never merged); app backup labelled Backup in Spanish
+• Apktool entry renamed; app backup always offered: asks for root, else Shizuku (APKs and shared folders), restore asks for root

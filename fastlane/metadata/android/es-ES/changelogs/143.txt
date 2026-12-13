@@ -1,0 +1,6 @@
+• Reproductor de video: gestos
+• AV1 en 4K sin decodificador por hardware
+• Terminal: barra de teclas renovada
+• APK más ligero (−2,5 MB)
+• Editor: sin franjas vacías
+• Registro de cierres

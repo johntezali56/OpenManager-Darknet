@@ -1,0 +1,5 @@
+• Resolve symlink regex boundaries and traversal paths in deadman protection
+• Harden kernel and system calls against symlink and chained command bypasses
+• Sanitize decompiled class paths to prevent GHSA-hvp5-5x4f-33fq path traversal and zip slip
+• Harden RAR5 handling against CVE-2026-14164 with pre-validation and user warning dialog
+• Implement stateful StreamSanitizer for cross-boundary CVE-2026-15028 neutralization in libarchive reads

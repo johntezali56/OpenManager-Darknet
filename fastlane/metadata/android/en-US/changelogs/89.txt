@@ -1,0 +1,1 @@
+• Resolve root folder display when loading zip archives and add stream fallback

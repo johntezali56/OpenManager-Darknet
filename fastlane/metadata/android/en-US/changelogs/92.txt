@@ -1,0 +1,1 @@
+• Fix script handling inside archives and harden ScriptRunnerHelper (v1.9.52)

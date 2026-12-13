@@ -1,0 +1,3 @@
+• Dual-panel back fix
+• Remote location on reopen and key deck layouts
+• Fix back acting on the wrong panel, keep the remote location on reopen and add key deck layouts

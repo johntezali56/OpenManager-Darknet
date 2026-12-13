@@ -1,0 +1,7 @@
+• Sistema Integral de Auditoría de Scripts (.sh) Antes y Durante la Ejecución
+• Supresión Definitiva del Bucle de Notificaciones al Cerrar Scripts
+• Interceptación Heredable en Subshells y Prevención de Errores en Storage
+• Blindaje Completo de Ejecución de Scripts y Prevención Definitiva de `rm: Permission denied`
+• Nueva UI de Auditoría de Scripts de Seguridad
+• Perfeccionamiento y Corrección de Selección de Archivos
+• Blindaje de Operaciones de Copia y Mover

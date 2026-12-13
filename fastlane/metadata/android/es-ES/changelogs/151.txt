@@ -1,0 +1,4 @@
+• Copiar, mover y extraer: progreso en pantalla
+• payload.bin dentro del zip de una OTA
+• Navegación más fluida y editor HEX con barra de desplazamiento
+• Reproductor: botón de rotación

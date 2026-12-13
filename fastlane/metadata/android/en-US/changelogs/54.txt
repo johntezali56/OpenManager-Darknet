@@ -1,0 +1,2 @@
+• Import BuildConfig in FileListActivity
+• V1.9.14 security hardening, zip slip mitigation, shell command injection immunity, unexported components & async sqlite viewer

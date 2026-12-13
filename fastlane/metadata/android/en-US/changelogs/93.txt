@@ -1,0 +1,2 @@
+• Import isActive in TextEditorFragment and harden ConfirmSyncDialogFragment
+• Add automatic external file modification detection and synchronization in Text Editor (v1.9.53)

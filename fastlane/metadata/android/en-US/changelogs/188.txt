@@ -1,0 +1,2 @@
+• Create archive dialog: import valueCompat
+• APK icons in vector-icons mode, compression levels for Create archive (Store to Ultra for zip, 7z and tar.xz), editor floating menu with Delete, Share, Translate, Toggle comment, Open link and Customize; protected APKs: resource id map rebuilt before Quick edit writes, XML saved inside an APK with an unreadable resources.arsc compiles against the framework

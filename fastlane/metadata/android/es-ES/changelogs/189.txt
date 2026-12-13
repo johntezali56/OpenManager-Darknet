@@ -1,0 +1,4 @@
+• Crear .zip con el motor Rust (om-extract)
+• Editor HEX
+• Visor de fuentes
+• Lista de archivos

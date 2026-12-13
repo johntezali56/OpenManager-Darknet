@@ -1,0 +1,2 @@
+• Remove duplicate block in SuperuserStatusPreference.kt
+• Eradicate false positive root detection when manager apps are installed (v1.9.29)

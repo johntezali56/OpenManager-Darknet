@@ -1,0 +1,4 @@
+• DFRoot / Dead Man: lo que ahora se bloquea
+• Avisos que dicen qué y por qué
+• Análisis de scripts antes de ejecutarlos
+• Terminal

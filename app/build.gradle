@@ -94,6 +94,11 @@ android {
             }
         }
     }
+    // No Google-encrypted dependency metadata block in the APK or bundle (F-Droid, IzzyOnDroid).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     packagingOptions {
         jniLibs {
             useLegacyPackaging true

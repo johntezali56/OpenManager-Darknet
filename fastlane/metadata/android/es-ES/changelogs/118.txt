@@ -1,0 +1,3 @@
+• Los borrados se deciden ANTES de ejecutarse
+• Dead Man y DFRoot sin huecos ni falsos positivos
+• Auditoría nueva (cómoda y útil)

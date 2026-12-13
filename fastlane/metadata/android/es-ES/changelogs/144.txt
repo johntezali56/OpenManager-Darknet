@@ -1,0 +1,6 @@
+• Editor HEX: archivos de cualquier tamaño
+• Editor HEX: interfaz más limpia
+• Reproductor: AV1 4K60 sin decodificador por hardware
+• Terminal: barra superior y barra de escritura
+• Editor de texto: archivos grandes
+• Menú lateral

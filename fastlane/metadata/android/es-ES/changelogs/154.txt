@@ -1,0 +1,6 @@
+• Búsqueda en un solo diálogo, con historial
+• Seleccionar todo en un toque
+• Imágenes dentro de comprimidos
+• OpenManager en el selector de archivos de Android
+• Ordenar en un solo diálogo
+• Editor de texto

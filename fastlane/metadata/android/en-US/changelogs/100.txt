@@ -1,0 +1,1 @@
+• Top toolbar status bar insets and redesign update dialog buttons (v1.9.60)

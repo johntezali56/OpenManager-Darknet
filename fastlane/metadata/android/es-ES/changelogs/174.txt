@@ -1,0 +1,1 @@
+• om-sentinel: protección en tiempo real, no solo leyendo el texto

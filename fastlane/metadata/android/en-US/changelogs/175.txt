@@ -1,0 +1,7 @@
+• A script set to Block cannot get around it. Replacing or emptying an existing file (cp /dev/null, truncate, mv -f, dd of=) follows the script's rule instead of being reported as allowed
+• Piped code (printf | sh -s) runs with the guard loaded
+• Scripts with Block (and Ask as root) run under om-sentinel
+• With or without root
+• So /system/bin/rm
+• Toybox and static binaries are refused too and logged in Activity
+• Exact sentinel syscall counts in Activity

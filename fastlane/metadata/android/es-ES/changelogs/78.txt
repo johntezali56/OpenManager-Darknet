@@ -1,0 +1,3 @@
+• Sistema Dead Man Protection (Hombre Muerto)
+• Binario Nativo C/C++ de Diagnóstico con Dear ImGui y Syscalls
+• Binary Tracer Engine y Ejecución Estable de Terminal

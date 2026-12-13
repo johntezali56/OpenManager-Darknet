@@ -1,0 +1,1 @@
+• Redesign selection bottom bar with MT Manager icons and close button (v1.9.54)

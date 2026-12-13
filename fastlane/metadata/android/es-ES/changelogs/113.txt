@@ -1,0 +1,2 @@
+• Apertura Inteligente de Archivos y Ubicaciones Complejas
+• Auditor de Scripts y Binarios ELF de Kernel v2

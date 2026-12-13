@@ -1,0 +1,3 @@
+• Soporte Multi-Idioma Completo (Inglés por Defecto y Español)
+• Estabilidad y Corrección de Errores
+• Ajuste Visual del Icono de Escritorio

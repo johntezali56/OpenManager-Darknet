@@ -1,0 +1,2 @@
+• FTP server: QR code with the address, user and password; temporary credentials made at each start and never saved
+• SSH: Terminal and SFTP from the card (SFTP reuses a live session), live Connected mark, reconnect in the same tab after a network change, RSA keys, -L/-R tunnels. om-box: Rust multi-call tools (ls, cat, head, tail, find, grep, stat, sha256sum, xxd, tar with gzip/zstd, zstd, base64) at the end of PATH in every tab

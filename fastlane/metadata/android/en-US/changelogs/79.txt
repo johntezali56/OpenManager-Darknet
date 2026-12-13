@@ -1,0 +1,1 @@
+• Resolve CVE-2026-15028 (tar PAX heap overflow) and CVE-2026-14164 (rar5 double-free) in libarchive

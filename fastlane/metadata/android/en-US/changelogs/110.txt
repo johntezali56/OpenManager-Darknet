@@ -1,0 +1,5 @@
+• Increase adaptive icon foreground inset to 22% to avoid launcher zoom crop
+• Initialize argsFile in onCreate before launchWhenStarted to prevent UninitializedPropertyAccessException
+• I18n: add missing R imports in ApkInstallHelper, PartitionInspector, and TerminalExpansionManager
+• I18n: remove duplicate string keys in values and values-es
+• I18n(phase-3b2): migrate SyscallResolver, ElfInspector, and ScriptRunnerHelper

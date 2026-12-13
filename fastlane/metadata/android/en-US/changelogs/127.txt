@@ -1,0 +1,3 @@
+• Find the latest release reliably in the self-update check
+• Translate the superuser status labels
+• Translate OpenManager's own strings into Simplified Chinese

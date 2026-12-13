@@ -1,0 +1,2 @@
+• Specify explicit Unit return type for shizukuListener in SuperuserStatusPreference
+• Add Shizuku execution permission and integrate official logo in root status detector (v1.9.36)

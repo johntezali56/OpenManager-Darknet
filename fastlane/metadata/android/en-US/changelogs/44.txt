@@ -1,0 +1,3 @@
+• Eliminate early Settings dependency during AppProvider init and decouple CrashReportActivity
+• Resolve nullable dir in candidates and use java8.nio.file.Paths
+• Implementacion del sistema de errores y logs estilo MP-Manager en la carpeta OpenManager (v1.9.4)

@@ -1,0 +1,1 @@
+• App backup and restore with root (APKs, data, user_de, Android/data, obb, media; owner and SELinux fixed on restore)

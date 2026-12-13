@@ -1,0 +1,6 @@
+• Rediseño Estético y Funcional de la Barra de Selección (Paridad MT Manager)
+• Detección Inteligente de Cambios Externos en el Editor de Texto
+• Corrección Crítica de Crash al Pulsar Archivos de Script (.sh, .bash, .zsh, etc.) dentro de Archivos Comprimidos
+• Sistema de Actualizaciones Integrado y Verificación Automática
+• Detección Inteligente de Canal (Debug vs Release / Estable)
+• Integración de la Papelera de Reciclaje en el Menú Lateral y Ajustes

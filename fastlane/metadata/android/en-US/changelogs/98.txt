@@ -1,0 +1,1 @@
+• Add option to move to recycle bin on delete (off by default) (v1.9.58)

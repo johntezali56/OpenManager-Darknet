@@ -1,0 +1,1 @@
+• Name the VPS panel, open it only over a live session, add a home button

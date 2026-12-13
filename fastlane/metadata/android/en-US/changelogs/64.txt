@@ -1,0 +1,7 @@
+• Guard JADX desktop ServiceLoader on Android ART and use native Dexlib2+Baksmali Java/Smali decompilation
+• Fix JADX/Apktool Android ART decompilation
+• Optimize directory loading across normal/root/SD paths
+• And display stable SD card space in drawer
+• Use ProcessClass.process(topParent) and CodeGen.generate(topParent)
+• Use ProcessClass.generateCode(topParent) for direct ClassNode decompilation
+• Invoke CodeGen pass in direct RootNode decompiler and map primitive DEX descriptors

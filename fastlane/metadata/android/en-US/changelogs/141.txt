@@ -1,0 +1,5 @@
+• Settings: keep the last entries above the navigation bar
+• Readable accessibility text for binary files, named sort check, Recents in the SSH test
+• Editor: symbol bar in the explorer's style, binary .dat and contrast checks
+• Editor: light-theme symbol keys, icons in the menu, C and C++ apart, syntax switch check
+• Back stops at storage without root, clean VPS exit, SSH lost notice, sort check marks

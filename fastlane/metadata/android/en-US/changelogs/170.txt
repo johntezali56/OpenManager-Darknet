@@ -1,0 +1,5 @@
+• Compile edited XML
+• Group reports
+• XML compiler: give a package-less resources.arsc (aapt2, an app without resources) a package to compile against
+• XML compiler: use the ARSCLib already bundled in APKEditor's jar (the Maven copy duplicated its classes)
+• Bottom bar ⇄ as in MT Manager: a tap syncs the other panel, holding it filters; swapping stays in ⋮ and as a long-press action

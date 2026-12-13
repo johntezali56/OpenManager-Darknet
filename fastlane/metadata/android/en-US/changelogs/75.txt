@@ -1,0 +1,1 @@
+• Request Root/Shizuku permissions on launch and improve section stability (v1.9.35)

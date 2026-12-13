@@ -1,0 +1,1 @@
+• Terminal: tabs for every session (badge, switch, + for a local/root/remote tab in the current folder, long press to rename or close, x on the active one). Open in terminal from the panels makes a new tab

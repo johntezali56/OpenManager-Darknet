@@ -1,0 +1,4 @@
+• Fit PDF pages to their frame again and make the PDF bar tall enough for the page count
+• Website: new screenshots (themes, Material 3, zones, languages), drop unused assets, add a Chrome and Lighthouse check
+• Rewrite the website and fix its screenshot run (folders, appearance section, bookmarks, banner)
+• Take the website screenshots on the CI emulator with demo files and WebP output

@@ -1,0 +1,4 @@
+• Recorrer carpetas desde código nativo (petición de a284)
+• Duplicados con XXH3 y BLAKE3
+• Baseline Profile
+• Interfaz

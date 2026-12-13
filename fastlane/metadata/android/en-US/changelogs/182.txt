@@ -1,0 +1,1 @@
+• Apps: Uninstall opens the system dialog again (REQUEST_DELETE_PACKAGES was missing, Android 9+ ignored the request); root or Shizuku uninstall when the dialog cannot open, and the list drops the app on return. Icon styles: the back arrow keeps the theme's color in 3D and Paper

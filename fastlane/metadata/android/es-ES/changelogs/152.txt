@@ -1,0 +1,6 @@
+• Barra lateral más compacta
+• Seleccionar solo deslizando
+• Menos hilos dormidos
+• Arranque más ligero
+• Diálogo de progreso más fiable
+• Resaltado más suave al volver

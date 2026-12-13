@@ -1,0 +1,5 @@
+• Editable SQLite viewer
+• Single-field create
+• Background vault imports
+• SQLite: edit dialog selects the old value and opens the keyboard
+• About: credit Material Files in one discreet line instead of a three-row card

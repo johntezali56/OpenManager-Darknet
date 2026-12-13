@@ -1,0 +1,3 @@
+• Bóveda
+• Menos CPU (el móvil se calentaba)
+• Editor de texto: guardar mientras escribes

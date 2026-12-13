@@ -1,0 +1,2 @@
+• Keep linkLost's private setter on linkLost, not on the new reconnecting flag
+• SSH reconnect keeps trying for about 30 s while the network that came back is not ready (refused, no route, DNS) instead of ending the tab

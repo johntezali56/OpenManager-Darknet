@@ -1,0 +1,2 @@
+• Bloquear borrados de verdad (con y sin root)
+• Rutas absolutas y binarios estáticos

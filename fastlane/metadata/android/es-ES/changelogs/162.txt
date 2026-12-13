@@ -1,0 +1,2 @@
+• Correcciones y usabilidad
+• Editor de código y vista previa HTML (peticiones de usuarios)

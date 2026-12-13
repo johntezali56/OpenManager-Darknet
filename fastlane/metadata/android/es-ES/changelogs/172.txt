@@ -1,0 +1,4 @@
+• Comparar DEX y APK
+• Modo traducción para JSON
+• Diagnóstico de Shizuku
+• Tamaño de lo seleccionado

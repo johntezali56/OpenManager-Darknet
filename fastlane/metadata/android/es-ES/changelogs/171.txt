@@ -1,0 +1,5 @@
+• Editar archivos dentro de una APK o ZIP
+• Firma con un .pk8 (como MP Manager)
+• Apps en ejecución
+• FTP anónimo
+• Apktool

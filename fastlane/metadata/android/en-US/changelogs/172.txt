@@ -1,0 +1,11 @@
+• DEX/APK compare by class (debug info ignored)
+• Unified or side by side
+• Wrap
+• Copy and export
+• JSON translation mode
+• Guided Shizuku diagnosis
+• Size of the selection
+• SHA-256 and install note in releases
+• Bilingual issue templates with voted requests
+• DEX compare: a late progress update no longer replaces the summary; export as text/x-diff so the .diff name is kept
+• Shizuku diagnosis: import valueCompat

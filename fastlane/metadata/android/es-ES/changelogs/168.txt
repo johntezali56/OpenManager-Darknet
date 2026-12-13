@@ -1,0 +1,5 @@
+• Aplicaciones
+• Limpiar Toasts y Diálogos
+• Editor de texto
+• Explorador
+• Correcciones

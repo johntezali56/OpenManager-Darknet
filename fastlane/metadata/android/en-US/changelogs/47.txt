@@ -1,0 +1,1 @@
+• Solucionar crash en edicion rapida de APK y ordenar secciones, mejorar menu contextual copiando ruta completa y sincronizar boton atras dinamico (v1.9.7)

@@ -1,0 +1,2 @@
+• Aplicaciones › Ver componentes › Permisos
+• Editor de texto: colores de sintaxis

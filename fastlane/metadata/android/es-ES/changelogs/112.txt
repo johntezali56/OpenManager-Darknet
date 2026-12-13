@@ -1,0 +1,2 @@
+• Apariencia Global y Temas (Claro, Oscuro por Defecto y AMOLED)
+• Apps en Ejecución en Tiempo Real

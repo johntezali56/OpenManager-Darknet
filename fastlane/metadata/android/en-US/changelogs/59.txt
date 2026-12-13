@@ -1,0 +1,1 @@
+• V1.9.19 fix cold start breadcrumb NPE and resilient error-tolerant Apktool decoding

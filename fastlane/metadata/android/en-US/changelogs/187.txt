@@ -1,0 +1,1 @@
+• APK tools: Clone APK (free package and numbered label suggested, providers/permissions/task affinities renamed, signed) and Remove debug info (every DEX rewritten with dexlib2 without line numbers, local/parameter names and source files; signed copy)

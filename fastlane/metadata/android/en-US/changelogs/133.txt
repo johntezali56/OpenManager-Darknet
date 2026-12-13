@@ -1,0 +1,3 @@
+• Aim the debug double tap at the list's on-screen center while zoomed
+• Keep the double-tap zoom running and never ask for an impossible PDF quality tier
+• Zoom the whole PDF, keep the screen on, remember each PDF's page and route back to the active panel

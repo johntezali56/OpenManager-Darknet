@@ -1,0 +1,4 @@
+• Archivos de la VPS: ver, crear y sin lag
+• Apariencia
+• Archivos comprimidos sin opciones que asusten
+• Más ligero y más fácil de diagnosticar

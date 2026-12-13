@@ -1,0 +1,3 @@
+• Player: media keys (play/pause, headset, space, ffwd/rewind); vault player closes in the background once the vault locks
+• 3.3.0
+• Player: vault videos use the full player (gestures, seek dot, pause blur, release while hidden); HD++ smooth re-encode of heavy videos on vault import; seek gesture pauses and scrubs; drags from the time bar or system edges are ignored

@@ -1,0 +1,2 @@
+• App manager: force stop, clear data and disable/enable through Shizuku when there is no root
+• Bottom bar long press: customizable actions per button; Back clears a selection first

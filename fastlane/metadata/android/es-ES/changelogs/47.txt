@@ -1,0 +1,4 @@
+• 1. Corrección Definitiva del Crash en Edición Rápida (Quick Edit) y Reorganización
+• 2. Mejora del Menú Contextual de Archivo (Copia de Ruta y Nombre)
+• 3. Sincronización Dinámica del Botón Atrás en la Barra Superior
+• 4. Estabilidad y Compatibilidad

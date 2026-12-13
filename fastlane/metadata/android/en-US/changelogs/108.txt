@@ -1,0 +1,3 @@
+• Show strictly newest release notes
+• Eliminate old release accumulation & clean markdown clutter
+• Fix yaml multiline python command in android.yml

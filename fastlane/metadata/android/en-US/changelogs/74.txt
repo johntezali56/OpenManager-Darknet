@@ -1,0 +1,1 @@
+• Unify DFROOT, DirtyFlag and KernelSU detection with authoritative SuperuserDetector engine (v1.9.34)

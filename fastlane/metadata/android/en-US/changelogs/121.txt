@@ -1,0 +1,3 @@
+• Open files from other apps with one entry and keep them from the explorer
+• Open every file type from other apps with one entry and show it in the explorer on back
+• Open PDFs from other apps with a single View PDF entry and show them in the explorer on back

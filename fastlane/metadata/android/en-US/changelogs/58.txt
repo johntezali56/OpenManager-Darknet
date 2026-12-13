@@ -1,0 +1,1 @@
+• V1.9.18 direct file io in apktool, script run dialog on tap, up navigation in storage/apk, and non-root listing in /

@@ -1,0 +1,53 @@
+# Base recipe for fdroiddata (metadata/com.y.om.yml). Draft: see docs/fdroid/BLOCKERS.md before
+# submitting; the prebuild steps marked TODO are the ones F-Droid will ask about.
+Categories:
+  - System
+  - Development
+License: GPL-3.0-or-later
+AuthorName: uamo11
+SourceCode: https://github.com/uamo11/OpenManager
+IssueTracker: https://github.com/uamo11/OpenManager/issues
+Changelog: https://github.com/uamo11/OpenManager/releases
+WebSite: https://uamo11.github.io/OpenManager/
+
+AutoName: OpenManager
+
+RepoType: git
+Repo: https://github.com/uamo11/OpenManager.git
+
+Builds:
+  - versionName: 3.5.8
+    versionCode: 217
+    commit: v3.5.8
+    subdir: app
+    submodules: true
+    gradle:
+      - yes
+    srclibs:
+      - dav1d@1.5.5
+      - APKEditor@V1.4.8
+      - rustup@1.28.2
+    rm:
+      - app/libs/APKEditor-1.4.8.jar
+      - app/src/main/jni/dav1d/arm64-v8a/libdav1d.a
+      - app/src/main/jni/dav1d/x86_64/libdav1d.a
+    prebuild:
+      - $$rustup$$/rustup-init.sh -y --profile minimal
+      - source $HOME/.cargo/env
+      - rustup target add aarch64-linux-android armv7-linux-androideabi
+      # TODO: build dav1d 1.5.5 for arm64-v8a with meson + the NDK into app/src/main/jni/dav1d/arm64-v8a
+      # (tools/build-dav1d.sh is the script used for the vendored copy).
+      # TODO: build APKEditor V1.4.8 (Apache-2.0) with its Gradle wrapper and copy the jar to app/libs.
+      # TODO: app/libs/mina-core-2.1.3-sanitized.jar is Apache MINA 2.1.3 without
+      # org.apache.mina.filter.codec.serialization: rebuild it from the 2.1.3 sources with that package removed.
+    scanignore:
+      - native/*/target
+    ndk: 30.0.16248370
+    gradleprops:
+      - omVersionCode=217
+      - omVersionName=3.5.8
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 3.5.8
+CurrentVersionCode: 217

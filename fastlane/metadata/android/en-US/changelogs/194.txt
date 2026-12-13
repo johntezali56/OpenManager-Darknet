@@ -1,0 +1,1 @@
+• Protected manifests decoded as Android reads them (header/attribute layout, framework names by resource id) and quick edit normalizes their attributes; APK dialog: signature schemes, signer and packer read from the file (no more Unsigned on signed APKs), different-signature warning restored; 3.2.1

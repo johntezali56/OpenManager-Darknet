@@ -1,0 +1,2 @@
+• Text editor: size limit follows the heap, one-array decode with CRLF folding, out-of-memory shown as an error instead of a crash
+• Optional vibration: Vibration settings group (touch feedback, buzz when a file task finishes), a tick per selected file

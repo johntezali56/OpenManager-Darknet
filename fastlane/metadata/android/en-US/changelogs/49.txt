@@ -1,0 +1,2 @@
+• Add missing valueCompat import in LibSuFileServiceLauncher, RootFileService and SuperuserDetector
+• Detect df.root, resukisu, and generic root, enable root request by default, and strictly respect settings toggle

@@ -1,1 +1,1 @@
-开源的 Material Design 文件管理器
+双面板文件管理器，内置 APK、DEX/Smali、十六进制与压缩包工具

@@ -1,0 +1,10 @@
+• SSH/Telnet terminal profiles and Ultra RAM mode
+• Fix resolveAppRoot() path resolution in V2075DeepAuditAndBundleSignTest
+• Dialog & SQLite theming
+• Split bundle signing/verification
+• ANR & lifecycle hardening
+• Fix leafName and FileItem attributes.size() references
+• Native split-APK session installer
+• FileProvider & AES safety fixes
+• Lifecycle hardening
+• Add SSH/Telnet profiles to the terminal with host key verification and shortcut bar

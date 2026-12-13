@@ -1,0 +1,7 @@
+• Sistema de Actualizaciones Integrado y Verificación Automática
+• Detección Inteligente de Canal (Debug vs Release / Estable)
+• Integración de la Papelera de Reciclaje en el Menú Lateral y Ajustes
+• Corrección Definitiva de Exploración de ZIPs en Tarjeta SD y Desintoxicación de Error Xar
+• Corrección de Exploración de ZIPs y ROMs desde Tarjeta SD / Almacenamiento Externo
+• Botón de Retroceso y Navegación al Explorar APKs
+• Rediseño Anti-Desbordamiento del Menú APK y Botón Ver con Lápiz

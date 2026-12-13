@@ -1,0 +1,3 @@
+• Abrir desde otras apps
+• Archivos recibidos sin ruta (WhatsApp, Telegram, Gmail…)
+• Explorador

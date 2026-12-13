@@ -1,0 +1,2 @@
+• Translate the folder/file counts and disk space shown above the panels
+• Add an MT-style bookmarks panel and list bookmarks in the side menu

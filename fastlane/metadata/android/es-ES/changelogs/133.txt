@@ -1,0 +1,3 @@
+• Lector de PDF
+• «Atrás» en el panel correcto
+• Idioma en Android 12 y anteriores

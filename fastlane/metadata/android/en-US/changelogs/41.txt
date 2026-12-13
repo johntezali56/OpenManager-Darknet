@@ -1,0 +1,7 @@
+• Resolve navigationFragment view reference via binding root
+• Eliminate navigation drawer on swipe and align MT-style menu
+• Point smoke test to fresh apk-to-test artifact and remove stale build_apk
+• Drive multi-screen verification using clean am start -W -S
+• Register DemoActionReceiver in manifest and use capture_screen helper
+• Import IntentFilter and BroadcastReceiver in FileListActivity
+• Use BroadcastReceiver for reliable UI automation and clean screenshots

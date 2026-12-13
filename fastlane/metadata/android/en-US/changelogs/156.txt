@@ -1,0 +1,2 @@
+• Payload.bin: extract chosen partitions to .img (raw, xz, bz2, zstd via libarchive), one pass so it works inside the OTA zip; incremental OTAs explained
+• Video player remembers the rotation chosen with its button

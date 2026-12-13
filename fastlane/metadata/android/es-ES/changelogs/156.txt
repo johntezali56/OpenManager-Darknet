@@ -1,0 +1,2 @@
+• payload.bin: extraer particiones
+• Reproductor de video

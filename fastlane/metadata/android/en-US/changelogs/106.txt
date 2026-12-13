@@ -1,0 +1,2 @@
+• Robust pure-Kotlin fallback for release list parser
+• Multi-release detection, atom feed fallback, aggregate changelog & polished UI (v1.9.66)

@@ -1,0 +1,6 @@
+• Read protected manifests and resource tables
+• Fit the side bar with bookmarks
+• DrawerLayoutTest: the scrolling list ends at the footer (it is a NestedScrollView now)
+• Website: fallback version v3.4.9
+• Website screenshots: vault large thumbnails and protected run blocking a threat
+• Website: grid children may shrink below their content; hero facts on a fixed grid

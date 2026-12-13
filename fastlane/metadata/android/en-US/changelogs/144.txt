@@ -1,0 +1,2 @@
+• Terminal: toolbar, session strip, shortcuts and writing bar flat in the app's colors; HEX rows fill the width
+• HEX editor for files of any size (paged reads, piece table, in-place save); flat bottom strip; text editor shows why a big file did not open; side bar header fixed

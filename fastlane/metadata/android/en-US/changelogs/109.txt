@@ -1,0 +1,4 @@
+• Integrate transparent OpenManager icons across launcher
+• Drawer
+• And about screen
+• Art/web: update OpenManager launcher icon to modern transparent PNG

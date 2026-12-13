@@ -1,0 +1,5 @@
+• Add MT duplicate finder, batch text search and replace, and fix bottom bar keyboard visibility
+• Add official Shizuku, DFROOT and Magisk badges, plus high-definition SVG feature icons
+• Switch navbar to sticky, resolve title collision and add 2-column hero with app icon
+• Add multi-language support (ES/EN/ZH), interactive category tabs, copy button and performance optimizations
+• Build official website for OpenManager and configure GitHub Pages deployment

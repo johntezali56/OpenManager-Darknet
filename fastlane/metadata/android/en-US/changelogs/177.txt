@@ -1,0 +1,1 @@
+• Apktool: decompiling keeps META-INF (services, kotlin modules; not the old signature), so a rebuilt app that uses ServiceLoader still starts; entries the original APK stored uncompressed stay so and native libraries are always stored (extractNativeLibs=false)

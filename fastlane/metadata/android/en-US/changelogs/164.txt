@@ -1,0 +1,3 @@
+• Explorer: keep the selection count in the subtitle when disk stats refresh
+• Applications: finish the bloatware lookup for the final app list; open a requested app's details after it
+• Applications: bloatware tab with the UAD-ng list, App Manager style info, remove for the user and restore

@@ -1,0 +1,1 @@
+• Resolve rm permission denied by prioritizing system binaries in PATH, purge legacy shims, and optimize file list performance (v1.9.40)

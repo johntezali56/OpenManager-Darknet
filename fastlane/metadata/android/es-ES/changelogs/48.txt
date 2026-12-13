@@ -1,0 +1,4 @@
+• 1. Servicio en Primer Plano con Notificación Persistente (`ApktoolExecutionService`)
+• 2. Diálogo de Progreso Interactivo con "Ocultar" y "Cancelar" (`dialog_apktool_progress.xml`)
+• 3. Rutas Estandarizadas y Jerárquicas (`ApktoolPaths`)
+• 4. Integración Completa en el Ecosistema OpenManager

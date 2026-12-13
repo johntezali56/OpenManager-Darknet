@@ -1,15 +1,24 @@
-一个开源的 Material Design 文件管理器。
+<b>OpenManager</b> 是一款免费开源的双面板文件管理器，内置逆向工程工具。无需 root 即可使用，配合 root（Magisk、KernelSU、APatch）或 Shizuku 功能更强。
 
-特性：
-- 开源：轻量、简洁并且安全。
-- Material Design：遵循 Material Design 规范，并且注重细节。
-- 面包屑导航栏：点击导航栏所显示路径中的任一文件夹即可快速访问。
-- Root 支持：使用 root 权限查看和管理文件。
-- 压缩文件支持：查看、提取和创建常见的压缩文件。
-- NAS 支持：查看和管理 FTP、SFTP、SMB 和 WebDAV 服务器上的文件。
-- 主题：可定制的界面颜色，以及可选纯黑的夜间模式。
-- Linux 友好：支持符号链接、文件权限和 SELinux 上下文。
-- 健壮性：使用 Linux 系统调用实现，而不是另一个 ls 解析器。
-- 实现良好：使用正确的方式打造，包括 Java NIO2 文件 API 和 LiveData。
+<b>文件</b>
+• 左右双面板：在两者之间复制、移动和比较
+• 压缩包：浏览、解压并创建 ZIP、7z、RAR、TAR 等；像文件夹一样编辑 ZIP 或 APK 内部（剪切、复制、粘贴、删除、重命名、新建）
+• FTP、SFTP、SMB 和 WebDAV，书签，回收站，搜索，校验和
+• 加密保险箱（.om4）保存私密文件
+• 图标包（经典、3D、纸张、Material、双色等）和 Material You 主题
 
-https://github.com/zhanghai/MaterialFiles
+<b>APK 与逆向工程</b>
+• APK 信息、安装、提取、签名（v1–v3）和 AntiSplit（APKS/XAPK/APKM 转 APK）
+• DEX/Smali 编辑器、Java 反编译（JADX）、Apktool 回编译
+• ARSC 与 AXML 编辑器、带数据检查器的十六进制编辑器、ELF 查看器、SQLite 浏览器
+
+<b>工具</b>
+• 支持数十种语言语法高亮的代码编辑器
+• 支持 root 或 Shizuku 的终端，以及在脚本触及系统前发出警告的脚本审计
+• 应用管理与精简、运行中的进程、内存和 CPU 监视
+• 图片、视频（含 AV1）、音频和 PDF 查看器
+
+<b>隐私</b>
+无广告、无追踪器、无 Google 服务。应用只连接你添加的服务器。
+
+源代码（GPL-3.0）：https://github.com/uamo11/OpenManager

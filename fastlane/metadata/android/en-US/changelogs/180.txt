@@ -1,0 +1,1 @@
+• List: a file whose thumbnail failed is not tried again, so scrolling no longer flickers between the empty frame and the icon. Compare: lifting the finger on the change map goes where it was lifted (the last move can come before the end of the drag). Apktool: an edited smali folder that needs newer instructions than the original DEX tries DEX 038 and 039 before 040

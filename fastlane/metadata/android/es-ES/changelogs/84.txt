@@ -1,0 +1,6 @@
+• Ejecución Hardened de Scripts y Binarios Compilados en C/C++ (ELF)
+• Lectura en Vivo y Telemetría de Syscalls de Linux/Android
+• Transparencia Total y Detección de Syscalls de Riesgo
+• Sistema Integral de Auditoría de Scripts (.sh) Antes y Durante la Ejecución
+• Supresión Definitiva del Bucle de Notificaciones al Cerrar Scripts
+• Interceptación Heredable en Subshells y Prevención de Errores en Storage

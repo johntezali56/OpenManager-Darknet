@@ -1,0 +1,1 @@
+• Harden selection, copy, and move logic, resolve rm permission denied, and add Script Security Audit UI (v1.9.42)

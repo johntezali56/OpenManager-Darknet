@@ -1,0 +1,6 @@
+• Edit WITHOUT ROWID SQLite tables by their primary key
+• Side bar: More tools / Manage tools as in MT Manager; hold Check for updates to choose how often
+• Vault: thumbnail is the exact frame at 60 s (the start in shorter videos)
+• WebDAV: connect over plain http to private IPs (#6)
+• Website: keep '~33 MB' and 'Android 6+' in order right to left
+• Website: French, German, Italian, Japanese, Korean, Turkish, Polish, Ukrainian and Arabic (right to left)

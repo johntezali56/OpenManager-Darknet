@@ -1,0 +1,3 @@
+• Text editor: highlighter no longer loops on numbers starting with a dot (.5em) until out of memory; scan always moves forward
+• App details dialog: texts follow the theme (white titles were invisible in the light theme)
+• Applications: refresh icon tinted with the theme (white on white in the light theme)

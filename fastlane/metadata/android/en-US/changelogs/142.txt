@@ -1,0 +1,4 @@
+• PDF: page heights from the list's width inside its padding (landscape navigation bar)
+• Editor: read-only switch in the toolbar's color with open/closed lock; v2.0.28
+• Fast scroller by its thumb only, filter ends in empty folders, compact menu, Exit in the side bar, PDF pages keep their shape in landscape
+• Editor: count a lone CR as a line break when placing syntax colors

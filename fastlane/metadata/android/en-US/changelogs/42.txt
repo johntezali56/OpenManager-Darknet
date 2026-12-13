@@ -1,0 +1,2 @@
+• Establish fixed permanent project keystore for seamless updates
+• Restore MT-style grey drawer and keep only the buggy fragment drawer eliminated

@@ -1,0 +1,2 @@
+• Text editor: drop the loaded bytes and decoded text once the editor has its copy (a 9 MB file sat three times in memory), re-read on an encoding change; probe attributes the image viewer's native heap and the 9 MB editor's Java heap
+• Perf probe: extreme sections with Ultra RAM on/off (60 MB HEX, app classes.dex, 9 MB text, 300 images, 5,000-entry zip and folder, background music, open/close leak loop), frame times and crash/ANR/OOM counts

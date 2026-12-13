@@ -1,0 +1,3 @@
+• Improve mount remount regex pattern in DeadManProtectionManager
+• Resolve accent color and duplicate variable in TerminalActivity
+• Add DFROOT categorized file viewer, DirtyFlag 5s countdown dialog, auto-activation and system protection

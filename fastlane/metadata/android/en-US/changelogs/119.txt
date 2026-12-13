@@ -1,0 +1,3 @@
+• Lighter
+• Grouped Running Apps and redesigned VPS terminal toolbar
+• Improve Running Apps and the VPS terminal toolbar

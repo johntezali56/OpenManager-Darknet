@@ -1,0 +1,2 @@
+• Route /dev/block to root and fix path resolution in jump dialog (v1.9.62)
+• Safe partition extraction and block device dumping to .img (v1.9.62)

@@ -1,0 +1,5 @@
+• Large text files in parts
+• Overflow menu back
+• Editor section in Settings
+• Editor: icon for Show spaces and tabs in the overflow menu
+• Editor: files over the limit open in parts; overflow menu restored; selection buttons in Settings

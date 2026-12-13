@@ -1,0 +1,6 @@
+• Editar dentro de un APK o ZIP como en una carpeta: cortar, copiar, pegar, borrar, renombrar y crear, y volver a firmar el APK
+• Nuevo pack de iconos Duotone (archivos, carpetas e icono de la app), todo vectorial
+• Si el comprimido se borra desde el otro panel, el panel vuelve a la carpeta superior
+• Borrar y copiar omiten lo que desaparece a mitad en vez de fallar
+• Miniaturas de la Bóveda en caché: desplazamiento más fluido
+• La página Apps conserva su orden (#7)

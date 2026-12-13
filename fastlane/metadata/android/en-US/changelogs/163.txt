@@ -1,0 +1,1 @@
+• Running apps: show PSS of every process instead of RSS with root or Shizuku

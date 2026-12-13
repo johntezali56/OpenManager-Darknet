@@ -1,0 +1,5 @@
+• Fix dd if regex pattern without trailing word boundary
+• Safe calls on nullable dialog in ScriptRunnerHelper
+• Fix FragmentActivity cast, dialog scope, string literal, and initScript order
+• Add LinearLayout import and Iterable overload for fileItemSetOf
+• Improve shell script security audit, pre-exec warning, static inspector, and notification termination (v1.9.43)

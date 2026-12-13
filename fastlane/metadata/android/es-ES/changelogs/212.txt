@@ -1,0 +1,5 @@
+• Editor SQLite
+• Menú lateral: «Más herramientas», como MT Manager
+• Actualizaciones: elige cada cuánto
+• Bóveda: miniaturas
+• WebDAV

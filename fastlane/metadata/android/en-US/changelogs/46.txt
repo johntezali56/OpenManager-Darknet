@@ -1,0 +1,3 @@
+• Seleccion de archivos por deslizamiento a la derecha, seleccion de rango continuo (arriba/abajo) y correcion de la barra inferior de seleccion (v1.9.6)
+• Bloquear gesto de deslizamiento desde el borde de la pantalla para evitar apertura accidental y mantener apertura exclusiva mediante el icono de 3 barras (estilo MT Manager)
+• Categorizacion de ajustes estilo MP-Manager y flag interactivo con estado de superusuario (KernelSU, Magisk, APatch, Shizuku, DFRoot) (v1.9.5)

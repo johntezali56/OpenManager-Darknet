@@ -1,0 +1,3 @@
+• Quick filter in the toolbar (filters as you type, no dialog); 'Search results' shows the last search again
+• Image viewer: saved state keeps only deleted images (no TransactionTooLarge with 1,000 images), dark menu on the light theme
+• Dav1d: once behind, keep skipping frames nothing depends on for 8 s (even half rate instead of decoding frames that are dropped late)

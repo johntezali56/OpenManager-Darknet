@@ -1,0 +1,1 @@
+• Extraer y crear diccionarios MDict (petición de song shougen)

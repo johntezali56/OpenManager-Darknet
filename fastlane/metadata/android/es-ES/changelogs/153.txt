@@ -1,0 +1,5 @@
+• Barra lateral
+• Backup de apps: siempre visible
+• Archivos comprimidos
+• Lista de archivos más ajustada
+• La carpeta de la app ahora es OM2

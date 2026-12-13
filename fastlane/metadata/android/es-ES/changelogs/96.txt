@@ -1,0 +1,6 @@
+• Detección Dinámica de Superusuario en Caliente (Sin Reiniciar la App)
+• Corrección Integral de Renderizado y Calidad de Iconos de Root
+• Detección Robusta de DFRoot (DirtyFlag Exploit) y Gestores de Kernel
+• Elevación y Sincronización de la Barra de Herramientas y Símbolos con el Teclado
+• Rediseño Estético y Funcional de la Barra de Selección (Paridad MT Manager)
+• Detección Inteligente de Cambios Externos en el Editor de Texto

@@ -1,0 +1,2 @@
+• Recompile: res/raw files go into the APK as they are (a tools:keep XML failed the build); a smali folder that does not assemble stops the build instead of an APK without its DEX
+• Native extractor om-extract (Rust): parallel ZIP with pread and zlib-rs, streamed tar/gz/bz2/xz/zst and 7z, anti Zip Slip, cancellation, free space check, root mode below FUSE with owner and SELinux label restored. System file picker: tapping OpenManager opens OpenManager to pick the file

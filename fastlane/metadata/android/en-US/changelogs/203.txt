@@ -1,0 +1,3 @@
+• Text editor: forward a file to the minimized window from that window, and never twice
+• Text editor: switch files from the open files list and keep back from crashing with several files
+• Text editor: open files list with Minimize (as MT) and a theme that follows the app

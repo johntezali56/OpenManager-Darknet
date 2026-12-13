@@ -1,0 +1,6 @@
+• Copia de seguridad y restauración con root
+• Crear carpetas y archivos dentro de ZIP, APK, JAR y AAR
+• Editor de texto a prueba de archivos raros
+• Listas de archivos más fluidas
+• Edición rápida de APK
+• Donaciones

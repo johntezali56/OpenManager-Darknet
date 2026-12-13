@@ -1,0 +1,8 @@
+• Terminal SSH y Telnet con Perfiles
+• Modo de Alto Rendimiento: Ultra RAM
+• Compatibilidad Android 16 en APKs Clonados y AntiSplit
+• Expansión Linux Termex Propia y Limpieza Segura Post-Update
+• Sistema de Actualizaciones Mejorado (Auto-Updates Activas por Defecto)
+• Rediseño Profesional del Terminal HUD y Teclas Extra (`v2.0.75`)
+• Tematización Global (Claro / Oscuro / AMOLED), Iconografía y Rendimiento
+• Estabilidad en Visores, Cifrado y Herramientas de Archivo

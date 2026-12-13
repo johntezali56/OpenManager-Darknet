@@ -1,0 +1,2 @@
+• App icons: the bottom bar's drawn 3D and Modern icons are 28 dp (they looked small next to the bar's height)
+• App icons: 3D and Modern show real drawn icons for every side bar entry and bottom bar button (tools/icons/gen_ui_icons.py) instead of the same glyph on a tile. File icons: a deeper 3D folder with sheets inside and a leaning front flap; new Desktop style (manila folders, white sheets with a folded corner and a colored type badge)

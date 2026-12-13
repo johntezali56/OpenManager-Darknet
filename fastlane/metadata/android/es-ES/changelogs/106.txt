@@ -1,0 +1,8 @@
+• Detección Multi-Versión Inteligente (Sin Depender de la Etiqueta "Latest")
+• Resiliencia Total: Bypass de Rate Limit de GitHub (HTTP 403) con Feed Atom
+• Historial de Cambios Acumulativo (Multi-Release Changelog)
+• Perfeccionamiento Estético del Diálogo de Actualización
+• Motor de Lectura Nativo de Archivos Word (.docx)
+• Temas de Lectura Personalizados y Escalado de Texto
+• Búsqueda Interactiva, Exportación a PDF y Herramientas
+• Renderizado Vectorial de Alta Calidad y Gestos Multitáctil

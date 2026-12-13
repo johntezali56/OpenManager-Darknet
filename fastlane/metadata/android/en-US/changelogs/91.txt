@@ -1,0 +1,3 @@
+• Add fallback parser for release JSON and clean assertions
+• Import valueCompat extension in UpdateChecker
+• Implement intelligent in-app update system with channel detection and auto-update preference

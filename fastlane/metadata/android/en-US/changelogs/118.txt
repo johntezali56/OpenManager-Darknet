@@ -1,0 +1,6 @@
+• Command guard
+• Rebuilt Dead Man/DFRoot checks and new audit sheet
+• Explain the interactive policy in the audit sheet and fix its sample count wording
+• Ignore an empty tail after a trailing .. when classifying paths
+• Judge traversal and symlinked paths conservatively and note system working directories once
+• Rebuild the command guard, Dead Man/DFRoot checks and the audit screen

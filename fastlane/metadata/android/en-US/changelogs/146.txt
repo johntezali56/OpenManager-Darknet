@@ -1,0 +1,5 @@
+• Search results show their folder relative to the search (MT style)
+• Search results: count in the toolbar; tapping a result opens its folder with it highlighted (MT style)
+• Search runs once: no reload of both panels at every resume, 'Search results' from memory
+• Side bar: one-tap light/dark theme switch (MT style night mode)
+• Image viewer: transparent PNG/WebP over a checkerboard (bitmap and tile views)

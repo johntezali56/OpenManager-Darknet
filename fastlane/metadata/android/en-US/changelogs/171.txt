@@ -1,0 +1,5 @@
+• Save inside APKs
+• .pk8 signing
+• Running apps by tab
+• Anonymous FTP
+• Apktool: decompile and build stream every non-XML entry instead of holding it in memory (OOM on large APKs, user logs); no crash picking an APK at the root folder

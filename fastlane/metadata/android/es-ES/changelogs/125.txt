@@ -1,0 +1,3 @@
+• Acceso desde el navegador
+• Renombrado por lotes
+• Comparar archivos

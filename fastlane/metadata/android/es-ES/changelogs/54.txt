@@ -1,0 +1,5 @@
+• 1. Cierre de Vectores de Escalado de Privilegios (AndroidManifest.xml)
+• 2. Mitigación contra Vulnerabilidades Zip Slip / Path Traversal
+• 3. Inmunización frente a Inyección de Comandos Shell
+• 4. Rendimiento Asíncrono y Blindaje contra Inyección SQL en Visor SQLite
+• 5. Pruebas Unitarias y Verificación CI

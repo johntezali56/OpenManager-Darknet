@@ -1,0 +1,4 @@
+• Apktool: el manifest editado ya se compila
+• Editor de texto
+• Explorador
+• Conexiones (VPS)

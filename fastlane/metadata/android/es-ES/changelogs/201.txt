@@ -1,0 +1,4 @@
+• Ejecutar binarios con protección
+• Resultado en semáforo
+• om-sentinel: reglas nuevas
+• Terminal

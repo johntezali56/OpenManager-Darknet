@@ -1,0 +1,5 @@
+• Readable side bar with folding sections
+• Switches for normal permissions' app ops (CHANGE_WIFI_STATE, WAKE_LOCK...)
+• Editor: drop the call to the removed too-big-to-color notice
+• Android/data: wait for Shizuku's binder a moment before asking for the SAF grant (#5)
+• Editor: color text past the highlight limit a part at a time

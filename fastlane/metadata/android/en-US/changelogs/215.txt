@@ -1,0 +1,3 @@
+• Stricter DFRoot and Dead Man
+• Blocks that say why
+• Tabs that leave no processes behind

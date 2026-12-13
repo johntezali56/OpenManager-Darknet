@@ -1,0 +1,4 @@
+• «Editor de texto» desde la barra lateral
+• Rendimiento con archivos grandes
+• Estabilidad
+• Interfaz

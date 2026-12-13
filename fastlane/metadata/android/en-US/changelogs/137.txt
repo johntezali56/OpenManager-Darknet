@@ -1,0 +1,3 @@
+• Deploy the website in two jobs so the Pages artifact is always found
+• Stop flooding the media scanner on reads and survive its Android 16 stableCount crash
+• Website: PDF screenshot from the fixed reader (whole page, page count visible)

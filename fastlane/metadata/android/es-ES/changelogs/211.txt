@@ -1,0 +1,4 @@
+• Editor de texto: los colores ya no desaparecen
+• Menú lateral
+• Android/data con Shizuku
+• Aplicaciones › Ver componentes › Permisos

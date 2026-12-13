@@ -1,0 +1,6 @@
+• Actualizaciones automáticas
+• Sin root: sin interrupciones
+• Con root
+• Módulos del kernel (`.ko`)
+• Binarios ELF y scripts como root
+• Otros

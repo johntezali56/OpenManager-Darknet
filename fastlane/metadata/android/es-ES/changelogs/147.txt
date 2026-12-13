@@ -1,0 +1,4 @@
+• OpenManager en el selector de archivos del sistema
+• «Abrir con…» como en MT
+• Compartir con el panel del teléfono
+• USB: ADB y fastboot por OTG (en Conexiones)

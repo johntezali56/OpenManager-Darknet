@@ -1,0 +1,4 @@
+• Baseline Profile: rules recorded with permissions granted (the app itself, not the prompt); measured 1194 -> 1061 ms cold start
+• Baseline Profile recorder: runtime permissions granted at install (the notification prompt covered the app)
+• Baseline Profile recorder: log every launch
+• Baseline Profile recorder: launch from home with the screen on, so every cold start is timed

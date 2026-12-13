@@ -1,0 +1,3 @@
+• Safe mock-resilient base directory resolution for unit tests
+• Add ic_open_as_code vector drawable for decompile to java item
+• Add foreground service with persistent notifications, cancellation, hide button and canonical output paths

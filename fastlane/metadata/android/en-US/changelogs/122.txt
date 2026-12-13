@@ -1,0 +1,7 @@
+• The VPS files next to the phone's from the terminal
+• Let the panel's own back handler return to the VPS terminal too
+• Compare the explorer's start folder as a path, not as URI text
+• Go back to the SSH session from the VPS files instead of climbing the server's folders
+• Return to the SSH session with back after checking the VPS files
+• Create the probe folder on the test server before checking the VPS files
+• Open the VPS files next to the phone's from the terminal folder chip

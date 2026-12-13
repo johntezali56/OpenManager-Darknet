@@ -1,0 +1,2 @@
+• Apktool: la app recompilada ya no se cierra al abrirla
+• Comparar archivos como MT Manager

@@ -1,0 +1,1 @@
+• Running apps: restrict in background, hibernate and close background apps with exclusions; restrictions reapplied at boot

@@ -1,0 +1,5 @@
+• Complete root backup/restore
+• New items inside ZIP/APK
+• Safer text editor
+• Smoother lists
+• Donations

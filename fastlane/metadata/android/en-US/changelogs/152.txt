@@ -1,0 +1,4 @@
+• Debug start-up log per remote client authenticator
+• Main screen: do not build the hidden speed dial actions (four FABs with shadows and elevation animators)
+• Loader thread pools let idle threads end (one remote folder used to leave 24 behind); debug start-up log per file system provider
+• Side bar: tools as a four-across grid, About and Exit pinned at the bottom, Settings only as the header gear

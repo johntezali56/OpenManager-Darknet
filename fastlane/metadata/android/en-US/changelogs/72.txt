@@ -1,0 +1,2 @@
+• Define string/clear for text editor search and replace clear buttons
+• Enhance text editor beyond MT-Manager with themes, status strip, nav history, and full preferences (v1.9.32)

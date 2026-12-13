@@ -1,0 +1,3 @@
+• Aplicaciones → ⋮ → Detecciones (privacidad)
+• ANDROID_ID (solo lectura)
+• Editor de texto: archivos ABX

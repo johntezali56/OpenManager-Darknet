@@ -1,1 +1,1 @@
-Open source Material Design file manager
+Dual-panel file manager with APK, DEX/Smali, hex and archive tools

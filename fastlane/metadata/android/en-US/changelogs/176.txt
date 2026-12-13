@@ -1,0 +1,4 @@
+• With no theme chosen OpenManager follows the system theme
+• Like MT Manager (it started dark on light phones)
+• APK icons in the list are drawn without the dark photo frame that showed as a black or white border
+• Rename the list thumbnail frame field (it clashed with the grid's thumbnailFrame view)

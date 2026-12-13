@@ -1,0 +1,6 @@
+• Edit inside an APK or ZIP like a folder: cut, copy, paste, delete, rename and create, then re-sign the APK
+• New Duotone icon pack (files, folders and launcher icon), all vector
+• A panel whose archive was deleted from the other panel goes back to the parent folder
+• Delete and copy skip files that vanish meanwhile instead of failing
+• Vault thumbnails cached in memory: smoother scrolling
+• The Apps page keeps its sort order (#7)

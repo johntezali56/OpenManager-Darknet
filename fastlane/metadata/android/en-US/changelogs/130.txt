@@ -1,0 +1,1 @@
+• Recover the VPS files from a dropped link instead of reusing a broken SFTP channel

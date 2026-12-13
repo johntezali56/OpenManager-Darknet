@@ -1,0 +1,6 @@
+• Grant and revoke installed apps' permissions from View components
+• Permissions: usage access and other special access ops Android 10 does not map
+• Permissions: special access (usage stats, install apps) is changed and read by its app op
+• Website: Russian, Brazilian Portuguese, Indonesian and Vietnamese
+• Text editor: Syntax highlighting in the overflow menu, color big manifests in Ultra RAM
+• ResChunkSanitizerTest: quick edit reads and rewrites a protected APK end to end

@@ -1,0 +1,4 @@
+• Share opens the phone's own share sheet (Huawei Share, Quick Share) instead of Android's generic chooser
+• Open with: built-in viewers grid first with Other apps at the end; archive viewer browses inside OpenManager
+• USB ADB/fastboot over OTG in Connections (own protocol code, unit tested)
+• OpenManager in the system file picker: documents provider for internal storage and SD cards

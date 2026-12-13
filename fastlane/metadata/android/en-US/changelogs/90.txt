@@ -1,0 +1,3 @@
+• Use correct PosixFileMode.FILE_DEFAULT constant in Zip fallback
+• Resolve XAR error poisoning, fix zero-byte read callbacks, and add resilient ZipFile fallback for SD card archives
+• Modernize recycle bin drawer access, default to off, and support permanent deletion and empty bin

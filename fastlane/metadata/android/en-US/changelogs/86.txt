@@ -1,0 +1,2 @@
+• Resolve activeScriptPath reference in TerminalActivity
+• Redesign terminal UI with developer-grade keycaps, session HUD strip and Material 3 dialogs

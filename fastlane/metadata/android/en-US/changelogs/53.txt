@@ -1,0 +1,2 @@
+• Expose directoryProgressBar in FileListFragment.Binding and fix positional string format
+• V1.9.13 package com.y.om, 0-CPU loading indicator, script properties tab, KernelSU /data/adb/ksu/bin support & root directory crash fix

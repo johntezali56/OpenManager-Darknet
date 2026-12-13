@@ -1,0 +1,5 @@
+• Add Color and TextView imports in MtPermissionsHelper (v1.9.21)
+• Polish dark MT permissions dialog, hamburger icon visibility, and script dialog button spacing (v1.9.21)
+• Import createFallbackFileItem and use packageManager.getNameForUid (v1.9.21)
+• Resolve Kotlin compile references in FileListActivity and MtPermissionsHelper (v1.9.21)
+• V1.9.21 universal APK-style properties UI, script info dialog with interactive 777 permissions and MT permissions UI improvements

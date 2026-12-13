@@ -1,0 +1,5 @@
+• Om-sentinel
+• A Rust seccomp + ptrace supervisor
+• Runs root scripts and binaries under DFRoot / Dead Man and refuses the real syscalls that would delete or write the OS
+• Partitions or boot chain (paths resolved through cwd, dirfd and symlinks; io_uring, ptrace and process memory writes refused; 32-bit programs covered)
+• Built for every ABI with the NDK and shipped as libomsentinel.so

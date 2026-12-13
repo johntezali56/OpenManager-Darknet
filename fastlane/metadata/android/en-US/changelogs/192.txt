@@ -1,0 +1,3 @@
+• Video thumbnails carry a play mark
+• Hidden files are drawn faded
+• Apktool round trip keeps res/raw XML marked tools:keep

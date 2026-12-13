@@ -1,0 +1,3 @@
+• Editor de texto: archivos de más de 20 MB
+• Menú del editor
+• Ajustes

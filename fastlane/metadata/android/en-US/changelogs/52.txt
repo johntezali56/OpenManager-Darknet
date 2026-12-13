@@ -1,0 +1,1 @@
+• Redesign root status card with green/gray gradients, working badge, top manager header and custom icons

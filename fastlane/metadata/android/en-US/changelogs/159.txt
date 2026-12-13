@@ -1,0 +1,1 @@
+• Music player: background playback service with media notification, folder playlist in natural order, next/previous, repeat/shuffle, tags and cover art

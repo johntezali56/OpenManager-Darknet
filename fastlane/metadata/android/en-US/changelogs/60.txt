@@ -1,0 +1,1 @@
+• V1.9.20 persistent drawer menu icon, adjacent toolbar back button and error view back navigation

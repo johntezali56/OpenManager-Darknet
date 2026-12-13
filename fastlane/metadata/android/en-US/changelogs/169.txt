@@ -1,0 +1,3 @@
+• Detections and the ABX reader
+• Detections: ANDROID_ID stays read only in 2.0.55 (the reset protocol's step 4 once failed on Android 16)
+• Applications > Detections: real counters, trackers from every classes*.dex (Exodus list, ODbL), identity permissions blocked with app ops, leftover folders, browser fingerprint in the HTML viewer; ABX hex in lower case as abx2xml

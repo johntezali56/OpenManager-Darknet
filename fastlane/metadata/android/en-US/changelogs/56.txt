@@ -1,0 +1,1 @@
+• V1.9.16 prevent NoClassDefFoundError and IllegalStateException in LibSuFileServiceLauncher

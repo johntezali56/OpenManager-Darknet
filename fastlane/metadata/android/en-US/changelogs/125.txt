@@ -1,0 +1,3 @@
+• Count only the app's own crashes in the emulator checks
+• Add browser access to the phone files
+• Add batch rename and file comparison

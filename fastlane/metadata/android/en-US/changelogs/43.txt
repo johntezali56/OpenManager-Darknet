@@ -1,0 +1,5 @@
+• Replace MaterialSwitch with CheckBox to prevent SwitchCompat StaticLayout NPE in ScrollView
+• Remove non-existent toFile extension imports
+• Resolve type parcelization, unresolved imports and Paths types
+• Harden demo receiver against uninitialized fragment during cold test and scope crash check
+• Navegacion y listado del sistema estilo MT Manager, eliminacion del bug drawer azul y verificacion de permisos con aviso 'Permiso denegado' (v1.9.3)

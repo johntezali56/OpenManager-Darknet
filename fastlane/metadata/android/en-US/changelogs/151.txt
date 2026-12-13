@@ -1,0 +1,2 @@
+• Folder progress bar only when loading takes a moment; HEX editor fast scroller
+• On-screen progress for file jobs; payload.bin inside OTA zips (ZIP64); video rotation button

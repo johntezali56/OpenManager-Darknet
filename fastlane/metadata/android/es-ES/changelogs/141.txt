@@ -1,0 +1,6 @@
+• Atrás
+• Archivos del VPS: salida limpia
+• SSH caído en segundo plano
+• Editor de código
+• Ajustes
+• Ordenar y vista

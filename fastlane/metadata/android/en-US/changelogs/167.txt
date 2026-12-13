@@ -1,0 +1,3 @@
+• Side panel: rename the main screen's entries by holding them
+• Fix the extraction folder setting read and the rename dialog button style
+• Installer name and APK extraction folder settings, hide and unhide apps, rename side panel entries
