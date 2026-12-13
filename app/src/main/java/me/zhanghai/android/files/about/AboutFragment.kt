@@ -70,6 +70,14 @@ class AboutFragment : Fragment() {
             startActivitySafe(AUTHOR_GITHUB_URI.createViewIntent())
         }
 
+        // Card 3: donations (the same two ways as yNotes).
+        binding.donateBinanceButton.setOnClickListener {
+            startActivitySafe(DONATE_BINANCE_URI.createViewIntent())
+        }
+        binding.donatePaypalButton.setOnClickListener {
+            startActivitySafe(DONATE_PAYPAL_URI.createViewIntent())
+        }
+
         // Material Files, the project OpenManager started from: one line at the bottom.
         binding.baseProjectNote.setOnClickListener {
             startActivitySafe(BASE_PROJECT_GITHUB_URI.createViewIntent())
@@ -93,6 +101,10 @@ class AboutFragment : Fragment() {
             Uri.parse("https://github.com/uamo11/OpenManager/blob/main/PRIVACY.md")
         private val AUTHOR_WEB_URI = Uri.parse("https://uam.lol")
         private val AUTHOR_GITHUB_URI = Uri.parse("https://github.com/uamo11")
+        internal const val DONATE_BINANCE_URL = "https://app.binance.com/uni-qr/EVqNr5tY"
+        internal const val DONATE_PAYPAL_URL = "https://www.paypal.me/shhkk"
+        private val DONATE_BINANCE_URI = Uri.parse(DONATE_BINANCE_URL)
+        private val DONATE_PAYPAL_URI = Uri.parse(DONATE_PAYPAL_URL)
         private val BASE_PROJECT_GITHUB_URI = Uri.parse("https://github.com/zhanghai/MaterialFiles")
     }
 }

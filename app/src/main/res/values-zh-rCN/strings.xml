@@ -680,6 +680,10 @@
     <string name="om_create_item_title">新建</string>
     <string name="om_create_item_hint">名称</string>
     <string name="om_create_item_helper">无扩展名：文件夹 · 名称.txt：文件 · .jks/.bks：密钥库</string>
+    <string name="om_create_item_mode_folder">文件夹 · 点按图标改为新建文件</string>
+    <string name="om_create_item_mode_file">文件 · 点按图标改为新建文件夹</string>
+    <string name="om_archive_entry_exists_format">“%1$s”已存在于此压缩包中</string>
+    <string name="om_archive_created_format">已在 %2$s 中创建“%1$s”</string>
     <string name="om_sqlite_unsaved_changes">数据库有未保存的更改。</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -690,6 +694,8 @@
     <string name="om_sqlite_save_error_format">无法保存数据库：%1$s</string>
     <string name="om_sqlite_saved">数据库已保存，所有者和权限已恢复</string>
     <string name="about_base_project_note">基于 Hai Zhang 的 Material Files（GPL-3.0）</string>
+    <string name="about_donate_title">捐赠</string>
+    <string name="about_donate_summary">OpenManager 免费且无广告。如果它对你有帮助，欢迎支持它的开发。</string>
     <string name="om_text_editor_backup_on_save">保存时备份</string>
     <string name="om_text_editor_backup_on_save_summary">在文件旁将上一版本保存为 文件名.bak</string>
     <string name="om_android_data_no_root_message_format">Android 11 及更高版本禁止无 root 的应用访问 %1$s。Shizuku（免费、无需 root，通过无线调试启动）可让 OpenManager 完全访问，与 MT 管理器相同。部分手机仍可使用系统文件夹授权；较新的 Android 版本只会提供 Download。</string>

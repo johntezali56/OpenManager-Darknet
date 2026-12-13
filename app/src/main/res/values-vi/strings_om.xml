@@ -2866,6 +2866,8 @@
     <string name="om_backup_list_title">Bản sao lưu của %1$s</string>
     <string name="om_backup_restore_confirm">Khôi phục bản sao lưu này của %1$s? Dữ liệu hiện tại sẽ bị thay thế.</string>
     <string name="om_backup_restored">Đã khôi phục</string>
+    <string name="om_backup_restore_new_uid">Ứng dụng nhận ID người dùng mới (%1$s → %2$s) và các tệp đã được giao lại cho nó. Khóa lưu trong kho khóa Android không còn sau khi cài lại: ứng dụng dùng chúng để bảo vệ phiên (ngân hàng, một số ứng dụng nhắn tin) sẽ yêu cầu đăng nhập lại.</string>
+    <string name="om_backup_restore_ssaid_changed">ANDROID_ID của nó khác với bản sao lưu (thiết bị khác, khôi phục cài đặt hoặc chữ ký khác): các phiên gắn với nó có thể bị đóng. ID trong bản sao lưu: %1$s</string>
     <string name="om_backup_restore_failed">Khôi phục thất bại: %1$s</string>
     <string name="om_job_hide">Ẩn</string>
     <string name="om_job_done_format">Đã xong: %1$s</string>

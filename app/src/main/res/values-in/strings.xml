@@ -677,6 +677,10 @@
     <string name="om_create_item_title">Baru</string>
     <string name="om_create_item_hint">Nama</string>
     <string name="om_create_item_helper">Tanpa ekstensi: folder · nama.txt: file · .jks/.bks: keystore</string>
+    <string name="om_create_item_mode_folder">Folder · ketuk ikon untuk membuat file</string>
+    <string name="om_create_item_mode_file">File · ketuk ikon untuk membuat folder</string>
+    <string name="om_archive_entry_exists_format">“%1$s” sudah ada di arsip ini</string>
+    <string name="om_archive_created_format">“%1$s” dibuat di %2$s</string>
     <string name="om_sqlite_unsaved_changes">Database memiliki perubahan yang belum disimpan.</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -687,6 +691,8 @@
     <string name="om_sqlite_save_error_format">Tidak dapat menyimpan database: %1$s</string>
     <string name="om_sqlite_saved">Database disimpan dengan pemilik dan izinnya</string>
     <string name="about_base_project_note">Berbasis Material Files karya Hai Zhang (GPL-3.0)</string>
+    <string name="about_donate_title">Donasi</string>
+    <string name="about_donate_summary">OpenManager gratis dan tanpa iklan. Jika bermanfaat bagimu, kamu bisa mendukung pengembangannya.</string>
     <string name="om_text_editor_backup_on_save">Cadangkan saat menyimpan</string>
     <string name="om_text_editor_backup_on_save_summary">Simpan versi sebelumnya sebagai nama.bak di samping file</string>
     <string name="om_android_data_no_root_message_format">Android 11 dan yang lebih baru memblokir %1$s untuk aplikasi tanpa root. Shizuku (gratis, tanpa root: dimulai lewat Debugging nirkabel) memberi OpenManager akses penuh, seperti di MT Manager. Di beberapa ponsel izin folder sistem masih berfungsi; di versi Android yang lebih baru hanya menawarkan Download.</string>

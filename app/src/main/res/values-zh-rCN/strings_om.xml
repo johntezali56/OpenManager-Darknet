@@ -2771,6 +2771,8 @@
     <string name="om_backup_list_title">%1$s 的备份</string>
     <string name="om_backup_restore_confirm">要恢复 %1$s 的这个备份吗？当前数据将被替换。</string>
     <string name="om_backup_restored">已恢复</string>
+    <string name="om_backup_restore_new_uid">该应用获得了新的用户 ID（%1$s → %2$s），其文件已归还给它。它保存在 Android 密钥库中的密钥在重新安装后不会保留：用这些密钥保护会话的应用（银行、部分聊天应用）会要求重新登录。</string>
+    <string name="om_backup_restore_ssaid_changed">它的 ANDROID_ID 与备份中的不同（其他设备、恢复出厂设置或签名不同）：与其绑定的会话可能会失效。备份中的 ID：%1$s</string>
     <string name="om_backup_restore_failed">恢复失败：%1$s</string>
     <string name="om_job_hide">隐藏</string>
     <string name="om_job_done_format">已完成：%1$s</string>

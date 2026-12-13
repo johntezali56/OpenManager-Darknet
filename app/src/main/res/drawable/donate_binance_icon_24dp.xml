@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Binance mark (as in yNotes). Fixed color: drawn on the yellow button in every theme. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M16.624,13.9202l2.7175,2.7154l-7.353,7.353l-7.353,-7.352l2.7175,-2.7164l4.6355,4.6595l4.6356,-4.6595z M21.2606,9.2836L24,12l-2.7154,2.7164L18.5682,12l2.6924,-2.7164z M11.9886,9.2846l2.7163,2.6914l-2.7164,2.7174v-0.001L9.2721,12l2.7164,-2.7154z M2.7164,9.2836L5.4088,12l-2.6914,2.6924L0,12l2.7164,-2.7164z M11.9885,0.0115l7.353,7.329l-2.7174,2.7154l-4.6356,-4.6356l-4.6355,4.6595l-2.7174,-2.7154l7.353,-7.353z" />
+</vector>

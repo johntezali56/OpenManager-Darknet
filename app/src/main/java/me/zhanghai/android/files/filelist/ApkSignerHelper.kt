@@ -28,6 +28,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.LifecycleOwner
 import com.android.apksig.ApkSigner
 import com.android.apksig.ApkVerifier
+import com.android.apksig.apk.MinSdkVersionException
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.FileSystems
 import java8.nio.file.Path
@@ -141,26 +142,72 @@ object ApkSignerHelper {
         throw lastException ?: IllegalArgumentException("Private key or certificate not found for alias: $alias")
     }
 
+    /** The min SDK apksig falls back to when an APK's manifest cannot tell it (Lollipop). */
+    const val SAFE_MIN_SDK = 21
+
+    /**
+     * Signs [inputFile] into [outputFile]. apksig reads the min SDK from the manifest to choose the
+     * v1 digests; a manifest it cannot parse (obfuscated, or written by a tool that left a bad
+     * element) used to crash the caller with MinSdkVersionException. Then the min SDK comes from
+     * [minSdkHint], from a tolerant read of the manifest, or [SAFE_MIN_SDK].
+     */
     fun signFileDirect(
         inputFile: File,
         outputFile: File,
         scheme: SignScheme = SignScheme.V1_AND_V2,
-        customKey: Pair<PrivateKey, X509Certificate>? = null
+        customKey: Pair<PrivateKey, X509Certificate>? = null,
+        minSdkHint: Int? = null
     ) {
         val (privateKey, cert) = customKey ?: getTestKeyPair()
+        try {
+            signWith(inputFile, outputFile, scheme, privateKey, cert, null)
+        } catch (e: MinSdkVersionException) {
+            outputFile.delete()
+            val minSdk = minSdkHint?.takeIf { it > 0 }
+                ?: readMinSdkTolerant(inputFile)
+                ?: SAFE_MIN_SDK
+            runCatching {
+                android.util.Log.w("ApkSignerHelper", "min SDK unreadable (${e.message}); signing with $minSdk")
+            }
+            signWith(inputFile, outputFile, scheme, privateKey, cert, minSdk)
+        }
+    }
+
+    private fun signWith(
+        inputFile: File,
+        outputFile: File,
+        scheme: SignScheme,
+        privateKey: PrivateKey,
+        cert: X509Certificate,
+        minSdk: Int?
+    ) {
         val signerConfig = ApkSigner.SignerConfig.Builder("CERT", privateKey, listOf(cert)).build()
         val v1 = scheme == SignScheme.V1_AND_V2 || scheme == SignScheme.V1_ONLY
         val v2 = scheme == SignScheme.V1_AND_V2 || scheme == SignScheme.V2_ONLY
         val v3 = scheme == SignScheme.V1_AND_V2
-        ApkSigner.Builder(listOf(signerConfig))
+        val builder = ApkSigner.Builder(listOf(signerConfig))
             .setInputApk(inputFile)
             .setOutputApk(outputFile)
             .setOtherSignersSignaturesPreserved(false)
             .setV1SigningEnabled(v1)
             .setV2SigningEnabled(v2)
             .setV3SigningEnabled(v3)
-            .build()
-            .sign()
+        if (minSdk != null) builder.setMinSdkVersion(minSdk)
+        builder.build().sign()
+    }
+
+    /** The manifest's min SDK read the way OM reads protected manifests, or null. */
+    internal fun readMinSdkTolerant(apk: File): Int? = try {
+        ZipFile(apk).use { zip ->
+            val entry = zip.getEntry("AndroidManifest.xml") ?: return null
+            val bytes = zip.getInputStream(entry).use { it.readBytes() }
+            com.reandroid.arsc.chunk.xml.AndroidManifestBlock
+                .load(ResChunkSanitizer.sanitize(bytes).inputStream())
+                .minSdkVersion
+                ?.takeIf { it > 0 }
+        }
+    } catch (_: Throwable) {
+        null
     }
 
     /**

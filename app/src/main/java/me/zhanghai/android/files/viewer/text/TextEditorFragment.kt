@@ -431,18 +431,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     /** The file has a line longer than [HUGE_LINE_CHARS]: shown without coloring. */
     private var hasHugeLine = false
 
-    private fun longestLine(text: CharSequence?): Int {
-        if (text == null) return 0
-        var longest = 0
-        var start = 0
-        for (i in 0 until text.length) {
-            if (text[i] == '\n') {
-                if (i - start > longest) longest = i - start
-                start = i + 1
-            }
-        }
-        return maxOf(longest, text.length - start)
-    }
+    private fun longestLine(text: CharSequence?): Int = TextEditorViewModel.longestLineOf(text)
 
     /** Coloring and indentation for [currentLanguage] in [currentTheme], done by the editor. */
     private fun applyLanguage() {
@@ -1919,7 +1908,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     // basic display mode measures it char by char (the normal mode re-measures the
                     // rest of the line for every wrapped row, so wrapping never finished), and no
                     // coloring for this file.
-                    val longest = longestLine(newText)
+                    val longest = loaded?.longestLine ?: longestLine(newText)
                     val huge = longest > HUGE_LINE_CHARS
                     if (editor.isBasicDisplayMode != huge) editor.isBasicDisplayMode = huge
                     if (huge != hasHugeLine) {
@@ -1929,7 +1918,25 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
                     }
-                    setText(newText)
+                    try {
+                        setText(newText)
+                    } catch (e: Throwable) {
+                        // The editor could not take the text (out of memory, a layout error on a
+                        // strange file): say so on screen, never close the app.
+                        isSettingText = false
+                        viewModel.releaseLoaded()
+                        try { editor.setText("") } catch (_: Throwable) {}
+                        showLoadError(
+                            if (e is OutOfMemoryError) {
+                                TextEditorViewModel.FileTooLargeException(
+                                    viewModel.fileSize.value, TextEditorViewModel.maxFileSize
+                                )
+                            } else {
+                                e
+                            }
+                        )
+                        return
+                    }
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         // E2E: a file opened in parts goes to the given part (1-based) first; the
                         // edit below is then made in that part.
@@ -1986,16 +1993,21 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     }
                 }
             }
-            is DataState.Error -> {
-                state.throwable.printStackTrace()
-                binding.progress.fadeOutUnsafe()
-                binding.errorText.text = describeLoadError(state.throwable)
-                showLoadErrorActions(state.throwable)
-                binding.editorContainer.visibility = View.INVISIBLE
-                binding.errorPanel.fadeInUnsafe()
-                binding.codeEditor.fadeOutUnsafe()
-            }
+            is DataState.Error -> showLoadError(state.throwable)
         }
+    }
+
+    private fun showLoadError(throwable: Throwable) {
+        throwable.printStackTrace()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d("OMEditor", "load error ${throwable.javaClass.simpleName}: ${throwable.message}")
+        }
+        binding.progress.fadeOutUnsafe()
+        binding.errorText.text = describeLoadError(throwable)
+        showLoadErrorActions(throwable)
+        binding.editorContainer.visibility = View.INVISIBLE
+        binding.errorPanel.fadeInUnsafe()
+        binding.codeEditor.fadeOutUnsafe()
     }
 
     private fun restoreSelection(line: Int, column: Int) {
@@ -2648,7 +2660,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private companion object {
         // Above this size word wrap is laid out in the background.
         const val LONG_TEXT_CHARS = 100_000
-        const val HUGE_LINE_CHARS = 20_000
+        // Lines over 10 KB (minified JSON/JS): no coloring and sora's basic display mode.
+        const val HUGE_LINE_CHARS = 10_000
 
         // Items shown on the toolbar itself keep the toolbar's icon color.
         val TOOLBAR_ITEMS = setOf(

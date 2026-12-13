@@ -743,6 +743,10 @@
     <string name="om_create_item_title">Novo</string>
     <string name="om_create_item_hint">Nome</string>
     <string name="om_create_item_helper">Sem extensão: pasta · nome.txt: arquivo · .jks/.bks: keystore</string>
+    <string name="om_create_item_mode_folder">Pasta · toque no ícone para criar um arquivo</string>
+    <string name="om_create_item_mode_file">Arquivo · toque no ícone para criar uma pasta</string>
+    <string name="om_archive_entry_exists_format">“%1$s” já existe neste arquivo compactado</string>
+    <string name="om_archive_created_format">“%1$s” criado em %2$s</string>
     <string name="om_sqlite_unsaved_changes">O banco de dados tem alterações não salvas.</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -753,6 +757,8 @@
     <string name="om_sqlite_save_error_format">Não foi possível salvar o banco de dados: %1$s</string>
     <string name="om_sqlite_saved">Banco de dados salvo com o dono e as permissões</string>
     <string name="about_base_project_note">Baseado no Material Files de Hai Zhang (GPL-3.0)</string>
+    <string name="about_donate_title">Doações</string>
+    <string name="about_donate_summary">O OpenManager é gratuito e não tem anúncios. Se ele for útil para você, pode apoiar o desenvolvimento.</string>
     <string name="om_text_editor_backup_on_save">Backup ao salvar</string>
     <string name="om_text_editor_backup_on_save_summary">Mantém a versão anterior como nome.bak ao lado do arquivo</string>
     <string name="om_android_data_no_root_message_format">O Android 11 e mais recentes bloqueiam %1$s para apps sem root. O Shizuku (grátis, sem root: inicia pela depuração sem fio) dá ao OpenManager acesso completo, como no MT Manager. Em alguns celulares a permissão de pasta do sistema ainda funciona; nas versões novas do Android ela só oferece Download.</string>

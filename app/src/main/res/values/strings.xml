@@ -3697,6 +3697,8 @@
     <string name="om_backup_list_title">Backups of %1$s</string>
     <string name="om_backup_restore_confirm">Restore this backup of %1$s? Its current data will be replaced.</string>
     <string name="om_backup_restored">Restored</string>
+    <string name="om_backup_restore_new_uid">The app got a new user ID (%1$s → %2$s); its files were given to it. Keys it kept in the Android Keystore do not survive a reinstall: apps that protect their session with them (banks, some messengers) will ask you to sign in again.</string>
+    <string name="om_backup_restore_ssaid_changed">Its ANDROID_ID is not the one it had in the backup (another device, a reset or another signature): sessions tied to it may close. ID in the backup: %1$s</string>
     <string name="om_backup_restore_failed">Restore failed: %1$s</string>
     <string name="om_job_hide">Hide</string>
     <string name="om_job_done_format">Done: %1$s</string>
@@ -4032,6 +4034,10 @@
     <string name="om_create_item_title">New</string>
     <string name="om_create_item_hint">Name</string>
     <string name="om_create_item_helper">No extension: folder · name.txt: file · .jks/.bks: keystore</string>
+    <string name="om_create_item_mode_folder">Folder · tap the icon to make a file instead</string>
+    <string name="om_create_item_mode_file">File · tap the icon to make a folder instead</string>
+    <string name="om_archive_entry_exists_format">“%1$s” already exists in this archive</string>
+    <string name="om_archive_created_format">“%1$s” created in %2$s</string>
     <string name="om_sqlite_unsaved_changes">The database has unsaved changes.</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -4042,6 +4048,10 @@
     <string name="om_sqlite_save_error_format">Couldn\'t save the database: %1$s</string>
     <string name="om_sqlite_saved">Database saved with its owner and permissions</string>
     <string name="about_base_project_note">Based on Material Files by Hai Zhang (GPL-3.0)</string>
+    <string name="about_donate_title">Donations</string>
+    <string name="about_donate_summary">OpenManager is free and has no ads. If it helps you, you can support its development.</string>
+    <string name="about_donate_binance" translatable="false">Binance</string>
+    <string name="about_donate_paypal" translatable="false">PayPal</string>
     <string name="om_text_editor_backup_on_save">Backup on save</string>
     <string name="om_text_editor_backup_on_save_summary">Keep the previous version as name.bak next to the file</string>
     <string name="om_prun_library">A library (.so) that apps load, not a program: it cannot run by itself</string>

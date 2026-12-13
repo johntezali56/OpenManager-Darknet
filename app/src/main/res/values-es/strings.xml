@@ -3594,6 +3594,8 @@
     <string name="om_backup_list_title">Backups de %1$s</string>
     <string name="om_backup_restore_confirm">¿Restaurar este backup de %1$s? Sus datos actuales se reemplazarán.</string>
     <string name="om_backup_restored">Restaurado</string>
+    <string name="om_backup_restore_new_uid">La app recibió un ID de usuario nuevo (%1$s → %2$s) y sus archivos se le asignaron. Las claves que guardaba en el Keystore de Android no sobreviven a una reinstalación: las apps que protegen su sesión con ellas (bancos, algunas mensajerías) pedirán iniciar sesión de nuevo.</string>
+    <string name="om_backup_restore_ssaid_changed">Su ANDROID_ID no es el que tenía en la copia (otro dispositivo, un restablecimiento u otra firma): las sesiones ligadas a él pueden cerrarse. ID de la copia: %1$s</string>
     <string name="om_backup_restore_failed">Falló la restauración: %1$s</string>
     <string name="om_job_hide">Ocultar</string>
     <string name="om_job_done_format">Terminado: %1$s</string>
@@ -3928,6 +3930,10 @@
     <string name="om_create_item_title">Nuevo</string>
     <string name="om_create_item_hint">Nombre</string>
     <string name="om_create_item_helper">Sin extensión: carpeta · nombre.txt: archivo · .jks/.bks: keystore</string>
+    <string name="om_create_item_mode_folder">Carpeta · toca el icono para crear un archivo</string>
+    <string name="om_create_item_mode_file">Archivo · toca el icono para crear una carpeta</string>
+    <string name="om_archive_entry_exists_format">“%1$s” ya existe en este archivo comprimido</string>
+    <string name="om_archive_created_format">“%1$s” creado en %2$s</string>
     <string name="om_sqlite_unsaved_changes">La base de datos tiene cambios sin guardar.</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -3938,6 +3944,8 @@
     <string name="om_sqlite_save_error_format">No se pudo guardar la base de datos: %1$s</string>
     <string name="om_sqlite_saved">Base de datos guardada con su dueño y permisos</string>
     <string name="about_base_project_note">Basado en Material Files de Hai Zhang (GPL-3.0)</string>
+    <string name="about_donate_title">Donaciones</string>
+    <string name="about_donate_summary">OpenManager es gratis y no tiene anuncios. Si te resulta útil, puedes apoyar su desarrollo.</string>
     <string name="om_text_editor_backup_on_save">Copia de seguridad al guardar</string>
     <string name="om_text_editor_backup_on_save_summary">Guarda la versión anterior como nombre.bak junto al archivo</string>
     <string name="om_prun_library">Es una biblioteca (.so) que cargan las apps, no un programa: no se puede ejecutar sola</string>

@@ -2780,6 +2780,8 @@
     <string name="om_backup_list_title">Backups de %1$s</string>
     <string name="om_backup_restore_confirm">Restaurar este backup de %1$s? Os dados atuais serão substituídos.</string>
     <string name="om_backup_restored">Restaurado</string>
+    <string name="om_backup_restore_new_uid">O app recebeu um novo ID de usuário (%1$s → %2$s) e os arquivos foram atribuídos a ele. As chaves guardadas no repositório de chaves do Android não sobrevivem a uma reinstalação: apps que protegem a sessão com elas (bancos, alguns mensageiros) pedirão para entrar de novo.</string>
+    <string name="om_backup_restore_ssaid_changed">O ANDROID_ID não é o mesmo do backup (outro aparelho, uma redefinição ou outra assinatura): sessões ligadas a ele podem ser encerradas. ID no backup: %1$s</string>
     <string name="om_backup_restore_failed">Falha ao restaurar: %1$s</string>
     <string name="om_job_hide">Ocultar</string>
     <string name="om_job_done_format">Concluído: %1$s</string>

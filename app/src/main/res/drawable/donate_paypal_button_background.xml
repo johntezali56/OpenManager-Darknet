@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fixed colors only: the About screen also runs with Material 3 off (Ultra RAM). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#40FFFFFF">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#FF00457C" />
+            <corners android:radius="12dp" />
+        </shape>
+    </item>
+</ripple>

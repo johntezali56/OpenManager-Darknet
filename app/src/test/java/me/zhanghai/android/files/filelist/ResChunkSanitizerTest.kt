@@ -164,4 +164,135 @@ class ResChunkSanitizerTest {
         val text = "<manifest/>".toByteArray()
         assertSame(text, ResChunkSanitizer.sanitize(text))
     }
+
+    /**
+     * The compiled manifest with every start element laid out the way obfuscators do it: six junk
+     * bytes between the element header and its attributes (attributeStart 26) and four after
+     * each attribute (attributeSize 24). Android and apksig read that; ARSCLib keeps the numbers.
+     */
+    private fun obfuscatedManifest(): ByteArray {
+        val bytes = compiled()
+        val le = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        val out = java.io.ByteArrayOutputStream()
+        val header = le.getShort(2).toInt() and 0xFFFF
+        out.write(bytes, 0, header)
+        var p = header
+        while (p < bytes.size) {
+            val size = le.getInt(p + 4)
+            if ((le.getShort(p).toInt() and 0xFFFF) != 0x0102) {
+                out.write(bytes, p, size)
+                p += size
+                continue
+            }
+            val count = le.getShort(p + 16 + 12).toInt() and 0xFFFF
+            val chunk = ByteBuffer.allocate(16 + 20 + 6 + count * 24).order(ByteOrder.LITTLE_ENDIAN)
+            chunk.put(bytes, p, 36)
+            chunk.putShort(2, 16)
+            chunk.putInt(4, chunk.capacity())
+            chunk.putShort(16 + 8, 26)
+            chunk.putShort(16 + 10, 24)
+            chunk.put(byteArrayOf(0x4F, 0x4D, 0x4A, 0x55, 0x4E, 0x4B))
+            for (i in 0 until count) {
+                chunk.put(bytes, p + 36 + i * 20, 20)
+                chunk.put(byteArrayOf(0x7F, 0x7F, 0x7F, 0x7F))
+            }
+            out.write(chunk.array())
+            p += size
+        }
+        val result = out.toByteArray()
+        ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN).putInt(4, result.size)
+        return result
+    }
+
+    private fun apksigMinSdk(manifest: ByteArray): Int =
+        com.android.apksig.apk.ApkUtils.getMinSdkVersionFromBinaryAndroidManifest(
+            ByteBuffer.wrap(manifest).order(ByteOrder.LITTLE_ENDIAN)
+        )
+
+    @Test
+    fun obfuscatedElementsAreRewrittenTheWayAndroidReadsThem() {
+        val obfuscated = obfuscatedManifest()
+        // apksig (like Android) reads the obfuscated layout as it is.
+        assertEquals(21, apksigMinSdk(obfuscated))
+        val fixed = ResChunkSanitizer.sanitize(obfuscated)
+        assertNotSame(obfuscated, fixed)
+        // Standard layout again: byte for byte the manifest the compiler wrote.
+        assertTrue(compiled().contentEquals(fixed))
+        assertEquals(21, apksigMinSdk(fixed))
+        assertSame(fixed, ResChunkSanitizer.sanitize(fixed))
+    }
+
+    @Test
+    fun quickEditOfAnObfuscatedManifestSignsAndStaysReadable() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "om_obfuscated_${System.nanoTime()}")
+            .apply { mkdirs() }
+        val apk = File(dir, "obfuscated.apk")
+        try {
+            ZipOutputStream(FileOutputStream(apk)).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write(obfuscatedManifest())
+                zos.closeEntry()
+                zos.putNextEntry(ZipEntry("classes.dex"))
+                zos.write("dex\n035\u0000".toByteArray())
+                zos.closeEntry()
+            }
+            // What the user hit: new attributes (installLocation, debuggable) on elements that
+            // kept the obfuscated layout, then "Attributes end offset out of bounds" at signing.
+            val edited = ApkQuickEditEngine.applyQuickEdit(
+                apk, File(dir, "edited.apk"),
+                ApkQuickEditEngine.QuickEditOptions(
+                    versionCode = 9, installLocation = 0, debuggable = true, autoSign = true
+                )
+            )
+            val written = ZipFile(edited).use { zip ->
+                zip.getInputStream(zip.getEntry("AndroidManifest.xml")).use { it.readBytes() }
+            }
+            assertEquals(21, apksigMinSdk(written))
+            val again = ApkQuickEditEngine.loadQuickEditInfo(edited)
+            assertEquals(9, again.versionCode)
+            assertEquals(0, again.installLocation)
+            assertTrue(again.isDebuggable)
+            assertTrue(
+                com.android.apksig.ApkVerifier.Builder(edited).build().verify().isVerified
+            )
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+    }
+
+    @Test
+    fun signingFallsBackToAReadableMinSdkWhenApksigCannotParseTheManifest() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "om_badmanifest_${System.nanoTime()}")
+            .apply { mkdirs() }
+        val apk = File(dir, "bad.apk")
+        try {
+            // An element that claims more attribute bytes than its chunk holds: apksig throws
+            // MinSdkVersionException; signing must not.
+            val bytes = compiled()
+            val le = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            var p = le.getShort(2).toInt() and 0xFFFF
+            while ((le.getShort(p).toInt() and 0xFFFF) != 0x0102) p += le.getInt(p + 4)
+            le.putShort(p + 16 + 8, 22)
+            ZipOutputStream(FileOutputStream(apk)).use { zos ->
+                zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                zos.write(bytes)
+                zos.closeEntry()
+            }
+            try {
+                apksigMinSdk(bytes)
+                fail("apksig read the broken manifest; the test no longer reproduces the crash")
+            } catch (expected: com.android.apksig.apk.MinSdkVersionException) {
+            }
+            val out = File(dir, "signed.apk")
+            ApkSignerHelper.signFileDirect(apk, out, minSdkHint = 21)
+            assertTrue(out.length() > 0)
+            val out2 = File(dir, "signed2.apk")
+            ApkSignerHelper.signFileDirect(apk, out2)
+            assertTrue(out2.length() > 0)
+        } finally {
+            dir.listFiles()?.forEach { it.delete() }
+            dir.delete()
+        }
+    }
 }

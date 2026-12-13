@@ -774,6 +774,10 @@
     <string name="om_create_item_title">Создать</string>
     <string name="om_create_item_hint">Имя</string>
     <string name="om_create_item_helper">Без расширения: папка · имя.txt: файл · .jks/.bks: хранилище ключей</string>
+    <string name="om_create_item_mode_folder">Папка · нажмите на значок, чтобы создать файл</string>
+    <string name="om_create_item_mode_file">Файл · нажмите на значок, чтобы создать папку</string>
+    <string name="om_archive_entry_exists_format">«%1$s» уже есть в этом архиве</string>
+    <string name="om_archive_created_format">«%1$s» создан в %2$s</string>
     <string name="om_sqlite_unsaved_changes">В базе данных есть несохранённые изменения.</string>
     <string name="om_sqlite_edit_cell_title">%1$s · %2$s</string>
     <string name="om_sqlite_set_null">NULL</string>
@@ -784,6 +788,8 @@
     <string name="om_sqlite_save_error_format">Не удалось сохранить базу данных: %1$s</string>
     <string name="om_sqlite_saved">База данных сохранена с прежним владельцем и правами</string>
     <string name="about_base_project_note">Основано на Material Files от Hai Zhang (GPL-3.0)</string>
+    <string name="about_donate_title">Пожертвования</string>
+    <string name="about_donate_summary">OpenManager бесплатен и без рекламы. Если он вам полезен, вы можете поддержать его разработку.</string>
     <string name="om_text_editor_backup_on_save">Резервная копия при сохранении</string>
     <string name="om_text_editor_backup_on_save_summary">Сохранять прежнюю версию рядом с файлом как имя.bak</string>
     <string name="om_android_data_no_root_message_format">Android 11 и новее закрывают %1$s для приложений без root. Shizuku (бесплатно, без root: запускается через отладку по Wi-Fi) даёт OpenManager полный доступ, как в MT Manager. На некоторых телефонах системный доступ к папке ещё работает; в новых версиях Android он предлагает только Download.</string>

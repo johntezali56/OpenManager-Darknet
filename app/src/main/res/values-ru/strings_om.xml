@@ -2797,6 +2797,8 @@
     <string name="om_backup_list_title">Копии %1$s</string>
     <string name="om_backup_restore_confirm">Восстановить эту копию %1$s? Текущие данные будут заменены.</string>
     <string name="om_backup_restored">Восстановлено</string>
+    <string name="om_backup_restore_new_uid">Приложение получило новый ID пользователя (%1$s → %2$s), его файлы переданы ему. Ключи из хранилища ключей Android не переживают переустановку: приложения, которые защищают ими сеанс (банки, некоторые мессенджеры), попросят войти снова.</string>
+    <string name="om_backup_restore_ssaid_changed">Его ANDROID_ID отличается от сохранённого в копии (другое устройство, сброс или другая подпись): связанные с ним сеансы могут закрыться. ID в копии: %1$s</string>
     <string name="om_backup_restore_failed">Не удалось восстановить: %1$s</string>
     <string name="om_job_hide">Скрыть</string>
     <string name="om_job_done_format">Готово: %1$s</string>

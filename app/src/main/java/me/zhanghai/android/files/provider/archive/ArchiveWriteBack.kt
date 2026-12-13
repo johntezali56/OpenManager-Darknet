@@ -121,6 +121,36 @@ object ArchiveWriteBack {
 
     data class AddResult(val archive: File, val names: List<String>, val isApk: Boolean)
 
+    /** The entry name of [name] made in the folder [targetDir] of an archive: "dir/name[/]". */
+    fun newEntryName(targetDir: Path, name: String, directory: Boolean): String {
+        val prefix = entryName(targetDir).trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        return prefix + name.trim('/') + if (directory) "/" else ""
+    }
+
+    /**
+     * "New" inside a ZIP-family archive: a folder (an entry "name/") or a file holding [data]
+     * (empty by default) in [targetDir]. The other entries are not rewritten, the archive is
+     * replaced atomically and the listing refreshed.
+     */
+    @Throws(IOException::class)
+    fun createEntry(
+        context: Context,
+        targetDir: Path,
+        name: String,
+        directory: Boolean,
+        data: ByteArray = ByteArray(0)
+    ): AddResult {
+        if (!isSupported(targetDir)) throw IOException("not inside a ZIP, APK, JAR or AAR")
+        if (name.isEmpty() || name == "." || name == ".." || name.contains('/')) {
+            throw IOException("invalid name: $name")
+        }
+        val archive = targetDir.archiveFile.toFile()
+        val entry = newEntryName(targetDir, name, directory)
+        ZipEntryAppender.add(archive, entry, if (directory) ByteArray(0) else data, context.cacheDir)
+        runCatching { targetDir.archiveRefresh() }
+        return AddResult(archive, listOf(entry), archive.extension.equals("apk", true))
+    }
+
     /**
      * Zip method for a new entry: an APK keeps resources.arsc and native libraries stored (Android
      * maps them in place: targetSdk 30+ refuses a compressed resources.arsc), the rest deflated.

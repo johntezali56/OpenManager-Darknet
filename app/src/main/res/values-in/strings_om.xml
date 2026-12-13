@@ -2772,6 +2772,8 @@
     <string name="om_backup_list_title">Cadangan %1$s</string>
     <string name="om_backup_restore_confirm">Pulihkan cadangan %1$s ini? Data saat ini akan diganti.</string>
     <string name="om_backup_restored">Dipulihkan</string>
+    <string name="om_backup_restore_new_uid">Aplikasi mendapat ID pengguna baru (%1$s → %2$s) dan berkasnya sudah diberikan kepadanya. Kunci yang disimpan di penyimpanan kunci Android hilang saat dipasang ulang: aplikasi yang melindungi sesinya dengan kunci itu (bank, beberapa aplikasi pesan) akan meminta masuk lagi.</string>
+    <string name="om_backup_restore_ssaid_changed">ANDROID_ID-nya berbeda dari yang ada di cadangan (perangkat lain, reset, atau tanda tangan lain): sesi yang terikat padanya bisa tertutup. ID di cadangan: %1$s</string>
     <string name="om_backup_restore_failed">Gagal memulihkan: %1$s</string>
     <string name="om_job_hide">Sembunyikan</string>
     <string name="om_job_done_format">Selesai: %1$s</string>

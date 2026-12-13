@@ -136,6 +136,7 @@ object ApkQuickEditEngine {
             outputApk
         }
 
+        var knownMinSdk: Int? = options.minSdkVersion
         try {
             ResChunkSanitizer.loadApkModule(inputApk).use { module ->
                 val manifest = module.androidManifest
@@ -174,6 +175,9 @@ object ApkQuickEditEngine {
                 }
                 options.minSdkVersion?.let {
                     manifest.minSdkVersion = it
+                }
+                if (knownMinSdk == null) {
+                    knownMinSdk = try { manifest.minSdkVersion?.takeIf { it > 0 } } catch (_: Exception) { null }
                 }
                 options.targetSdkVersion?.let {
                     manifest.targetSdkVersion = it
@@ -239,7 +243,9 @@ object ApkQuickEditEngine {
 
             if (options.autoSign) {
                 onProgress?.invoke(localizedText(R.string.om_prog_signing_aligning, "Signing and aligning APK…"))
-                ApkSignerHelper.signFileDirect(unsignedFile, outputApk, options.signingScheme)
+                ApkSignerHelper.signFileDirect(
+                    unsignedFile, outputApk, options.signingScheme, minSdkHint = knownMinSdk
+                )
                 return outputApk
             } else {
                 return unsignedFile

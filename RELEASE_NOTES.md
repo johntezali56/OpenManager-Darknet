@@ -1,3 +1,32 @@
+# OpenManager v3.5.7: copias de seguridad root completas, crear dentro de ZIP/APK, editor a prueba de archivos raros, listas más fluidas y donaciones
+
+### 💾 Copia de seguridad y restauración con root
+- **La app se detiene** (`am force-stop`) antes de respaldar y antes de restaurar: la base de datos SQLite (con su `-wal`) se copia completa y coherente.
+- Se respaldan **datos privados, `user_de` (almacenamiento protegido del dispositivo), Android/data, Android/obb, Android/media y el APK con sus splits**, con permisos, fechas y enlaces simbólicos. Solo se excluyen `cache/`, `code_cache/` y el enlace `lib`.
+- **Arreglado: apps sin librerías nativas tras restaurar.** El enlace `lib` antiguo apuntaba a la carpeta anterior de `/data/app`, que cambia al reinstalar, y pisaba el enlace bueno. Ahora se conserva el de la instalación nueva, igual que las carpetas de caché con su grupo.
+- **UID nuevo:** tras reinstalar, los archivos se asignan al UID nuevo (`chown`, sin seguir enlaces) y se restauran las etiquetas SELinux (`restorecon -RF`).
+- **Avisos:** OpenManager avisa cuando cambió el UID (las claves del Keystore de la app no se pueden recuperar) o el ANDROID_ID (SSAID).
+- Probado de principio a fin en emulador con root, con una app tipo navegador que tiene SQLite en WAL, cookies de WebView, SharedPreferences, `user_de` y Android/data: se respalda, se desinstala, se reinstala con otro UID, se restaura, y la app lee y escribe todo sin errores de permisos ni de SELinux.
+
+### 🗜️ Crear carpetas y archivos dentro de ZIP, APK, JAR y AAR
+- **«Nuevo» funciona dentro de un archivo comprimido**, como en MT Manager: añade una carpeta (`nombre/`) o un archivo vacío sin reescribir las demás entradas. Las alineaciones del APK no cambian, el archivo se reemplaza de forma atómica y la lista se actualiza al instante. En un APK se ofrece volver a firmarlo.
+- **Diálogo «Crear»:** el icono del campo indica si se creará una carpeta (sin extensión) o un archivo (con extensión). **Al tocarlo se elige a mano**, y esa elección manda sobre el nombre: por ejemplo, una carpeta `v1.2` o un archivo `Makefile`.
+
+### 📝 Editor de texto a prueba de archivos raros
+- Lectura con límite, también cuando el tamaño del archivo es desconocido o incorrecto (`content://`, rutas root). Un archivo demasiado grande muestra un aviso en vez de llenar la memoria.
+- **Líneas de más de 10 KB** (JSON o JS minificado de varios MB): se abren sin colores, en modo básico, para no bloquear el editor.
+- El UTF-8 dañado y los binarios renombrados a `.txt` se muestran con `�` en lugar de fallar. Cualquier error de lectura sale como mensaje claro y la app no se cierra.
+
+### ⚡ Listas de archivos más fluidas
+- El icono de cada archivo se calcula una sola vez y se guarda en caché. Ya no se vuelve a asignar la misma imagen al hacer scroll. La vibración al tocar se lee una vez por lista y no en cada fila.
+- No se generan claves de miniatura para archivos sin miniatura. Las miniaturas siguen en pausa durante el desplazamiento rápido. Sigue funcionando en el modo RAM Ultra.
+
+### 🧩 Edición rápida de APK
+- **Arreglado: «Attributes end offset out of bounds: 66, max: 64»** al firmar un APK editado con Edición rápida. Ahora se corrigen el tamaño y los desplazamientos de atributos de los elementos del manifiesto binario. Si el firmador no puede leer el `minSdkVersion`, se firma con el valor conocido o con 21.
+
+### ❤️ Donaciones
+- Nueva sección **Donaciones** en *Acerca de*, con botones de **Binance Pay** y **PayPal**, como en yNotes. Funciona con todos los temas, incluido RAM Ultra.
+
 # OpenManager v3.5.6: DFRoot y Dead Man más estrictos, avisos que explican el bloqueo y pestañas que no dejan procesos vivos
 
 ### 🛡️ DFRoot / Dead Man: lo que ahora se bloquea

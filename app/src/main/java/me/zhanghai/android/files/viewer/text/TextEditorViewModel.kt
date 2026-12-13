@@ -30,7 +30,6 @@ import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.provider.common.getLastModifiedTime
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.newOutputStream
-import me.zhanghai.android.files.provider.common.readAllBytes
 import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.ActionState
@@ -56,8 +55,12 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         var bytes: ByteArray? = bytes
     }
 
-    /** The decoded text until the editor has copied it; empty after [releaseLoaded]. */
-    class LoadedText(text: CharSequence) : CharSequence {
+    /**
+     * The decoded text until the editor has copied it; empty after [releaseLoaded].
+     * [longestLine] is measured here, off the main thread: a 20 MB text took the UI thread a
+     * long walk before the editor even got it.
+     */
+    class LoadedText(text: CharSequence, val longestLine: Int = longestLineOf(text)) : CharSequence {
         @Volatile
         var text: CharSequence? = text
             private set
@@ -206,8 +209,14 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 if (pageBytes == null && size > maxFileSize && !partial) {
                     throw FileTooLargeException(size, maxFileSize)
                 }
+                // Never read a whole stream blindly: content:// and some root paths report a
+                // size of 0 (or a wrong one), and readAllBytes then filled the heap.
                 val bytes = pageBytes
-                    ?: if (partial && size > maxFileSize) readHead(file) else file.readAllBytes()
+                    ?: if (partial && size > maxFileSize) {
+                        readHead(file)
+                    } else {
+                        file.newInputStream().use { readBounded(it, maxFileSize, size) }
+                    }
                 Triple(bytes, size, modTime)
             }
             fileSize.value = size
@@ -219,6 +228,13 @@ class TextEditorViewModel(file: Path) : ViewModel() {
             e.printStackTrace()
         } catch (e: Exception) {
             _bytesState.value = _bytesState.value.toError(e)
+        } catch (e: OutOfMemoryError) {
+            // Said on screen (with the HEX editor and parts offers) instead of closing the app.
+            _bytesState.value = _bytesState.value.toError(
+                FileTooLargeException(fileSize.value.coerceAtLeast(maxFileSize + 1), maxFileSize)
+            )
+        } catch (e: StackOverflowError) {
+            _bytesState.value = _bytesState.value.toError(IOException(e.toString()))
         }
     }
 
@@ -291,7 +307,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                 }
                             }
                             currentCoroutineContext().ensureActive()
-                            _textState.value = DataState.Success(LoadedText(highlighted))
+                            val loaded = withContext(Dispatchers.Default) { LoadedText(highlighted) }
+                            _textState.value = DataState.Success(loaded)
                         } catch (e: CancellationException) {
                             e.printStackTrace()
                         } catch (e: Exception) {
@@ -620,6 +637,57 @@ class TextEditorViewModel(file: Path) : ViewModel() {
          */
         val maxFileSize: Long
             get() = maxFileSizeFor(Runtime.getRuntime().maxMemory())
+
+        /**
+         * At most [limit] bytes of [input], else [FileTooLargeException]. [sizeHint] (the size the
+         * file reports, 0 if unknown) only sizes the first buffer: it may be wrong.
+         */
+        internal fun readBounded(input: java.io.InputStream, limit: Long, sizeHint: Long): ByteArray {
+            val cap = minOf(limit, 64L * 1024 * 1024).coerceAtLeast(1L)
+            val initial = (if (sizeHint > 0) sizeHint else 8 * 1024L).coerceIn(1L, cap).toInt()
+            var buffer = ByteArray(initial)
+            var count = 0
+            while (true) {
+                if (count == buffer.size) {
+                    // Full: one more byte says whether there is more (no copy for exact sizes).
+                    val next = input.read()
+                    if (next < 0) break
+                    if (count >= limit) throw FileTooLargeException(maxOf(sizeHint, limit + 1), limit)
+                    val grown = minOf(limit, maxOf(buffer.size * 2L, 8 * 1024L)).toInt()
+                    buffer = buffer.copyOf(grown)
+                    buffer[count++] = next.toByte()
+                    continue
+                }
+                val n = input.read(buffer, count, buffer.size - count)
+                if (n < 0) break
+                count += n
+            }
+            return if (count == buffer.size) buffer else buffer.copyOf(count)
+        }
+
+        /** Length in chars of the longest line of [text]. */
+        internal fun longestLineOf(text: CharSequence?): Int {
+            if (text == null) return 0
+            var longest = 0
+            var start = 0
+            val length = text.length
+            if (text is String) {
+                var nl = text.indexOf('\n')
+                while (nl >= 0) {
+                    if (nl - start > longest) longest = nl - start
+                    start = nl + 1
+                    nl = text.indexOf('\n', start)
+                }
+            } else {
+                for (i in 0 until length) {
+                    if (text[i] == '\n') {
+                        if (i - start > longest) longest = i - start
+                        start = i + 1
+                    }
+                }
+            }
+            return maxOf(longest, length - start)
+        }
 
         internal fun maxFileSizeFor(maxHeap: Long): Long {
             val mb = 1024 * 1024L

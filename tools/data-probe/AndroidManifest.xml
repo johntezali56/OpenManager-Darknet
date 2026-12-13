@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Brave-like app for the root backup/restore E2E: data in every place a browser keeps it
+     (SQLite in WAL mode, WebView cookies, SharedPreferences, device-protected storage, Android/data). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.om.dataprobe"
+    android:versionCode="1"
+    android:versionName="1">
+    <application android:label="Data probe" android:allowBackup="false">
+        <activity android:name=".Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

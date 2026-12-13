@@ -167,6 +167,27 @@ class FileListAdapter(
     }
 
     private var styleVersion: Int = 0
+    /**
+     * "Vibrate on touch", read once per list instead of once per row: bind runs for every row
+     * that scrolls in, and a settings read there was paid on each one during a fling.
+     */
+    private var touchHaptics: Boolean = me.zhanghai.android.files.util.Haptics.touchEnabled()
+    /**
+     * The icon of each file of the list, found once: the extension lookup lowercased a substring
+     * on every bind. Keyed by identity (a FileItem's hash walks its path and attributes).
+     */
+    private val iconResCache = java.util.IdentityHashMap<FileItem, Int>()
+    private var iconResCacheStyle: Int = -1
+
+    private fun iconResOf(file: FileItem): Int {
+        val style = FileIconStyles.current
+        if (style != iconResCacheStyle || iconResCache.size > ICON_RES_CACHE_MAX) {
+            iconResCache.clear()
+            iconResCacheStyle = style
+        }
+        iconResCache[file]?.let { return it }
+        return FileIconHelper.getIconRes(file).also { iconResCache[file] = it }
+    }
     private var cachedSecondaryTintList: ColorStateList? = null
     private var cachedDensity: Float = -1f
     private var cachedSizeForDims: Int = -1
@@ -536,6 +557,9 @@ class FileListAdapter(
         }
         this.isSearching = isSearching
         this.currentPathIsSharedStorage = isSharedStoragePath
+        touchHaptics = me.zhanghai.android.files.util.Haptics.touchEnabled()
+        // The old list's items are gone: their icons with them.
+        iconResCache.clear()
         filePositionMap.clear()
         filePositionMap.putAll(prepared.positionMap)
         super.replacePrecomputed(prepared.displayList, prepared.diffResult, clear)
@@ -670,7 +694,7 @@ class FileListAdapter(
         val isDirectory = file.attributes.isDirectory
         val isEnabled = isFileSelectable(file) || isDirectory
         // The system's own long-press buzz follows OM's "Vibrate on touch" too.
-        val haptics = me.zhanghai.android.files.util.Haptics.touchEnabled()
+        val haptics = touchHaptics
         if (holder.itemLayout.isHapticFeedbackEnabled != haptics) {
             holder.itemLayout.isHapticFeedbackEnabled = haptics
             holder.iconLayout.isHapticFeedbackEnabled = haptics
@@ -853,7 +877,7 @@ class FileListAdapter(
             }
         }
 
-        val iconRes = FileIconHelper.getIconRes(file)
+        val iconRes = iconResOf(file)
         holder.iconImage.apply {
             isVisible = true
             if (holder.boundIconRes != iconRes) {
@@ -900,9 +924,14 @@ class FileListAdapter(
             if (holder.hasActiveThumbnailIcon) {
                 dispose()
                 holder.hasActiveThumbnailIcon = false
+                // The loaded app icon (or the loader's empty placeholder) replaced the type icon.
+                holder.boundThumbnailIconRes = 0
             }
             isVisible = !isDirectory
-            setImageResource(iconRes)
+            if (holder.boundThumbnailIconRes != iconRes) {
+                holder.boundThumbnailIconRes = iconRes
+                setImageResource(iconRes)
+            }
             if (shouldLoadThumbnailIcon) {
                 holder.hasActiveThumbnailIcon = true
                 load(path to attributes) {
@@ -922,9 +951,14 @@ class FileListAdapter(
             // never look like an APK.
             // A file whose picture could not be made is not tried again: each try showed the
             // empty frame for a moment before the icon, so the list flickered while scrolling (a321).
-            val thumbnailKey = "$path|${attributes.lastModifiedTime().toMillis()}|${attributes.size()}"
-            val shouldLoadThumbnail = supportsThumbnail && !shouldLoadThumbnailIcon &&
-                !failedThumbnails.containsKey(thumbnailKey)
+            // The key is built only for files that may get a picture: a string per row was
+            // allocated on every bind, folders and text files included.
+            val thumbnailKey = if (supportsThumbnail && !shouldLoadThumbnailIcon) {
+                "$path|${attributes.lastModifiedTime().toMillis()}|${attributes.size()}"
+            } else {
+                null
+            }
+            val shouldLoadThumbnail = thumbnailKey != null && !failedThumbnails.containsKey(thumbnailKey)
             isVisible = shouldLoadThumbnail
             // An app icon (APK) has transparent edges: the dark frame behind photos showed around
             // it as a black (or, on dark rows, a visible) border. Icons are drawn as they are, like MT.
@@ -945,7 +979,7 @@ class FileListAdapter(
                         // icon shows instead of an empty dark frame.
                         onError = { _, _ ->
                             isVisible = false
-                            failedThumbnails[thumbnailKey] = true
+                            failedThumbnails[thumbnailKey!!] = true
                             // The video icon shows instead: no play mark on it.
                             if (holder.boundBadgeRes == R.drawable.video_badge_icon_18dp) {
                                 holder.boundBadgeRes = 0
@@ -1131,6 +1165,7 @@ class FileListAdapter(
             holder.thumbnailIconImage?.dispose()
             holder.thumbnailIconImage?.setImageDrawable(null)
             holder.hasActiveThumbnailIcon = false
+            holder.boundThumbnailIconRes = 0
         }
         if (holder.hasActiveAppBadge) {
             holder.appIconBadgeImage.dispose()
@@ -1303,6 +1338,7 @@ class FileListAdapter(
 
     companion object {
         private const val HIDDEN_ALPHA = 0.5f
+        private const val ICON_RES_CACHE_MAX = 8192
         /** The type [selectSameType] compares: "/" for folders, else the lower-case extension. */
         fun sameTypeKey(name: String, isDirectory: Boolean): String {
             if (isDirectory) return "/"
@@ -1391,6 +1427,7 @@ class FileListAdapter(
         var appliedMaxLines: Int = -1
         var boundIconRes: Int = 0
         var boundDirectoryThumbnailRes: Int = 0
+        var boundThumbnailIconRes: Int = 0
         var boundBadgeRes: Int = 0
         var hasActiveThumbnail: Boolean = false
         /** The dark rounded frame behind photo thumbnails (list rows); app icons go without it. */

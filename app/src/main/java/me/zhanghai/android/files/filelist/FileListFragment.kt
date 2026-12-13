@@ -3654,6 +3654,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             showToast(R.string.om_sec_cannot_create_file_dev)
             return
         }
+        if (createInArchiveIfPossible(name, directory = false)) return
         if (!canWriteTo(currentPath)) {
             showToast(R.string.om_err_perm_denied_create_file_ro)
             return
@@ -3671,6 +3672,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             showToast(R.string.om_sec_cannot_create_dir_dev)
             return
         }
+        if (createInArchiveIfPossible(name, directory = true)) return
         if (!canWriteTo(currentPath)) {
             showToast(R.string.om_err_perm_denied_create_dir_ro)
             return
@@ -3694,12 +3696,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         CreateItemDialogFragment.show(this)
     }
 
-    /** One name for everything, like MT Manager: "g" a folder, "g.txt" a file, "g.jks" a keystore. */
-    override fun createItem(name: String) {
-        when (val kind = CreateItemDialogFragment.kindOf(name)) {
+    /**
+     * One name for everything, like MT Manager: "g" a folder, "g.txt" a file, "g.jks" a keystore;
+     * [directory] is the user's own pick with the icon in the field, which wins over the name.
+     */
+    override fun createItem(name: String, directory: Boolean?) {
+        when (val kind = CreateItemDialogFragment.kindOf(name, directory)) {
             CreateItemDialogFragment.Kind.DIRECTORY -> createDirectory(name)
             CreateItemDialogFragment.Kind.FILE -> createFile(name)
             CreateItemDialogFragment.Kind.EMPTY_ZIP -> {
+                if (createInArchiveIfPossible(name, false, CreateItemDialogFragment.EMPTY_ZIP)) return
                 if (!canWriteTo(currentPath)) {
                     showToast(R.string.om_err_perm_denied_create_file_ro)
                     return
@@ -3760,6 +3766,67 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
      * archive is rewritten with the new entries, then an APK is offered for signing. False when
      * [target] is not such a folder, so the caller goes on as before.
      */
+    /**
+     * "New" inside a ZIP, APK, JAR or AAR (the archive file system itself is read only): an entry
+     * "name/" or an empty file, added without rewriting the other entries, then both panes reload.
+     * False when the current folder is not inside such an archive.
+     */
+    private fun createInArchiveIfPossible(name: String, directory: Boolean, data: ByteArray = ByteArray(0)): Boolean {
+        val target = currentPath
+        if (!target.isArchivePath ||
+            !me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(target)) {
+            return false
+        }
+        val context = requireContext().applicationContext
+        val archiveName = try { target.archiveFile.fileName.toString() } catch (_: Exception) { "?" }
+        val host = activity as? FileListActivity
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    me.zhanghai.android.files.provider.archive.ArchiveWriteBack.createEntry(
+                        context, target, name, directory, data
+                    )
+                }
+            }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.i(
+                    "OMArchiveAdd",
+                    result.fold({ "Created ${it.names.joinToString(",")} in ${it.archive.name}" }, { "Create failed in $archiveName: $it" })
+                )
+            }
+            result.onSuccess { created ->
+                if (isAdded) reload()
+                host?.let { activity ->
+                    if (!activity.isFinishing) {
+                        runCatching { activity.getOppositeFragment(this@FileListFragment).reload() }
+                    }
+                }
+                val activity = activity ?: return@onSuccess
+                if (created.isApk) {
+                    // The APK lost its signature: offer to sign it, as after pasting into it.
+                    MaterialAlertDialogBuilder(activity)
+                        .setTitle(R.string.om_archive_saved_apk_title)
+                        .setMessage(getString(R.string.om_archive_added_apk_message, 1, created.archive.name))
+                        .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                            ApkSignerHelper.signApk(activity, Paths.get(created.archive.absolutePath))
+                        }
+                        .setNegativeButton(R.string.close, null)
+                        .show()
+                } else {
+                    showToast(getString(R.string.om_archive_created_format, name, created.archive.name))
+                }
+            }.onFailure { error ->
+                if (!isAdded) return@onFailure
+                if (error is java8.nio.file.FileAlreadyExistsException) {
+                    showToast(getString(R.string.om_archive_entry_exists_format, name))
+                } else {
+                    showToast(getString(R.string.om_archive_add_failed_format, archiveName, error.message ?: error.javaClass.simpleName))
+                }
+            }
+        }
+        return true
+    }
+
     fun copyIntoArchiveIfPossible(sources: List<Path>, target: Path): Boolean {
         if (!target.isArchivePath ||
             !me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(target)) {

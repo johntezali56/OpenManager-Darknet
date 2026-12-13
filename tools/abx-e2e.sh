@@ -476,6 +476,124 @@ fi
 adb shell am force-stop $PKG
 adb shell rm -rf /sdcard/om_wb
 
+log "=== Root backup and restore of a Brave-like app: uninstall, reinstall with a new UID, restore with OM's scripts ==="
+# tools/data-probe keeps data where a browser does: SQLite in WAL mode (rows still in -wal),
+# WebView cookies, SharedPreferences, device-protected storage (user_de) and Android/data.
+DPKG=com.om.dataprobe
+BK=/sdcard/om_backup_test
+BR_FAILED=0
+br_fail() { fail "$*"; BR_FAILED=1; }
+# Runs the probe and prints its "OMData: <what> ..." line (empty if it never came).
+probe_run() {
+    adb logcat -c 2>/dev/null
+    timeout 60 adb shell am start -W -n "$DPKG/.Main" --es mode "$1" >/dev/null 2>&1
+    local line="" i
+    for i in $(seq 1 30); do
+        line=$(timeout 20 adb logcat -d -s OMData:D 2>/dev/null | tr -d '\r' | grep "OMData: $2 " | tail -1)
+        [ -n "$line" ] && break
+        sleep 1
+    done
+    printf '%s' "${line#*OMData: }"
+}
+field() { printf '%s' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -1; }
+adb uninstall $DPKG >/dev/null 2>&1
+sush "rm -rf $BK"
+timeout 120 adb install -r -t apk-to-test/data-probe.apk >/dev/null 2>&1 || br_fail "the backup test app (data-probe) did not install"
+wrote=$(probe_run write wrote)
+uid1=$(sush "stat -c %u /data/user/0/$DPKG")
+wal1=$(sush "stat -c %s /data/user/0/$DPKG/databases/om.db-wal")
+log "      before: $wrote · wal=${wal1:-none} bytes"
+if printf '%s' "$wrote" | grep -q "prefs=ok db=ok" && printf '%s' "$wrote" | grep -q "de=ok ext=ok cookie=true" \
+    && [ "${wal1:-0}" -gt 0 ]; then
+    pass "the Brave-like app wrote SQLite (WAL, ${wal1} B pending), cookies, prefs, user_de and Android/data"
+else
+    br_fail "the test app could not write its data ($wrote; wal ${wal1:-none})"
+fi
+ssaid1=$(field "$wrote" ssaid)
+# OpenManager writes its own backup and restore scripts (AppBackupScripts), run here as root:
+# the emulator gives apps no root, only adb's shell.
+timeout 60 adb shell am start -W -n "$APPS" --es DEMO_BACKUP_SCRIPTS $DPKG >/dev/null 2>&1
+for i in $(seq 1 15); do [ -n "$(sush "ls $BK/restore.sh")" ] && break; sleep 1; done
+adb shell am force-stop $PKG
+bk_out=$(timeout 300 bash -c "$(declare -f sush); sush \"sh $BK/backup.sh 2>&1\"")
+bk_files=$(sush "ls $BK/bk" | tr '\n' ' ')
+bk_list=$(sush "tar -tzf $BK/bk/data.tar.gz" | tr '\n' ' ')
+log "      backup: $(printf '%s' "$bk_out" | grep -o 'OM_BACKUP_OK' | head -1) · $bk_files"
+if printf '%s' "$bk_out" | grep -q OM_BACKUP_OK && printf '%s' "$bk_files" | grep -q "user_de.tar.gz" \
+    && printf '%s' "$bk_files" | grep -q "external.tar.gz" && printf '%s' "$bk_list" | grep -q "om.db-wal" \
+    && printf '%s' "$bk_list" | grep -q "app_webview" && ! printf '%s' "$bk_list" | grep -q "$DPKG/cache/"; then
+    pass "OM's backup has the APK, data (with om.db-wal and app_webview, without cache/), user_de and Android/data"
+else
+    br_fail "backup incomplete ($bk_out; files $bk_files; data.tar.gz: $(printf '%s' "$bk_list" | head -c 400))"
+fi
+timeout 60 adb shell pm uninstall $DPKG >/dev/null 2>&1
+gone=$(sush "ls -d /data/user/0/$DPKG /data/user_de/0/$DPKG /data/media/0/Android/data/$DPKG")
+timeout 120 adb install -r -t apk-to-test/data-probe.apk >/dev/null 2>&1 || br_fail "reinstall failed"
+uid2=$(sush "stat -c %u /data/user/0/$DPKG")
+if [ -n "$uid1" ] && [ "$uid1" = "$uid2" ]; then
+    # Older Android hands the freed user id straight back. On a phone other apps are installed
+    # in between; here another app takes the slot first, as it would there.
+    log "      this Android gave the same UID back ($uid2): another app is installed in between"
+    timeout 60 adb shell pm uninstall $DPKG >/dev/null 2>&1
+    timeout 120 adb install -r -t apk-to-test/apk-probe.apk >/dev/null 2>&1
+    timeout 120 adb install -r -t apk-to-test/data-probe.apk >/dev/null 2>&1 || br_fail "reinstall failed"
+    timeout 60 adb shell pm uninstall com.om.apkprobe >/dev/null 2>&1
+    uid2=$(sush "stat -c %u /data/user/0/$DPKG")
+fi
+fresh=$(probe_run read read)
+log "      uid before uninstall $uid1 · after reinstall $uid2 · left after uninstall: '${gone}'"
+log "      reinstalled, before restore: $fresh"
+if [ -n "$uid1" ] && [ -n "$uid2" ] && [ "$uid1" != "$uid2" ] && [ -z "$gone" ] \
+    && [ "$(field "$fresh" prefs)" = null ]; then
+    pass "pm uninstall removed every folder and the reinstalled app has a new UID ($uid1 → $uid2) and no data"
+else
+    br_fail "the UID did not change or data survived the uninstall ($uid1 → $uid2; left '$gone'; $fresh)"
+fi
+rs_out=$(timeout 300 bash -c "$(declare -f sush); sush \"sh $BK/restore.sh 2>&1\"")
+log "      restore: $(printf '%s' "$rs_out" | grep -E 'OM_UID|OM_SSAID|OM_RESTORE_OK' | tr '\n' ' ')"
+if printf '%s' "$rs_out" | grep -q OM_RESTORE_OK && printf '%s' "$rs_out" | grep -q "OM_UID $uid1 $uid2"; then
+    pass "OM's restore finished and reported the UID change (OM_UID $uid1 $uid2)"
+else
+    br_fail "restore failed ($(printf '%s' "$rs_out" | tail -5 | tr '\n' ' '))"
+fi
+wrong_owner=$(sush "find /data/user/0/$DPKG /data/user_de/0/$DPKG /data/media/0/Android/data/$DPKG ! -user $uid2" | head -5 | tr '\n' ' ')
+adb logcat -c 2>/dev/null
+restored=$(probe_run read read)
+avc=$(timeout 20 adb logcat -d 2>/dev/null | tr -d '\r' | grep "avc: *denied" | grep -i "dataprob" | head -3)
+ctx_old=$(sush "ls -Z /data/user/0/$DPKG/shared_prefs/p.xml" | cut -d' ' -f1)
+ctx_new=$(sush "ls -Z /data/user/0/$DPKG/files/after.txt" | cut -d' ' -f1)
+log "      after restore: $restored"
+log "      owner not $uid2: '${wrong_owner}' · labels restored $ctx_old / new $ctx_new · avc: ${avc:-none}"
+cookie=$(field "$restored" cookie)
+if [ "$(field "$restored" prefs)" = OMPREF1 ] && [ "$(field "$restored" db)" = OMDB1 ] \
+    && [ "$(field "$restored" rows)" = 5 ] && [ "$(field "$restored" de)" = OMDE1 ] \
+    && [ "$(field "$restored" ext)" = OMEXT1 ] && printf '%s' "$cookie" | grep -q "om=OMCOOKIE1"; then
+    pass "after the restore the app reads its WAL rows (5), cookie, prefs, user_de and Android/data intact"
+else
+    br_fail "data missing after the restore ($restored)"
+fi
+if [ "$(field "$restored" write)" = ok ] && [ -z "$wrong_owner" ] && [ -z "$avc" ] \
+    && [ -n "$ctx_old" ] && [ "$ctx_old" = "$ctx_new" ]; then
+    pass "the app writes everywhere again: every file is $uid2's, labels match a new file ($ctx_new), no SELinux denial"
+else
+    br_fail "permission or SELinux problem after the restore (write $(field "$restored" write); owners '$wrong_owner'; $ctx_old vs $ctx_new; $avc)"
+fi
+ssaid2=$(field "$restored" ssaid)
+if [ -n "$ssaid1" ] && { [ "$ssaid1" = "$ssaid2" ] || printf '%s' "$rs_out" | grep -q "OM_SSAID_CHANGED $ssaid1"; }; then
+    if [ "$ssaid1" = "$ssaid2" ]; then
+        pass "the ANDROID_ID survived the reinstall and restore ($ssaid2)"
+    else
+        pass "the ANDROID_ID changed and OM warned about it ($ssaid1 → $ssaid2)"
+    fi
+else
+    br_fail "ANDROID_ID changed without a warning ($ssaid1 → $ssaid2)"
+fi
+if adb logcat -d 2>/dev/null | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $DPKG"; then br_fail "the restored app crashed"; fi
+cp /dev/null "$OUT/backup_restore.txt"
+{ echo "$wrote"; echo "$bk_out"; echo "$bk_list"; echo "$fresh"; echo "$rs_out"; echo "$restored"; } >> "$OUT/backup_restore.txt"
+adb uninstall $DPKG >/dev/null 2>&1
+sush "rm -rf $BK"
+
 log "=== ANDROID_ID reset: the 5-step protocol (round trip, metadata, value before, reboot, value after) ==="
 DET=$PKG/me.zhanghai.android.files.appmanager.detections.DetectionsActivity
 F=/data/system/users/0/settings_ssaid.xml

@@ -23,7 +23,13 @@ object AppBackupManager {
 
     class Backup(val dir: File, val label: String, val versionName: String, val date: Long, val sizeBytes: Long)
 
-    class Result(val isSuccess: Boolean, val message: String, val privateData: Boolean = true)
+    class Result(
+        val isSuccess: Boolean,
+        val message: String,
+        val privateData: Boolean = true,
+        /** After a restore: whether the app got a new user id and whether its ANDROID_ID changed. */
+        val notes: AppBackupScripts.RestoreNotes? = null
+    )
 
     val root: File get() = File(Environment.getExternalStorageDirectory(), "OM2/Backups")
 
@@ -88,7 +94,7 @@ object AppBackupManager {
         val shell = Shell.cmd(script).exec()
         val out = (shell.out + shell.err).joinToString("\n")
         return if (out.contains("OM_RESTORE_OK")) {
-            Result(true, "")
+            Result(true, "", notes = AppBackupScripts.parseRestoreNotes(out))
         } else {
             Result(false, out.lines().lastOrNull { it.isNotBlank() } ?: "exit ${shell.code}")
         }

@@ -1477,13 +1477,31 @@ class InstalledAppsActivity : AppActivity() {
             val result = AppBackupManager.restore(app.packageName, backup)
             withContext(Dispatchers.Main) {
                 progress.dismiss()
-                Toast.makeText(
-                    this@InstalledAppsActivity,
-                    if (result.isSuccess) getString(R.string.om_backup_restored) else getString(R.string.om_backup_restore_failed, result.message),
-                    Toast.LENGTH_LONG
-                ).show()
+                val notes = result.notes
+                val warnings = if (result.isSuccess && notes != null) restoreWarnings(notes) else emptyList()
+                if (warnings.isEmpty()) {
+                    Toast.makeText(
+                        this@InstalledAppsActivity,
+                        if (result.isSuccess) getString(R.string.om_backup_restored) else getString(R.string.om_backup_restore_failed, result.message),
+                        Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    // A new user id or ANDROID_ID: said, not hidden in a toast (sessions may close).
+                    MaterialAlertDialogBuilder(this@InstalledAppsActivity)
+                        .setTitle(R.string.om_backup_restored)
+                        .setMessage(warnings.joinToString("\n\n"))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
             }
         }
+    }
+
+    private fun restoreWarnings(notes: AppBackupScripts.RestoreNotes): List<String> = buildList {
+        if (notes.uidChanged) {
+            add(getString(R.string.om_backup_restore_new_uid, notes.oldUid.toString(), notes.newUid.toString()))
+        }
+        notes.ssaidChangedFrom?.let { add(getString(R.string.om_backup_restore_ssaid_changed, it)) }
     }
 
     private fun openPathInExplorer(path: String) {
