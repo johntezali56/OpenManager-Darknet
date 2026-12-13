@@ -92,7 +92,10 @@ class InstalledAppsActivity : AppActivity() {
     private var bloatJob: kotlinx.coroutines.Job? = null
     private val appsPrefs by lazy { getSharedPreferences("om_apps_prefs", MODE_PRIVATE) }
     private var searchQuery = ""
-    private var currentSortOrder = 0 // 0: Name A-Z
+    // 0: Name A-Z. Kept between visits (GitHub issue #7: it went back to Name every time).
+    private var currentSortOrder: Int
+        get() = appsPrefs.getInt(PREF_SORT_ORDER, 0).takeIf { it in 0..7 } ?: 0
+        set(value) { appsPrefs.edit().putInt(PREF_SORT_ORDER, value).apply() }
     private var currentPalette: OpenManagerPalette? = null
 
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -101,6 +104,7 @@ class InstalledAppsActivity : AppActivity() {
         /** Opens the screen on the bloatware tab. */
         const val EXTRA_SHOW_BLOATWARE = "show_bloatware"
         private const val PREF_BLOAT_LEVELS = "bloat_levels"
+        private const val PREF_SORT_ORDER = "sort_order"
         private const val PREF_BLOAT_SHOW_REMOVED = "bloat_show_removed"
 
         @Volatile
