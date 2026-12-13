@@ -2460,7 +2460,8 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             overlayActionMode.title = getString(R.string.file_list_select_title_format, files.size)
             overlayActionMode.setMenuResource(R.menu.file_list_select)
             val menu = overlayActionMode.menu
-            val isAnyFileReadOnly = files.any { it.path.fileSystem.isReadOnly }
+            // Entries of a ZIP, APK, JAR or AAR can be cut, deleted and renamed (the archive is rewritten).
+            val isAnyFileReadOnly = files.any { it.path.fileSystem.isReadOnly && !isEditableArchivePath(it.path) }
             menu.findItem(R.id.action_cut).isVisible = !isAnyFileReadOnly
             val areAllFilesArchivePaths = files.all { it.path.isArchivePath }
             menu.findItem(R.id.action_copy)
@@ -2483,7 +2484,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             menu.findItem(R.id.action_extract).isVisible = areAllFilesArchiveFiles
             val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
             menu.findItem(R.id.action_archive).isVisible = !isCurrentPathReadOnly
-            menu.findItem(R.id.action_swap_file_names)?.isVisible = !isAnyFileReadOnly && (files.size == 2 || files.size == 1)
+            menu.findItem(R.id.action_swap_file_names)?.isVisible = !isAnyFileReadOnly && files.none { it.path.isArchivePath } && (files.size == 2 || files.size == 1)
             menu.findItem(R.id.action_export_file_list)?.isVisible = true
             val areAllFilesApk = files.isNotEmpty() && files.all { it.name.endsWith(".apk", ignoreCase = true) }
             val hasSplitArchive = files.any {
@@ -2652,6 +2653,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun deleteFiles(files: FileItemSet, moveToRecycleBin: Boolean) {
+        // Inside a ZIP, APK, JAR or AAR: the entries are removed from the archive (no recycle bin).
+        val archivePaths = files.filterNot { it.isParentDirectoryItem }.map { it.path }
+        if (archivePaths.isNotEmpty() && archivePaths.all { isEditableArchivePath(it) }) {
+            viewModel.selectFiles(files, false)
+            editArchive(archivePaths.first(), { context ->
+                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.deleteEntries(context, archivePaths)
+            }) { getString(R.string.om_archive_deleted_format, archivePaths.size, it.archive.name) }
+            return
+        }
         val isAlreadyInRecycleBin = files.any { it.isInsideRecycleBin }
         if (moveToRecycleBin && !isAlreadyInRecycleBin && Settings.isRecycleBinActive) {
             val recyclePath = Settings.recycleBinDirectory
@@ -2935,6 +2945,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
 
         if (pasteState.copy && copyIntoArchiveIfPossible(validFiles.map { it.path }, targetDirectory)) {
+            viewModel.clearPasteState()
+            return
+        }
+        if (!pasteState.copy && validFiles.firstOrNull()?.path?.parent != targetDirectory &&
+            moveWithArchiveIfPossible(validFiles.map { it.path }, targetDirectory)) {
             viewModel.clearPasteState()
             return
         }
@@ -3542,6 +3557,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun proceedRenameFile(file: FileItem, newName: String) {
+        if (isEditableArchivePath(file.path)) {
+            viewModel.selectFile(file, false)
+            editArchive(file.path, { context ->
+                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.renameEntry(context, file.path, newName)
+            }) { getString(R.string.om_archive_renamed_format, newName, it.archive.name) }
+            return
+        }
         if (!canWriteTo(currentPath)) {
             showToast(R.string.om_err_perm_denied_rename_ro)
             return
@@ -3849,6 +3871,119 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         return true
     }
 
+    /** A path inside a ZIP, APK, JAR or AAR whose entries can be added, deleted and renamed. */
+    fun isEditableArchivePath(path: Path): Boolean =
+        path.isArchivePath && me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(path)
+
+    /**
+     * Runs [edit] on the archive of [anyPath] in the background, then reloads both panes; an APK
+     * is offered for signing (its signature no longer matches), anything else gets [done].
+     */
+    private fun editArchive(
+        anyPath: Path,
+        edit: (android.content.Context) -> me.zhanghai.android.files.provider.archive.ArchiveWriteBack.AddResult,
+        afterSuccess: () -> Unit = {},
+        done: (me.zhanghai.android.files.provider.archive.ArchiveWriteBack.AddResult) -> String
+    ) {
+        val context = requireContext().applicationContext
+        val archiveName = try { anyPath.archiveFile.fileName.toString() } catch (_: Exception) { "?" }
+        val host = activity as? FileListActivity
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { edit(context) } }
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.i(
+                    "OMArchiveEdit",
+                    result.fold({ "Changed ${it.archive.name}: ${it.names.joinToString(",")}" }, { "Failed in $archiveName: $it" })
+                )
+            }
+            if (isAdded) reload()
+            host?.let { activity ->
+                if (!activity.isFinishing) {
+                    runCatching { activity.getOppositeFragment(this@FileListFragment).reload() }
+                }
+            }
+            result.onSuccess { changed ->
+                afterSuccess()
+                val activity = activity ?: return@onSuccess
+                if (changed.isApk) offerToSignChangedApk(activity, changed.archive) else showToast(done(changed))
+            }.onFailure { error ->
+                if (!isAdded) return@onFailure
+                if (error is java8.nio.file.FileAlreadyExistsException) {
+                    showToast(getString(R.string.om_archive_entry_exists_format, error.file ?: ""))
+                } else {
+                    showToast(getString(R.string.om_archive_edit_failed_format, archiveName, error.message ?: error.javaClass.simpleName))
+                }
+            }
+        }
+    }
+
+    private fun offerToSignChangedApk(activity: android.app.Activity, apk: java.io.File) {
+        MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.om_archive_saved_apk_title)
+            .setMessage(getString(R.string.om_archive_changed_apk_message, apk.name))
+            .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                ApkSignerHelper.signApk(activity, Paths.get(apk.absolutePath))
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    /**
+     * Cut and paste (or move to the other panel) involving a ZIP, APK, JAR or AAR, as MT Manager
+     * does: inside the same archive the entries are renamed; into an archive they are added and
+     * the originals deleted; out of an archive they are extracted, then removed from it. False
+     * when no editable archive is involved, so the caller goes on as before.
+     */
+    fun moveWithArchiveIfPossible(sources: List<Path>, target: Path): Boolean {
+        if (sources.isEmpty()) return false
+        val fromArchive = sources.all { isEditableArchivePath(it) }
+        val intoArchive = isEditableArchivePath(target)
+        if (!fromArchive && !intoArchive) return false
+        if (fromArchive && intoArchive && sources.all { it.archiveFile == target.archiveFile }) {
+            editArchive(target, { context ->
+                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.moveEntries(context, sources, target)
+            }) { getString(R.string.om_archive_moved_format, sources.size, it.archive.name) }
+            return true
+        }
+        if (intoArchive) {
+            if (sources.any { it.isArchivePath }) {
+                showToast(R.string.om_err_move_into_archive)
+                return true
+            }
+            val appContext = requireContext().applicationContext
+            editArchive(target, { context ->
+                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.addFiles(context, target, sources)
+            }, afterSuccess = {
+                // The originals go once they are inside the archive.
+                FileJobService.delete(sources, appContext)
+            }) { getString(R.string.om_archive_added_format, it.names.size, it.archive.name) }
+            return true
+        }
+        if (!canWriteTo(target)) return false
+        // Out of an archive: extracted first, removed from the archive only if that worked.
+        editArchive(sources.first(), { context ->
+            for (source in sources) copyOutOfArchive(source, target.resolve(source.fileName.toString()))
+            me.zhanghai.android.files.provider.archive.ArchiveWriteBack.deleteEntries(context, sources)
+        }) { getString(R.string.om_archive_moved_format, sources.size, target.fileName?.toString() ?: "/") }
+        return true
+    }
+
+    private fun copyOutOfArchive(source: Path, target: Path) {
+        if (java8.nio.file.Files.exists(target, java8.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw java8.nio.file.FileAlreadyExistsException(target.fileName?.toString() ?: target.toString())
+        }
+        if (java8.nio.file.Files.isDirectory(source)) {
+            java8.nio.file.Files.createDirectories(target)
+            java8.nio.file.Files.newDirectoryStream(source).use { children ->
+                for (child in children) copyOutOfArchive(child, target.resolve(child.fileName.toString()))
+            }
+        } else {
+            java8.nio.file.Files.newInputStream(source).use { input ->
+                java8.nio.file.Files.newOutputStream(target).use { input.copyTo(it) }
+            }
+        }
+    }
+
     fun copyIntoArchiveIfPossible(sources: List<Path>, target: Path): Boolean {
         if (!target.isArchivePath ||
             !me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(target)) {
@@ -3857,6 +3992,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         if (sources.isEmpty()) return true
         val context = requireContext().applicationContext
         val archiveName = try { target.archiveFile.fileName.toString() } catch (_: Exception) { "?" }
+        if (sources.all { it.isArchivePath && it.archiveFile == target.archiveFile }) {
+            // Copy and paste inside the same archive.
+            editArchive(target, { ctx ->
+                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.copyEntries(ctx, sources, target)
+            }) { getString(R.string.om_archive_added_format, it.names.size, it.archive.name) }
+            return true
+        }
         if (sources.any { it.isArchivePath && it.archiveFile == target.archiveFile }) {
             showToast(R.string.om_err_copy_into_archive)
             return true
@@ -3927,6 +4069,11 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
 
+        if (moveWithArchiveIfPossible(validFiles.map { it.path }, targetDirectory)) {
+            viewModel.selectFiles(files, false)
+            return
+        }
+
         if (!canWriteTo(currentPath) || !canWriteTo(targetDirectory)) {
             val msgRes = if (targetDirectory.isArchivePath) {
                 R.string.om_err_move_into_archive
@@ -3955,7 +4102,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             showToast(R.string.om_sec_cannot_delete_partitions)
             return
         }
-        if (!canWriteTo(currentPath)) {
+        if (!canWriteTo(currentPath) && !isEditableArchivePath(currentPath)) {
             showToast(R.string.om_err_perm_denied_dir_ro)
             return
         }

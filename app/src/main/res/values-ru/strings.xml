@@ -802,4 +802,9 @@
     <string name="om_archive_add_failed_format">Не удалось добавить в %1$s: %2$s</string>
     <string name="om_file_job_protected_folder_format">%1$s: Android скрывает эту папку другого приложения (Android/data или Android/obb). Удалите её через root или Shizuku.</string>
     <string name="om_archive_gone_format">Архив больше не существует: %1$s (удалён или перемещён).</string>
+    <string name="om_archive_deleted_format">Удалено из %2$s: %1$d</string>
+    <string name="om_archive_renamed_format">Переименовано в %1$s в %2$s</string>
+    <string name="om_archive_moved_format">Перемещено в %2$s: %1$d</string>
+    <string name="om_archive_edit_failed_format">Не удалось изменить %1$s: %2$s</string>
+    <string name="om_archive_changed_apk_message">%1$s изменён. Подпись больше не совпадает: подпишите его для установки.</string>
 </resources>

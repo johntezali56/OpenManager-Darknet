@@ -610,4 +610,9 @@
     <string name="om_archive_add_failed_format">Không thể thêm vào %1$s: %2$s</string>
     <string name="om_file_job_protected_folder_format">%1$s: Android ẩn thư mục này của ứng dụng khác (Android/data hoặc Android/obb). Hãy xóa bằng root hoặc Shizuku.</string>
     <string name="om_archive_gone_format">Tệp nén không còn tồn tại: %1$s (đã bị xóa hoặc di chuyển).</string>
+    <string name="om_archive_deleted_format">Đã xóa %1$d mục khỏi %2$s</string>
+    <string name="om_archive_renamed_format">Đã đổi tên thành %1$s trong %2$s</string>
+    <string name="om_archive_moved_format">Đã di chuyển %1$d mục trong %2$s</string>
+    <string name="om_archive_edit_failed_format">Không thể thay đổi %1$s: %2$s</string>
+    <string name="om_archive_changed_apk_message">%1$s đã bị thay đổi. Chữ ký không còn khớp: hãy ký để cài đặt.</string>
 </resources>

@@ -48,6 +48,10 @@ object MtFileMenuHelper {
         val isReadOnly = file.path.fileSystem.isReadOnly || isBlockPartition
         val isDirectory = file.attributes.isDirectory
         val isArchivePath = file.path.isArchivePath
+        // Entries of a ZIP, APK, JAR or AAR can be moved, deleted and renamed (the archive is rewritten).
+        val isEditableArchive = isArchivePath && !isBlockPartition &&
+            targetFiles.all { fragment.isEditableArchivePath(it.path) }
+        val canEditEntries = !isReadOnly || isEditableArchive
 
         val dialog = AppCompatDialog(context)
         dialog.supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -174,7 +178,13 @@ object MtFileMenuHelper {
         val tvMoveLabel = view.findViewById<TextView>(R.id.tvMoveLabel)
         val isOppositeSame = (oppositePath != null && fragment.currentPath == oppositePath)
         val isOppositeArchive = (oppositePath?.isArchivePath == true)
-        if (isReadOnly || isArchivePath || isOppositeArchive || isOppositeSame || isBlockPartition) {
+        val isOppositeEditable = oppositePath != null && fragment.isEditableArchivePath(oppositePath)
+        val moveBlocked = if (isEditableArchive || isOppositeEditable) {
+            !canEditEntries || isOppositeSame || (isOppositeArchive && !isOppositeEditable)
+        } else {
+            isReadOnly || isArchivePath || isOppositeArchive || isOppositeSame || isBlockPartition
+        }
+        if (moveBlocked) {
             btnMove.alpha = 0.4f
             btnMove.isEnabled = false
             tvMoveLabel.text = context.getString(R.string.om_mt_action_move)
@@ -205,7 +215,7 @@ object MtFileMenuHelper {
 
         // 3. Delete
         val btnDelete = view.findViewById<LinearLayout>(R.id.btnDelete)
-        if (isReadOnly || isBlockPartition) {
+        if (!canEditEntries || isBlockPartition) {
             btnDelete.alpha = 0.4f
             btnDelete.isEnabled = false
         } else {
@@ -217,7 +227,7 @@ object MtFileMenuHelper {
 
         // 4. Rename
         val btnRename = view.findViewById<LinearLayout>(R.id.btnRename)
-        if (isReadOnly || !isSingleFile || isBlockPartition) {
+        if (!canEditEntries || !isSingleFile || isBlockPartition) {
             btnRename.alpha = 0.4f
             btnRename.isEnabled = false
         } else {

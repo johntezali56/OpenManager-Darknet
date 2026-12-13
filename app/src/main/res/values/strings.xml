@@ -4107,4 +4107,9 @@
     <string name="om_guard_why_exfil">It would send private data it read to the internet</string>
     <string name="om_file_job_protected_folder_format">%1$s: Android hides this folder of another app (Android/data or Android/obb). Delete it with root or Shizuku.</string>
     <string name="om_archive_gone_format">The archive no longer exists: %1$s (deleted or moved).</string>
+    <string name="om_archive_deleted_format">%1$d item(s) deleted from %2$s</string>
+    <string name="om_archive_renamed_format">Renamed to %1$s in %2$s</string>
+    <string name="om_archive_moved_format">%1$d item(s) moved in %2$s</string>
+    <string name="om_archive_edit_failed_format">Could not change %1$s: %2$s</string>
+    <string name="om_archive_changed_apk_message">%1$s was changed. Its signature no longer matches: sign it to install it.</string>
 </resources>

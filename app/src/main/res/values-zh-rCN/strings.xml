@@ -708,4 +708,9 @@
     <string name="om_archive_add_failed_format">无法添加到 %1$s：%2$s</string>
     <string name="om_file_job_protected_folder_format">%1$s：Android 隐藏了其他应用的此文件夹（Android/data 或 Android/obb）。请使用 root 或 Shizuku 删除。</string>
     <string name="om_archive_gone_format">压缩文件已不存在：%1$s（已删除或移动）。</string>
+    <string name="om_archive_deleted_format">已从 %2$s 删除 %1$d 项</string>
+    <string name="om_archive_renamed_format">已在 %2$s 中重命名为 %1$s</string>
+    <string name="om_archive_moved_format">已在 %2$s 中移动 %1$d 项</string>
+    <string name="om_archive_edit_failed_format">无法修改 %1$s：%2$s</string>
+    <string name="om_archive_changed_apk_message">%1$s 已修改，签名不再匹配：签名后才能安装。</string>
 </resources>

@@ -1050,8 +1050,10 @@ class FileListAdapter(
         val path = file.path
         val isDirectory = file.attributes.isDirectory
         val hasPickOptions = pickOptions != null
-        val isReadOnly = path.fileSystem.isReadOnly
         val isArchivePath = path.isArchivePath
+        // Entries of a ZIP, APK, JAR or AAR can be cut, deleted and renamed (the archive is rewritten).
+        val isReadOnly = path.fileSystem.isReadOnly &&
+            !(isArchivePath && me.zhanghai.android.files.provider.archive.ArchiveWriteBack.isSupported(path))
         menu.findItem(R.id.action_cut).isVisible = !hasPickOptions && !isReadOnly
         menu.findItem(R.id.action_copy).apply {
             isVisible = !hasPickOptions
@@ -1064,7 +1066,7 @@ class FileListAdapter(
         menu.findItem(R.id.action_add_bookmark).isVisible = isDirectory
         menu.findItem(R.id.action_copy_opposite)?.isVisible = !hasPickOptions
         menu.findItem(R.id.action_move_opposite)?.isVisible = !hasPickOptions && !isReadOnly
-        menu.findItem(R.id.action_swap_file_names)?.isVisible = !isReadOnly
+        menu.findItem(R.id.action_swap_file_names)?.isVisible = !isReadOnly && !isArchivePath
         menu.findItem(R.id.action_split_file)?.isVisible = !isDirectory && !isArchivePath
         menu.findItem(R.id.action_merge_files)?.isVisible = FileSplitMergeHelper.isSplitPart(file)
         menu.findItem(R.id.action_create_symlink)?.isVisible = !isArchivePath

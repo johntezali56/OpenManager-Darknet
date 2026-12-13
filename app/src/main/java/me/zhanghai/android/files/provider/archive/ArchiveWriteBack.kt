@@ -244,4 +244,248 @@ object ArchiveWriteBack {
         runCatching { targetDir.archiveRefresh() }
         return AddResult(archive, entries.map { it.second }, isApk)
     }
+
+    /** The archive file of [path] when it is inside a ZIP, APK, JAR or AAR this class edits. */
+    private fun archiveOf(path: Path): File {
+        if (!isSupported(path)) throw IOException("not inside a ZIP, APK, JAR or AAR")
+        return path.archiveFile.toFile()
+    }
+
+    /** The entry name of [path] (no trailing '/'). */
+    fun entryNameOf(path: Path): String = entryName(path).trim('/')
+
+    /**
+     * The entries under [names] that [from] (a file, or a folder and all inside it) becomes when
+     * named [to]: old name to new name. A folder without its own "dir/" entry still moves.
+     */
+    fun renames(names: Collection<String>, from: String, to: String): Map<String, String> {
+        val bare = from.trim('/')
+        val target = to.trim('/')
+        val out = LinkedHashMap<String, String>()
+        for (name in names) {
+            when {
+                name == bare -> out[name] = target
+                name.startsWith("$bare/") -> out[name] = target + name.substring(bare.length)
+            }
+        }
+        return out
+    }
+
+    /** The entries under [names] that deleting [targets] (files or folders) removes. */
+    fun removals(names: Collection<String>, targets: Collection<String>): List<String> {
+        val bare = targets.map { it.trim('/') }.filter { it.isNotEmpty() }
+        return names.filter { name -> bare.any { name == it || name.startsWith("$it/") } }
+    }
+
+    /**
+     * Rewrites [archive] with [change] applied to its entries (every other entry is copied as it
+     * is), drops an APK's signature, keeps APK alignment, then replaces the file atomically.
+     */
+    private fun rewrite(archive: File, tempDir: File, change: (com.reandroid.archive.ZipEntryMap) -> Unit) {
+        val isApk = archive.extension.equals("apk", true)
+        val module = ApkModule.loadApkFile(archive)
+        val temp = try {
+            File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
+        } catch (_: IOException) {
+            File.createTempFile("archive_", ".om-tmp", tempDir)
+        }
+        try {
+            change(module.zipEntryMap)
+            if (isApk) runCatching { module.setApkSignatureBlock(null) }
+            module.createApkFileWriter(temp).use { writer ->
+                writer.zipAligner = if (isApk) {
+                    ZipAligner.apkAligner().apply {
+                        clearFileAlignment()
+                        setDefaultAlignment(4)
+                        setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
+                    }
+                } else {
+                    ZipAligner.noAlignment()
+                }
+                writer.write()
+            }
+        } catch (t: Throwable) {
+            temp.delete()
+            throw if (t is IOException) t else IOException(t.message ?: t.javaClass.simpleName, t)
+        } finally {
+            runCatching { module.close() }
+        }
+        if (temp.parentFile == archive.parentFile) {
+            if (!temp.renameTo(archive)) {
+                temp.copyTo(archive, overwrite = true)
+                temp.delete()
+            }
+        } else {
+            temp.copyTo(archive, overwrite = true)
+            temp.delete()
+        }
+    }
+
+    private fun sameArchive(paths: List<Path>): File {
+        val archive = archiveOf(paths.firstOrNull() ?: throw IOException("nothing to change"))
+        if (paths.any { archiveOf(it) != archive }) throw IOException("entries of different archives")
+        return archive
+    }
+
+    private fun result(archive: File, names: List<String>) =
+        AddResult(archive, names, archive.extension.equals("apk", true))
+
+    /** Deletes files and folders inside a ZIP-family archive (all in the same archive). */
+    @Throws(IOException::class)
+    fun deleteEntries(context: Context, paths: List<Path>): AddResult {
+        val archive = sameArchive(paths)
+        val removed = deleteIn(archive, paths.map { entryNameOf(it) }, context.cacheDir)
+        runCatching { paths.first().archiveRefresh() }
+        return result(archive, removed)
+    }
+
+    /** Renames a file or folder inside a ZIP-family archive (a folder takes all inside it). */
+    @Throws(IOException::class)
+    fun renameEntry(context: Context, path: Path, newName: String): AddResult {
+        val archive = archiveOf(path)
+        val moved = renameIn(archive, entryNameOf(path), newName, context.cacheDir)
+        runCatching { path.archiveRefresh() }
+        return result(archive, moved)
+    }
+
+    /** Moves files and folders to [targetDir], all inside the same ZIP-family archive. */
+    @Throws(IOException::class)
+    fun moveEntries(context: Context, sources: List<Path>, targetDir: Path): AddResult {
+        val archive = sameArchive(sources + targetDir)
+        val moved = moveIn(archive, sources.map { entryNameOf(it) }, entryNameOf(targetDir), context.cacheDir)
+        runCatching { targetDir.archiveRefresh() }
+        return result(archive, moved)
+    }
+
+    /**
+     * Copies files and folders to [targetDir], all inside the same ZIP-family archive; a copy into
+     * the folder it is in gets " (1)", " (2)"… as MT Manager does.
+     */
+    @Throws(IOException::class)
+    fun copyEntries(context: Context, sources: List<Path>, targetDir: Path): AddResult {
+        val archive = sameArchive(sources + targetDir)
+        val copied = copyIn(archive, sources.map { entryNameOf(it) }, entryNameOf(targetDir), context.cacheDir)
+        runCatching { targetDir.archiveRefresh() }
+        return result(archive, copied)
+    }
+
+    /** Removes [targets] (entry names of files or folders) from [archive]; the names removed. */
+    @Throws(IOException::class)
+    fun deleteIn(archive: File, targets: List<String>, tempDir: File): List<String> {
+        if (targets.isEmpty() || targets.any { it.trim('/').isEmpty() }) {
+            throw IOException("the archive root cannot be deleted")
+        }
+        var removed = emptyList<String>()
+        rewrite(archive, tempDir) { map ->
+            removed = removals(map.listInputSources().map { it.alias }, targets)
+            if (removed.isEmpty()) throw java8.nio.file.NoSuchFileException(targets.first())
+            for (name in removed) map.remove(name)
+        }
+        return removed
+    }
+
+    /** Renames the entry [from] (a file or a folder) of [archive] to [newName] in its folder. */
+    @Throws(IOException::class)
+    fun renameIn(archive: File, from: String, newName: String, tempDir: File): List<String> {
+        if (newName.isEmpty() || newName == "." || newName == ".." || newName.contains('/')) {
+            throw IOException("invalid name: $newName")
+        }
+        val bare = from.trim('/')
+        if (bare.isEmpty()) throw IOException("the archive root cannot be renamed")
+        return moveTo(archive, listOf(bare), bare.substringBeforeLast('/', ""), tempDir) { newName }
+    }
+
+    /** Moves the entries [froms] (files or folders) of [archive] into its folder [dir]. */
+    @Throws(IOException::class)
+    fun moveIn(archive: File, froms: List<String>, dir: String, tempDir: File): List<String> {
+        val target = dir.trim('/')
+        val bare = froms.map { it.trim('/') }
+        for (from in bare) {
+            if (from.isEmpty() || target == from || target.startsWith("$from/")) {
+                throw IOException("cannot move $from into itself")
+            }
+        }
+        return moveTo(archive, bare, target, tempDir) { it.substringAfterLast('/') }
+    }
+
+    private fun moveTo(
+        archive: File,
+        froms: List<String>,
+        dir: String,
+        tempDir: File,
+        newName: (String) -> String
+    ): List<String> {
+        val moved = mutableListOf<String>()
+        rewrite(archive, tempDir) { map ->
+            val names = map.listInputSources().map { it.alias }
+            val plan = LinkedHashMap<String, String>()
+            for (from in froms) {
+                val to = (if (dir.isEmpty()) "" else "$dir/") + newName(from)
+                if (to == from) continue
+                val renames = renames(names, from, to)
+                if (renames.isEmpty()) throw java8.nio.file.NoSuchFileException(from)
+                if (ZipEntryAppender.exists(names - renames.keys, to)) {
+                    throw java8.nio.file.FileAlreadyExistsException(to)
+                }
+                plan.putAll(renames)
+            }
+            val sources = plan.keys.mapNotNull { name -> map.remove(name)?.let { name to it } }
+            for ((old, source) in sources) {
+                val to = plan.getValue(old)
+                source.alias = to
+                map.add(source)
+                moved += to
+            }
+        }
+        return moved
+    }
+
+    /** Copies the entries [froms] of [archive] into its folder [dir] (" (1)" when taken). */
+    @Throws(IOException::class)
+    fun copyIn(archive: File, froms: List<String>, dir: String, tempDir: File): List<String> {
+        val target = dir.trim('/')
+        val bare = froms.map { it.trim('/') }
+        for (from in bare) {
+            if (from.isEmpty() || target == from || target.startsWith("$from/")) {
+                throw IOException("cannot copy $from into itself")
+            }
+        }
+        val copied = mutableListOf<String>()
+        val temps = mutableListOf<File>()
+        try {
+            rewrite(archive, tempDir) { map ->
+                val names = map.listInputSources().map { it.alias }.toMutableList()
+                for (from in bare) {
+                    val to = copyName(names, if (target.isEmpty()) "" else "$target/", from.substringAfterLast('/'))
+                    val renames = renames(names, from, to)
+                    if (renames.isEmpty()) throw java8.nio.file.NoSuchFileException(from)
+                    for ((old, new) in renames) {
+                        val source = map.getInputSource(old) ?: continue
+                        // A copy of the bytes: one source cannot be written under two names.
+                        val temp = File.createTempFile("copy_", ".om-tmp", tempDir).also { temps += it }
+                        source.openStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+                        val copy = FileInputSource(temp, new)
+                        copy.method = source.method
+                        map.add(copy)
+                        names += new
+                        copied += new
+                    }
+                }
+            }
+        } finally {
+            for (temp in temps) temp.delete()
+        }
+        return copied
+    }
+
+    /** [name] in [prefix], or "base (1).ext", "base (2).ext"… when that is taken. */
+    fun copyName(names: Collection<String>, prefix: String, name: String): String {
+        if (!ZipEntryAppender.exists(names, prefix + name)) return prefix + name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val base = name.substring(0, dot)
+        val ext = name.substring(dot)
+        var i = 1
+        while (ZipEntryAppender.exists(names, "$prefix$base ($i)$ext")) i++
+        return "$prefix$base ($i)$ext"
+    }
 }
