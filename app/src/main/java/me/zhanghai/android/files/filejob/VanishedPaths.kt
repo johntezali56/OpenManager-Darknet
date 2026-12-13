@@ -73,7 +73,7 @@ internal class ScanVisitor(
     @Throws(IOException::class)
     override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
         if (VanishedPaths.isMissing(exception)) {
-            skipped += file
+            skipped.add(file)
             return FileVisitResult.CONTINUE
         }
         throw exception
