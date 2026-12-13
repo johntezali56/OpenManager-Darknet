@@ -489,11 +489,12 @@ probe_run() {
     timeout 60 adb shell am start -W -n "$DPKG/.Main" --es mode "$1" >/dev/null 2>&1
     local line="" i
     for i in $(seq 1 30); do
-        line=$(timeout 20 adb logcat -d -s OMData:D 2>/dev/null | tr -d '\r' | grep "OMData: $2 " | tail -1)
+        # raw: only the message ("wrote uid=… …"), whatever the default log format is.
+        line=$(timeout 20 adb logcat -d -v raw -s OMData:D 2>/dev/null | tr -d '\r' | grep "^$2 " | tail -1)
         [ -n "$line" ] && break
         sleep 1
     done
-    printf '%s' "${line#*OMData: }"
+    printf '%s' "$line"
 }
 field() { printf '%s' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -1; }
 adb uninstall $DPKG >/dev/null 2>&1
