@@ -706,4 +706,5 @@
     <string name="om_archive_added_format">已向 %2$s 添加 %1$d 个文件</string>
     <string name="om_archive_added_apk_message">已向 %2$s 添加 %1$d 个文件。其签名已不匹配：请签名后再安装。</string>
     <string name="om_archive_add_failed_format">无法添加到 %1$s：%2$s</string>
+    <string name="om_file_job_protected_folder_format">%1$s：Android 隐藏了其他应用的此文件夹（Android/data 或 Android/obb）。请使用 root 或 Shizuku 删除。</string>
 </resources>

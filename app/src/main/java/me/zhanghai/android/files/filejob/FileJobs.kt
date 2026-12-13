@@ -282,29 +282,10 @@ private fun FileJob.scan(sources: List<Path?>, @PluralsRes notificationTitleRes:
                 continue
             }
         }
-        Files.walkFileTree(source, object : SimpleFileVisitor<Path>() {
-            @Throws(IOException::class)
-            override fun preVisitDirectory(
-                directory: Path,
-                attributes: BasicFileAttributes
-            ): FileVisitResult {
-                scanPath(attributes, scanInfo, notificationTitleRes)
-                throwIfInterrupted()
-                return FileVisitResult.CONTINUE
-            }
-
-            @Throws(IOException::class)
-            override fun visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
-                scanPath(attributes, scanInfo, notificationTitleRes)
-                throwIfInterrupted()
-                return FileVisitResult.CONTINUE
-            }
-
-            @Throws(IOException::class)
-            override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
-                // TODO: Prompt retry, skip, skip-all or abort.
-                return super.visitFileFailed(file, exception)
-            }
+        // A path that vanished (or that Android hides, opendir: ENOENT) is skipped, not fatal.
+        Files.walkFileTree(source, ScanVisitor { attributes ->
+            scanPath(attributes, scanInfo, notificationTitleRes)
+            throwIfInterrupted()
         })
     }
     postScanNotification(scanInfo, notificationTitleRes)
@@ -1294,8 +1275,13 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
 
             @Throws(IOException::class)
             override fun visitFileFailed(file: Path, exception: IOException): FileVisitResult {
-                // TODO: Prompt retry, skip, skip-all or abort.
-                return super.visitFileFailed(file, exception)
+                // Gone meanwhile: done. Still there but hidden (another app's Android/data on
+                // Android 11+): the delete error dialog, with a clear message, instead of ending
+                // the job (crash log v3.5.6, /storage/3457-A081/Android/data/mark.via.gp).
+                val failure = vanishedFailure(file, exception) ?: return FileVisitResult.CONTINUE
+                delete(file, transferInfo, actionAllInfo, failure)
+                throwIfInterrupted()
+                return FileVisitResult.CONTINUE
             }
 
             @Throws(IOException::class)
@@ -1303,9 +1289,11 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
                 directory: Path,
                 exception: IOException?
             ): FileVisitResult {
-                // TODO: Prompt retry, skip, skip-all or abort.
                 if (exception != null) {
-                    throw exception
+                    val failure = vanishedFailure(directory, exception) ?: return FileVisitResult.CONTINUE
+                    delete(directory, transferInfo, actionAllInfo, failure)
+                    throwIfInterrupted()
+                    return FileVisitResult.CONTINUE
                 }
                 delete(directory, transferInfo, actionAllInfo)
                 throwIfInterrupted()
@@ -1315,13 +1303,35 @@ class DeleteFileJob(private val paths: List<Path>) : FileJob() {
     }
 }
 
+/** The error to show for [path] that failed with [exception], or null when it is simply gone. */
+private fun FileJob.vanishedFailure(path: Path, exception: IOException): IOException? =
+    VanishedPaths.deleteFailure(
+        path, exception, path.exists(LinkOption.NOFOLLOW_LINKS)
+    ) { getString(R.string.om_file_job_protected_folder_format, it) }
+
+/**
+ * Deletes [path]; [failure], when given, is an error already met for it (shown first, as if the
+ * delete had failed with it; a retry deletes again).
+ */
 @Throws(IOException::class)
-private fun FileJob.delete(path: Path, transferInfo: TransferInfo?, actionAllInfo: ActionAllInfo) {
+private fun FileJob.delete(
+    path: Path,
+    transferInfo: TransferInfo?,
+    actionAllInfo: ActionAllInfo,
+    failure: IOException? = null
+) {
     var retry: Boolean
+    var pending = failure
     do {
         retry = false
         try {
-            path.delete()
+            pending?.let { pending = null; throw it }
+            try {
+                path.delete()
+            } catch (e: IOException) {
+                // Deleted meanwhile (another panel, another app): what was asked is done.
+                if (vanishedFailure(path, e) != null) throw e
+            }
             if (transferInfo != null) {
                 transferInfo.incrementTransferredFileCount()
                 postDeleteNotification(transferInfo, path)

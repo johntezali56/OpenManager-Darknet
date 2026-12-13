@@ -800,4 +800,5 @@
     <string name="om_archive_added_format">Добавлено файлов в %2$s: %1$d</string>
     <string name="om_archive_added_apk_message">Добавлено файлов в %2$s: %1$d. Подпись больше не совпадает: подпишите APK, чтобы установить его.</string>
     <string name="om_archive_add_failed_format">Не удалось добавить в %1$s: %2$s</string>
+    <string name="om_file_job_protected_folder_format">%1$s: Android скрывает эту папку другого приложения (Android/data или Android/obb). Удалите её через root или Shizuku.</string>
 </resources>

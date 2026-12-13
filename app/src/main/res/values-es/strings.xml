@@ -3999,4 +3999,5 @@
     <string name="om_guard_why_fileless">Ejecuta código escondido en la memoria (memfd)</string>
     <string name="om_guard_why_disguise">Se hace pasar por un hilo del kernel</string>
     <string name="om_guard_why_exfil">Enviaría a internet datos privados que leyó</string>
+    <string name="om_file_job_protected_folder_format">%1$s: Android oculta esta carpeta de otra app (Android/data o Android/obb). Bórrala con root o Shizuku.</string>
 </resources>
