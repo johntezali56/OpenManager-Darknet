@@ -215,6 +215,6 @@ class AxmlId2NameTest {
             typeIdOffset = 2
         )
         val index = ArscNameIndex.parse(arsc)
-        assertTrue(index.resolve(0x7F030000) == "xml/paths")
+        assertTrue(index?.resolve(0x7F030000) == "xml/paths")
     }
 }
