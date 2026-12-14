@@ -21,16 +21,6 @@ target_link_libraries(syscall
         ${LOG_LIBRARY}
         dl)
 
-add_library(termux SHARED
-        src/main/jni/term.c)
-target_compile_options(termux
-        PRIVATE
-        -Wall
-        -Werror)
-target_link_libraries(termux
-        PRIVATE
-        ${LOG_LIBRARY})
-
 # AV1 in software with dav1d on every core (Android's own dav1d uses half of them), for phones
 # without an AV1 hardware decoder. Only 64-bit: arm64-v8a for phones, x86_64 for the CI emulator.
 set(DAV1D_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/main/jni/dav1d)

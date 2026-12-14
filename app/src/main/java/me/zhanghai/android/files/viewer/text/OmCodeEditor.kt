@@ -11,8 +11,11 @@ import android.graphics.Paint as AndroidPaint
 import android.text.InputType
 import android.util.AttributeSet
 import android.view.accessibility.AccessibilityNodeInfo
+import io.github.rosemoe.sora.graphics.CharPosDesc
 import io.github.rosemoe.sora.graphics.Paint as SoraPaint
 import io.github.rosemoe.sora.lang.styling.CodeBlock
+import io.github.rosemoe.sora.text.ContentLine
+import io.github.rosemoe.sora.text.FunctionCharacters
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorRenderer
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -40,10 +43,176 @@ class OmCodeEditor : CodeEditor {
 
     override fun onCreateRenderer(): EditorRenderer = object : EditorRenderer(this) {
         private val offsetBuf = FloatArray(2)
+        private val fastCache = object : ThreadLocal<PaintAsciiCache>() {
+            override fun initialValue(): PaintAsciiCache = PaintAsciiCache()
+        }
+
+        private fun measurerFor(paint: SoraPaint): PaintAsciiCache =
+            fastCache.get()!!.also { it.bind(paint, tabWidth) }
 
         override fun drawSideBlockLine(canvas: Canvas) {
             super.drawSideBlockLine(canvas)
             drawWordwrapIndentGuides(canvas, paintGeneral, offsetBuf)
+        }
+
+        override fun buildMeasureCacheForLines(
+            startLine: Int,
+            endLine: Int,
+            timestamp: Long,
+            useCachedContent: Boolean
+        ) {
+            val text = content ?: return
+            val lineCount = text.lineCount
+            val last = minOf(endLine, lineCount - 1)
+            var hasFast = false
+            for (line in startLine..last) {
+                val len = text.getColumnCount(line)
+                if (FastLineMeasurer.shouldUseFastPath(len, basicDisplayMode)) {
+                    hasFast = true
+                    break
+                }
+            }
+            if (!hasFast) {
+                super.buildMeasureCacheForLines(startLine, endLine, timestamp, useCachedContent)
+                return
+            }
+            val cache = renderContext.cache
+            for (line in startLine..last) {
+                val len = text.getColumnCount(line)
+                if (FastLineMeasurer.shouldUseFastPath(len, basicDisplayMode)) {
+                    // Never allocate float[2_000_008] or hash 50k softBreaks on the UI thread.
+                    cache.queryMeasureCache(line)?.let { item ->
+                        item.widths = null
+                        item.updateTimestamp = timestamp
+                    }
+                } else {
+                    super.buildMeasureCacheForLines(line, line, timestamp, useCachedContent)
+                }
+            }
+        }
+
+        override fun findFirstVisibleCharForWordwrap(
+            target: Float,
+            lineIndex: Int,
+            start: Int,
+            end: Int,
+            contextStart: Int,
+            paint: SoraPaint
+        ): Long {
+            val line = content?.getLine(lineIndex)
+            if (line == null || !FastLineMeasurer.shouldUseFastPath(line.length, basicDisplayMode)) {
+                return super.findFirstVisibleCharForWordwrap(
+                    target, lineIndex, start, end, contextStart, paint
+                )
+            }
+            val res = FastLineMeasurer.findWrapBreak(
+                line.backingCharArray, line.length, start, end, target, measurerFor(paint)
+            )
+            return CharPosDesc.make(res.offset, res.width)
+        }
+
+        override fun findDesiredVisibleChar(
+            target: Float,
+            lineIndex: Int,
+            start: Int,
+            end: Int,
+            contextStart: Int,
+            forLast: Boolean
+        ): Long {
+            val line = getLine(lineIndex)
+            if (!FastLineMeasurer.shouldUseFastPath(line.length, basicDisplayMode)) {
+                return super.findDesiredVisibleChar(
+                    target, lineIndex, start, end, contextStart, forLast
+                )
+            }
+            val res = FastLineMeasurer.findDesiredVisibleChar(
+                line.backingCharArray, line.length, start, end, target, forLast, measurerFor(paintGeneral)
+            )
+            return CharPosDesc.make(res.offset, res.width)
+        }
+
+        override fun measureText(text: ContentLine, line: Int, index: Int, count: Int): Float {
+            if (!FastLineMeasurer.shouldUseFastPath(text.length, basicDisplayMode)) {
+                return super.measureText(text, line, index, count)
+            }
+            if (index < 0 || count <= 0) return 0f
+            return FastLineMeasurer.measureRange(
+                text.backingCharArray, text.length, index, index + count, measurerFor(paintGeneral)
+            )
+        }
+    }
+
+    private class PaintAsciiCache : FastLineMeasurer.CharMeasurer {
+        private var paintRef: SoraPaint? = null
+        private var typeface: android.graphics.Typeface? = null
+        private var textSize = -1f
+        private var textScaleX = -1f
+        private var letterSpacing = Float.NaN
+        private var flags = -1
+        private var fontFeatureSettings: String? = null
+        private var tabSpaces = -1
+        private var renderFuncChars = false
+        private val ascii = FloatArray(128) { -1f }
+        private val bmpKeys = IntArray(256) { -1 }
+        private val bmpVals = FloatArray(256)
+
+        fun bind(paint: SoraPaint, tabWidthSpaces: Int) {
+            val tf = paint.typeface
+            val ts = paint.textSize
+            val tsx = paint.textScaleX
+            val ls = paint.letterSpacing
+            val fl = paint.flags
+            val ffs = paint.fontFeatureSettings
+            val rfc = paint.isRenderFunctionCharacters
+            paintRef = paint
+            if (tf != typeface || ts != textSize || tsx != textScaleX || ls != letterSpacing ||
+                fl != flags || ffs != fontFeatureSettings || tabWidthSpaces != tabSpaces ||
+                rfc != renderFuncChars
+            ) {
+                typeface = tf
+                textSize = ts
+                textScaleX = tsx
+                letterSpacing = ls
+                flags = fl
+                fontFeatureSettings = ffs
+                tabSpaces = tabWidthSpaces
+                renderFuncChars = rfc
+                ascii.fill(-1f)
+                bmpKeys.fill(-1)
+                val spaceW = paint.spaceWidth.let { if (it > 0f) it else paint.measureText(" ") }
+                ascii[' '.code] = spaceW
+                ascii['\t'.code] = paint.measureText("\t").let {
+                    if (it > 0f) it else spaceW * tabWidthSpaces.coerceAtLeast(1)
+                }
+            }
+        }
+
+        override fun asciiWidth(ch: Char): Float {
+            val code = ch.code
+            val cached = ascii[code]
+            if (cached >= 0f) return cached
+            val paint = paintRef ?: return 0f
+            val width = if (renderFuncChars && FunctionCharacters.isEditorFunctionChar(ch)) {
+                paint.measureText(FunctionCharacters.getNameForFunctionCharacter(ch))
+            } else {
+                paint.measureText(ASCII_STRINGS[code])
+            }
+            ascii[code] = width
+            return width
+        }
+
+        override fun measureCluster(chars: CharArray, offset: Int, count: Int): Float {
+            val paint = paintRef ?: return 0f
+            if (count == 1) {
+                val code = chars[offset].code
+                val slot = code and 255
+                if (bmpKeys[slot] == code) return bmpVals[slot]
+                val w = paint.measureText(chars, offset, 1)
+                bmpKeys[slot] = code
+                bmpVals[slot] = w
+                return w
+            }
+            return paint.measureText(chars, offset, count)
         }
     }
 
@@ -162,6 +331,7 @@ class OmCodeEditor : CodeEditor {
 
     private companion object {
         const val A11Y_FULL_TEXT_LIMIT = 32 * 1024
+        val ASCII_STRINGS = Array(128) { i -> Char(i).toString() }
 
         /**
          * Control characters of binary files (NUL, ESC…) are not valid in the XML that screen

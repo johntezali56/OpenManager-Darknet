@@ -1,4 +1,7 @@
-//! JNI for `me.zhanghai.android.files.vault.OmVaultNative` (static methods). Sessions and open
+#![allow(non_snake_case)]
+
+//! JNI implementation for `me.zhanghai.android.files.vault.OmVaultNative` (exported via
+//! `omextract` so all native symbols live in a single shared library). Sessions and open
 //! files are handed to Java as opaque handles (boxed pointers); errors come back as negative
 //! codes (-[`crate::VaultError::code`]). Byte arrays holding a password, PIN or key are copied
 //! into zeroizing memory and overwritten with zeros on the Java side before returning.
@@ -78,7 +81,6 @@ fn guard<T>(f: impl FnOnce() -> T, fallback: T) -> T {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(fallback)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeCreate(
     mut env: JNIEnv,
     _c: JClass,
@@ -99,7 +101,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| Session::create(&cfg, &s, p).map(boxed).unwrap_or_else(err), -6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeUnlock(
     mut env: JNIEnv,
     _c: JClass,
@@ -111,7 +112,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| Session::unlock(&cfg, &s).map(boxed).unwrap_or_else(err), -6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeUnlockKey(
     mut env: JNIEnv,
     _c: JClass,
@@ -124,7 +124,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 }
 
 /// The master key, for the fingerprint path to wrap with Android Keystore (the caller wipes it).
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeMasterKey(
     env: JNIEnv,
     _c: JClass,
@@ -134,7 +133,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     env.byte_array_from_slice(s.master_key()).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeChangeSecret(
     mut env: JNIEnv,
     _c: JClass,
@@ -149,14 +147,12 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 }
 
 /// Locks: the master key is wiped (Zeroizing) as the session drops.
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeClose(_env: JNIEnv, _c: JClass, h: jlong) {
     if is_handle(h) {
         drop(unsafe { Box::from_raw(h as *mut Session) });
     }
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeEncrypt(
     mut env: JNIEnv,
     _c: JClass,
@@ -184,7 +180,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     )
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeOpen(
     mut env: JNIEnv,
     _c: JClass,
@@ -196,18 +191,15 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| sess.open_file(&p).map(boxed).unwrap_or_else(err), -6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeFileSize(_env: JNIEnv, _c: JClass, fh: jlong) -> jlong {
     unsafe { vfile(fh) }.map(|f| f.size() as jlong).unwrap_or(-1)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeFileMeta(env: JNIEnv, _c: JClass, fh: jlong) -> jstring {
     let Some(f) = (unsafe { vfile(fh) }) else { return std::ptr::null_mut() };
     env.new_string(f.meta()).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeFileThumb(env: JNIEnv, _c: JClass, fh: jlong) -> jbyteArray {
     let Some(f) = (unsafe { vfile(fh) }) else { return std::ptr::null_mut() };
     match f.thumbnail() {
@@ -218,7 +210,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
 
 /// readDecryptedRange: decrypted bytes of the file from `offset` into buf[off, off+len).
 /// Returns the count, 0 at the end of the file, or a negative error code.
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeRead(
     env: JNIEnv,
     _c: JClass,
@@ -244,14 +235,12 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     n as jint
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeFileClose(_env: JNIEnv, _c: JClass, fh: jlong) {
     if is_handle(fh) {
         drop(unsafe { Box::from_raw(fh as *mut VaultFile) });
     }
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeRewriteMeta(
     mut env: JNIEnv,
     _c: JClass,
@@ -265,7 +254,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| sess.rewrite_meta(&p, &meta).map(|_| 0).unwrap_or_else(|e| e.code()), 6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeRewriteThumb(
     mut env: JNIEnv,
     _c: JClass,
@@ -279,7 +267,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| sess.rewrite_thumb(&p, &thumb).map(|_| 0).unwrap_or_else(|e| e.code()), 6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeThumbRoom(
     mut env: JNIEnv,
     _c: JClass,
@@ -291,7 +278,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| sess.thumb_room(&p).map(|n| n as jint).unwrap_or_else(|e| -e.code()), -6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeExport(
     mut env: JNIEnv,
     _c: JClass,
@@ -306,7 +292,6 @@ pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_native
     guard(|| f.export(&dst, &cancel, &mut on_progress).map(|_| 0).unwrap_or_else(|e| e.code()), 6)
 }
 
-#[no_mangle]
 pub extern "system" fn Java_me_zhanghai_android_files_vault_OmVaultNative_nativeIsOm4(mut env: JNIEnv, _c: JClass, p: JString) -> jboolean {
     let p = path(&mut env, &p);
     crate::is_om4(&p) as jboolean

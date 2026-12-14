@@ -13,10 +13,10 @@ package me.zhanghai.android.files.vault
 object OmVaultNative {
     /** Loaded with the class: the first call of any function below loads it (static init). */
     val isAvailable: Boolean = try {
-        System.loadLibrary("omvault")
+        System.loadLibrary("omextract")
         true
     } catch (t: Throwable) {
-        android.util.Log.e("OMVault", "libomvault not loaded", t)
+        android.util.Log.e("OMVault", "libomextract not loaded", t)
         false
     }
 

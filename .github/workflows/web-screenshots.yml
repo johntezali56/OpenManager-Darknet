@@ -30,9 +30,7 @@ jobs:
         path: |
           ~/.cargo/registry
           native/om-extract/target
-          native/om-vault/target
-          native/om-box/target
-        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.lock', 'native/om-vault/src/**', 'native/om-box/Cargo.lock', 'native/om-box/src/**') }}
+        key: om-extract-${{ runner.os }}-${{ hashFiles('native/om-extract/Cargo.lock', 'native/om-extract/Cargo.toml', 'native/om-extract/src/**', 'native/om-vault/Cargo.toml', 'native/om-vault/src/**', 'native/om-box/Cargo.toml', 'native/om-box/src/**', 'native/om-launcher/om_launcher.c') }}
         restore-keys: om-extract-${{ runner.os }}-
     - name: Build Debug APK
       run: |

@@ -60,6 +60,45 @@
         android:layout_height="1dp"
         android:background="#333333" />
 
+    <!-- Collapsible filter bar -->
+    <LinearLayout
+        android:id="@+id/layoutFilterBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="#252525"
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/etSqliteFilter"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/om_sqlite_filter_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:minHeight="40dp"
+            android:singleLine="true"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#888888"
+            android:textSize="14sp" />
+
+        <ImageButton
+            android:id="@+id/btnClearFilter"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:src="@drawable/close_icon_white_24dp" />
+    </LinearLayout>
+
     <!-- Content: Horizontal & Vertical Scroll -->
     <FrameLayout
         android:layout_width="match_parent"

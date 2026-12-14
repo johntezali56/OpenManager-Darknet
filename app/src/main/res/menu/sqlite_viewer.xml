@@ -6,8 +6,42 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/search_icon_white_24dp"
+        android:title="@string/om_sqlite_filter"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_add_row"
+        android:icon="@drawable/add_icon_white_24dp"
+        android:title="@string/om_sqlite_add_row"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_save"
         android:icon="@drawable/save_icon_control_normal_24dp"
         android:title="@string/save"
         app:showAsAction="always" />
+    <item
+        android:id="@+id/action_sql_console"
+        android:title="@string/om_sqlite_sql_console"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_new_table"
+        android:title="@string/om_sqlite_new_table"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_export_csv"
+        android:title="@string/om_sqlite_export_csv"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_export_sql"
+        android:title="@string/om_sqlite_export_sql"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_import_csv"
+        android:title="@string/om_sqlite_import_csv"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_import_sql"
+        android:title="@string/om_sqlite_import_sql"
+        app:showAsAction="never" />
 </menu>

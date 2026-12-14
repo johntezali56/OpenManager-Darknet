@@ -121,6 +121,16 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_axml_id2name"
+        android:icon="@drawable/ic_editor_id2name_24dp"
+        android:orderInCategory="79"
+        android:checkable="true"
+        android:checked="true"
+        android:visible="false"
+        android:title="@string/om_text_editor_id2name"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_word_wrap"
         android:icon="@drawable/ic_editor_wrap_text_24dp"
         android:orderInCategory="80"

@@ -9923,6 +9923,284 @@ else
 fi
 adb shell "rm -rf $L"
 
+log "=== v3.6.0: Rust consolidation, ID2Name, Base64 wrap, Back & SQLite ==="
+# 1. Verify unified Rust native packaging (libomextract.so + tiny C launchers, no standalone libomvault/libtermux)
+pkg_check=$(python3 - "$APK" <<'PY'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+names = [n for n in z.namelist() if n.startswith("lib/") and n.endswith(".so")]
+abis = sorted({n.split("/")[1] for n in names})
+ok = bool(abis)
+sizes = {}
+for abi in abis:
+    by_lib = {n.split("/")[-1]: z.getinfo(n).file_size for n in names if n.startswith(f"lib/{abi}/")}
+    sizes[abi] = {k: by_lib.get(k) for k in ("libomextract.so", "libomextractbin.so", "libom_box.so", "libomvault.so", "libtermux.so")}
+    ok = ok and (by_lib.get("libomextract.so", 0) > 100_000)
+    ok = ok and (0 < by_lib.get("libomextractbin.so", 0) < 35_000)
+    ok = ok and (0 < by_lib.get("libom_box.so", 0) < 35_000)
+    ok = ok and ("libomvault.so" not in by_lib)
+    ok = ok and ("libtermux.so" not in by_lib)
+print(("OK " if ok else "BAD ") + repr(sizes))
+PY
+)
+log "      APK native libs: $pkg_check"
+if printf '%s' "$pkg_check" | grep -q '^OK '; then
+    pass "APK ships unified libomextract.so + tiny C launchers without standalone libomvault.so/libtermux.so"
+else
+    fail "APK native library layout unexpected: $pkg_check"
+fi
+
+# Verify tiny launcher executes libomextract.so on Android emulator
+apk_dir=$(adb shell pm path $PKG 2>/dev/null | head -n1 | tr -d '\r' | sed 's/^package://; s|/base.apk$||')
+box_bin=$(adb shell "find '$apk_dir/lib' -name libom_box.so 2>/dev/null | head -n 1" | tr -d '\r')
+box_out=$(adb shell "$box_bin --list 2>&1" | tr -d '\r' | tr '\n' ' ')
+log "      device launcher ($box_bin): $box_out"
+if printf '%s' "$box_out" | grep -q "zstd" && printf '%s' "$box_out" | grep -q "sha256sum"; then
+    pass "on-device libom_box.so C launcher dlopens libomextract.so and lists applets"
+else
+    fail "on-device libom_box.so launcher failed: $box_out"
+fi
+
+# 2. AXML ID2Name toggle on APK AndroidManifest.xml with sibling resources.arsc
+adb shell rm -rf /sdcard/om_axml_v360 && adb shell mkdir -p /sdcard/om_axml_v360
+python3 - "$APK" "$OUT" <<'PY'
+import os, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+open(os.path.join(sys.argv[2], "v360_manifest.xml"), "wb").write(z.read("AndroidManifest.xml"))
+open(os.path.join(sys.argv[2], "v360_arsc.arsc"), "wb").write(z.read("resources.arsc"))
+PY
+adb push "$OUT/v360_manifest.xml" /sdcard/om_axml_v360/AndroidManifest.xml >/dev/null
+adb push "$OUT/v360_arsc.arsc" /sdcard/om_axml_v360/resources.arsc >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_axml_v360/AndroidManifest.xml" >/dev/null
+ax_on=""
+for _ in $(seq 1 20); do
+    ax_on=$(adb logcat -d -s OMAxml 2>/dev/null | grep "id2Name=true" | tail -1 | sed 's/.*OMAxml *: //')
+    [ -n "$ax_on" ] && break
+    sleep 1
+done
+sleep 2
+shot 52a_axml_id2name_on
+log "      AXML ID2Name ON: ${ax_on:0:300}"
+if printf '%s' "$ax_on" | grep -q "id2Name=true" && printf '%s' "$ax_on" | grep -qE '@(string|style|drawable|mipmap|xml|color|bool)/'; then
+    pass "AXML decodes resource IDs via sibling resources.arsc when ID2Name is ON"
+else
+    fail "AXML ID2Name ON did not resolve resource names: ${ax_on:0:200}"
+fi
+if pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    if item=$(find_text "ID2Name"); then
+        adb logcat -c
+        adb shell input tap $item; sleep 3
+        ax_off=$(adb logcat -d -s OMAxml 2>/dev/null | grep "id2Name=false" | tail -1 | sed 's/.*OMAxml *: //')
+        shot 52b_axml_id2name_off
+        log "      AXML ID2Name OFF: ${ax_off:0:300}"
+        if printf '%s' "$ax_off" | grep -q "id2Name=false" && printf '%s' "$ax_off" | grep -qi '@0x7f'; then
+            pass "toggling ID2Name OFF reloads AXML with raw @0x7F... resource IDs"
+        else
+            fail "toggling ID2Name OFF did not show raw hex IDs: ${ax_off:0:200}"
+        fi
+        # Restore default ID2Name=true
+        if pos2=$(find_text "More options" "Más opciones"); then
+            adb shell input tap $pos2; sleep 1
+            if item2=$(find_text "ID2Name"); then adb shell input tap $item2; sleep 2; fi
+        fi
+    else
+        fail "ID2Name menu item not visible for binary AXML"
+    fi
+else
+    fail "overflow menu missing on TextEditorActivity"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_axml_v360
+rm -f "$OUT/v360_manifest.xml" "$OUT/v360_arsc.arsc"
+
+# 3. 2 MB single-line Base64 Word Wrap (a717/a718)
+python3 - "$OUT/om_b64_e2e.txt" <<'PY'
+import sys
+chunk = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/") * 16 # 1024 bytes
+with open(sys.argv[1], "wb") as f:
+    for _ in range(2048):
+        f.write(chunk.encode("ascii"))
+PY
+adb push "$OUT/om_b64_e2e.txt" /sdcard/om_b64_e2e.txt >/dev/null
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_b64_e2e.txt" >/dev/null
+b64_ok=0
+for _ in $(seq 1 25); do
+    if adb logcat -d -s OMEditor 2>/dev/null | grep -q "longest line=2097152 huge=true"; then
+        b64_ok=1
+        break
+    fi
+    sleep 1
+done
+sleep 3
+b64_px=$(content_pixels)
+b64_cpu=$(cpu_pct 2)
+shot 52c_b64_wordwrap_2mb
+log "      2MB Base64: huge=$b64_ok pixels=$b64_px cpu=${b64_cpu}%"
+if [ "$b64_ok" = 1 ] && [ "${b64_px:-0}" -gt 5000 ]; then
+    pass "2 MB single-line Base64 wraps cleanly across screen without UI stall (pixels=$b64_px, cpu=${b64_cpu}%)"
+else
+    fail "2 MB single-line Base64 failed to wrap or stalled (huge=$b64_ok pixels=${b64_px:-0})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -f /sdcard/om_b64_e2e.txt
+rm -f "$OUT/om_b64_e2e.txt"
+
+# 4. Back stops at storage boundary (/sdcard) even when rooted + Rename dialog Paste button
+adb shell rm -rf /sdcard/om_back_test && adb shell mkdir -p /sdcard/om_back_test/sub
+adb shell "echo test > /sdcard/om_back_test/rename_me.txt"
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_back_test/sub" >/dev/null; sleep 4
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# Back presses spaced > 2000ms apart at storage root must stay at storage and never exit or climb to /storage
+adb shell input keyevent KEYCODE_BACK; sleep 3
+adb shell input keyevent KEYCODE_BACK; sleep 2
+shot 52d_back_storage_boundary
+if find_text "Download" "om_back_test" >/dev/null && ! find_text "emulated" "system_apex" >/dev/null; then
+    pass "Back stops at storage root (/storage/emulated/0) even when rooted"
+else
+    fail "Back climbed past storage boundary or left explorer"
+fi
+
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_back_test" >/dev/null; sleep 4
+if pos=$(wait_text 15 "rename_me.txt"); then
+    adb shell input swipe $pos $pos 900; sleep 2
+    if item=$(find_text "Rename" "Renombrar"); then
+        adb shell input tap $item; sleep 2
+        shot 52e_rename_paste
+        if paste_btn=$(find_text "Paste" "Pegar"); then
+            adb shell input tap $paste_btn; sleep 1
+            if find_text "OK" "Aceptar" >/dev/null; then
+                pass "Rename dialog has non-dismissing Paste neutral button"
+            else
+                fail "tapping Paste closed Rename dialog"
+            fi
+        else
+            fail "Rename dialog missing Paste button"
+        fi
+        adb shell input keyevent KEYCODE_BACK; sleep 1
+    else
+        fail "long press menu missing Rename"
+    fi
+else
+    fail "rename_me.txt not listed"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_back_test
+
+# 5. SQLite MiXplorer parity: filter bar, add row, long-press delete row, export CSV, save
+rm -rf "$OUT/om_sql_v360" && mkdir -p "$OUT/om_sql_v360"
+python3 - "$OUT/om_sql_v360/items.db" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("CREATE TABLE items(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, tag TEXT)")
+c.execute("INSERT INTO items(title, tag) VALUES('alpha', 'keep')")
+c.execute("INSERT INTO items(title, tag) VALUES('beta', 'drop')")
+c.commit()
+c.close()
+PY
+adb shell rm -rf /sdcard/om_sql_v360 && adb shell mkdir -p /sdcard/om_sql_v360
+adb push "$OUT/om_sql_v360/items.db" /sdcard/om_sql_v360/items.db >/dev/null
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.sqlite.SqliteViewerActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_sql_v360/items.db" >/dev/null 2>&1
+if wait_text 20 "alpha" >/dev/null; then
+    # Filter for beta
+    if at=$(node_center_by_id action_search); then
+        adb shell input tap $at; sleep 1
+        adb shell input text "beta"; sleep 2
+        shot 52f_sqlite_filter
+        if find_text "beta" >/dev/null && ! find_text "alpha" >/dev/null; then
+            pass "SQLite filter narrows rows to matching query"
+        else
+            fail "SQLite filter did not hide non-matching row"
+        fi
+        if clr=$(node_center_by_id btnClearFilter); then
+            adb shell input tap $clr; sleep 1
+            adb shell input tap $clr; sleep 2
+        fi
+    else
+        fail "SQLite missing filter action"
+    fi
+
+    # Add row via +
+    if at=$(node_center_by_id action_add_row); then
+        adb shell input tap $at
+        wait_text 10 "Add row" "Añadir fila" >/dev/null || sleep 2
+        ed_coords=$(python3 - "$OUT/ui.xml" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+eds = [re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()
+       for n in re.findall(r'<node [^>]*class="android\.widget\.EditText"[^>]*>', xml)]
+if len(eds) >= 2:
+    x1, y1, x2, y2 = map(int, eds[1])
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+PY
+        )
+        if [ -n "$ed_coords" ]; then
+            adb shell input tap $ed_coords; sleep 1
+            adb shell input text "gamma"; sleep 1
+        fi
+        if ok=$(find_text OK); then adb shell input tap $ok; fi
+        if wait_text 15 "gamma" >/dev/null; then
+            shot 52g_sqlite_add_row
+            pass "SQLite + Add Row inserts new row"
+        else
+            fail "SQLite + Add Row did not insert gamma"
+        fi
+    else
+        fail "SQLite missing + Add Row action"
+    fi
+
+    # Long press beta -> Delete row
+    if at=$(find_text "beta"); then
+        adb shell input swipe $at $at 900; sleep 2
+        if item=$(find_text "Delete row" "Eliminar fila"); then
+            adb shell input tap $item; sleep 1
+            if del=$(find_text "Delete" "DELETE" "Eliminar" "ELIMINAR"); then
+                adb shell input tap $del; sleep 2
+            fi
+        fi
+    fi
+
+    # Export CSV & Save
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if ex=$(find_text "Export CSV" "Exportar CSV"); then
+            adb shell input tap $ex; sleep 2
+        fi
+    fi
+    if sv=$(node_center_by_id action_save); then adb shell input tap $sv; sleep 4; fi
+    shot 52h_sqlite_saved
+
+    rm -f "$OUT/om_sql_v360/saved.db"
+    adb pull /sdcard/om_sql_v360/items.db "$OUT/om_sql_v360/saved.db" >/dev/null 2>&1
+    csv_has_gamma=$(adb shell "grep -q gamma /sdcard/om_sql_v360/items_items.csv 2>/dev/null && echo yes || echo no" | tr -d '\r')
+    sql_saved=$(python3 - "$OUT/om_sql_v360/saved.db" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+print(c.execute("SELECT id, title FROM items ORDER BY id").fetchall(), c.execute("PRAGMA integrity_check").fetchone()[0])
+PY
+    )
+    log "      SQLite saved=$sql_saved csv_has_gamma=$csv_has_gamma"
+    if [ "$sql_saved" = "[(1, 'alpha'), (3, 'gamma')] ok" ] && [ "$csv_has_gamma" = "yes" ]; then
+        pass "SQLite long-press delete, CSV export, and save all persisted cleanly"
+    else
+        fail "SQLite saved state wrong ($sql_saved, csv=$csv_has_gamma)"
+    fi
+else
+    fail "SQLite viewer did not open items.db"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_sql_v360
+rm -rf "$OUT/om_sql_v360"
+
 log "=== Monkey: 4,000 random taps, swipes and keys inside the app (bug hunt, 3.1.0) ==="
 # Only com.y.om, no system keys, fixed seed (a crash can be replayed with the same seed).
 adb shell am force-stop $PKG; sleep 1

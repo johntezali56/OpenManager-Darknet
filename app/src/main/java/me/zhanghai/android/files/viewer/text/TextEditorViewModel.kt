@@ -27,7 +27,10 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.file.AbxXml
 import me.zhanghai.android.files.file.AxmlDecoder
+import me.zhanghai.android.files.file.NativeAxml
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.provider.archive.archiveFile
+import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.provider.common.getLastModifiedTime
 import me.zhanghai.android.files.provider.common.newInputStream
@@ -116,6 +119,23 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
     val isAbx = MutableStateFlow(false)
+
+    /** Compiled Android Binary XML (AndroidManifest.xml, res XML) with optional ID2Name toggle. */
+    val isAxml = MutableStateFlow(false)
+    val axmlId2Name = MutableStateFlow(
+        runCatching { TextEditorSettings.isAxmlId2Name(me.zhanghai.android.files.app.application) }
+            .getOrDefault(true)
+    )
+    private var cachedAxmlBytes: ByteArray? = null
+    private var cachedArscBytes: ByteArray? = null
+    private var cachedArscFile: Path? = null
+
+    fun setAxmlId2Name(enabled: Boolean) {
+        if (axmlId2Name.value != enabled) {
+            isTextChanged.value = false
+            axmlId2Name.value = enabled
+        }
+    }
 
     /** The last save written back into an APK/ZIP (the fragment offers to sign an APK). */
     val lastArchiveWrite = MutableStateFlow<me.zhanghai.android.files.provider.archive.ArchiveWriteBack.Result?>(null)
@@ -265,16 +285,25 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     init {
         viewModelScope.launch {
             // The editor colors the text itself, so a change of language does not reload it.
-            combine(_bytesState, encoding) { bytesState, encoding ->
-                bytesState to encoding
-            }.collectLatest { (bytesState, encoding) ->
+            combine(_bytesState, encoding, axmlId2Name) { bytesState, encoding, id2Name ->
+                Triple(bytesState, encoding, id2Name)
+            }.collectLatest { (bytesState, encoding, id2Name) ->
                 when (bytesState) {
                     is DataState.Loading -> _textState.value = _textState.value.toLoading()
                     is DataState.Success -> {
-                        // Already handed to the editor and dropped (an encoding change): read again.
-                        val data = bytesState.data.bytes ?: run {
+                        // Already handed to the editor and dropped (an encoding/ID2Name change): reuse cached AXML bytes or read again.
+                        val data = bytesState.data.bytes ?: cachedAxmlBytes ?: run {
                             reload()
                             return@collectLatest
+                        }
+                        if (bytesState.data.bytes != null) {
+                            if (AxmlDecoder.isAxml(data)) {
+                                cachedAxmlBytes = data
+                            } else {
+                                cachedAxmlBytes = null
+                                cachedArscBytes = null
+                                cachedArscFile = null
+                            }
                         }
                         _textState.value = _textState.value.toLoading()
                         // Once, on the first read: the file's own encoding (a Russian .txt in
@@ -311,14 +340,29 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                     null
                                 }
                                 isAbx.value = abxText != null
+                                val binaryAxml = abxText == null && AxmlDecoder.isAxml(data)
+                                isAxml.value = binaryAxml
                                 val rawText = if (abxText != null) {
                                     abxText
-                                } else if (AxmlDecoder.isAxml(data)) {
+                                } else if (binaryAxml) {
+                                    val arscBytes = if (id2Name) {
+                                        val currentPath = _file.value
+                                        if (cachedArscFile != currentPath) {
+                                            cachedArscBytes = withContext(Dispatchers.IO) {
+                                                loadSiblingArsc(currentPath)
+                                            }
+                                            cachedArscFile = currentPath
+                                        }
+                                        cachedArscBytes
+                                    } else {
+                                        null
+                                    }
                                     try {
-                                        AxmlDecoder.decode(data).also { decoded ->
+                                        AxmlDecoder.decode(data, arscBytes, id2Name).also { decoded ->
                                             if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                                                 android.util.Log.d(
-                                                    "OMAxml", "decoded: " +
+                                                    "OMAxml",
+                                                    "id2Name=$id2Name native=${NativeAxml.isAvailable} arsc=${arscBytes?.size ?: 0} decoded: " +
                                                         decoded.lines().take(14).joinToString(" | ") { it.trim() }
                                                 )
                                             }
@@ -390,6 +434,9 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     private fun releaseSavedBytes() {
         (_bytesState.value as? DataState.Success)?.data?.bytes = null
+        cachedAxmlBytes = null
+        cachedArscBytes = null
+        cachedArscFile = null
     }
 
     /** Copies [path] to name.bak (replacing an older one); a failed copy does not stop the save. */
@@ -625,8 +672,35 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     override fun onCleared() {
         retainedContent = null
+        cachedAxmlBytes = null
+        cachedArscBytes = null
+        cachedArscFile = null
         super.onCleared()
     }
+
+    private fun loadSiblingArsc(file: Path): ByteArray? = runCatching {
+        val maxArsc = 64L * 1024 * 1024
+        if (file.isArchivePath && file.archiveFile.isLinuxPath) {
+            val archive = file.archiveFile.toFile()
+            if (!archive.isFile || !archive.canRead()) return null
+            java.util.zip.ZipFile(archive).use { zip ->
+                val entry = zip.getEntry("resources.arsc") ?: return null
+                if (entry.size > maxArsc) return null
+                return zip.getInputStream(entry).use { readBounded(it, maxArsc, entry.size.coerceAtLeast(0)) }
+            }
+        }
+        if (file.isLinuxPath) {
+            var dir = file.toFile().parentFile
+            for (depth in 0 until 3) {
+                val candidate = dir?.let { java.io.File(it, "resources.arsc") }
+                if (candidate != null && candidate.isFile && candidate.canRead() && candidate.length() in 1..maxArsc) {
+                    return candidate.readBytes()
+                }
+                dir = dir?.parentFile
+            }
+        }
+        null
+    }.getOrNull()
 
     private var editTextSavedState: Parcelable? = null
 

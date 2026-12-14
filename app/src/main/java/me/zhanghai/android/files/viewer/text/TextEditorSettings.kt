@@ -25,6 +25,7 @@ object TextEditorSettings {
     private const val PREF_READ_ONLY_DEFAULT = "text_editor_read_only_default"
     private const val PREF_CONFIRM_ON_EXIT = "text_editor_confirm_on_exit"
     private const val PREF_BACKUP_ON_SAVE = "text_editor_backup_on_save"
+    private const val PREF_AXML_ID2NAME = "text_editor_axml_id2name"
 
     const val DEFAULT_FONT_SIZE = 14f
     const val MIN_FONT_SIZE = 8f
@@ -195,6 +196,16 @@ object TextEditorSettings {
     fun setBackupOnSave(context: Context, backup: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_BACKUP_ON_SAVE, backup)
+        }
+    }
+
+    /** Translates binary AXML resource IDs (@0x7F...) to @type/name via resources.arsc. */
+    fun isAxmlId2Name(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_AXML_ID2NAME, true)
+
+    fun setAxmlId2Name(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_AXML_ID2NAME, enabled)
         }
     }
 

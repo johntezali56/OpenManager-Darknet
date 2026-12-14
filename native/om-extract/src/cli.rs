@@ -194,3 +194,23 @@ pub unsafe extern "C" fn om_extract_cli(argc: libc::c_int, argv: *const *const l
         Err(_) => 70,
     }
 }
+
+/// C entry point for the om-box launcher (`libom_box.so`): preserves `argv[0]` so symlink tools dispatch cleanly.
+#[no_mangle]
+pub unsafe extern "C" fn om_box_cli(argc: libc::c_int, argv: *const *const libc::c_char) -> libc::c_int {
+    use std::ffi::{CStr, OsStr, OsString};
+    use std::os::unix::ffi::OsStrExt;
+    let mut args: Vec<OsString> = Vec::with_capacity(argc.max(0) as usize);
+    for i in 0..argc.max(0) as isize {
+        let p = *argv.offset(i);
+        if p.is_null() {
+            break;
+        }
+        let bytes = CStr::from_ptr(p).to_bytes();
+        args.push(OsStr::from_bytes(bytes).to_os_string());
+    }
+    match std::panic::catch_unwind(|| om_box::run_args(&args)) {
+        Ok(code) => code,
+        Err(_) => 70,
+    }
+}

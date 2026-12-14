@@ -1890,23 +1890,28 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     /**
-     * Whether [path] is the top of a storage (internal storage, SD card, USB) on a phone where
-     * the app has no root: Back does not climb above it.
+     * Whether [path] is the top of a storage (internal storage, SD card, USB): Back stops here so
+     * pressing Back repeatedly stays inside user storage instead of climbing into `/storage` or
+     * `/`. Rooted users can still climb above storage by tapping `..` or opening the side menu.
      */
     fun isStorageBoundary(path: Path): Boolean {
         if (path.isArchivePath || !path.isLinuxPath) return false
-        if (me.zhanghai.android.files.provider.root.SuperuserDetector.cachedStatus?.isRootGranted == true) {
-            return false
-        }
         val file = try { path.toFile().absoluteFile } catch (_: Throwable) { return false }
-        if (file == android.os.Environment.getExternalStorageDirectory().absoluteFile) return true
-        return try {
-            me.zhanghai.android.files.storage.StorageVolumeListLiveData.valueCompat.any {
-                it.pathFileCompat.absoluteFile == file
+        val canonical = try { file.canonicalPath } catch (_: Throwable) { null }
+        val roots = ArrayList<String>(4)
+        try {
+            val ext = android.os.Environment.getExternalStorageDirectory()
+            roots.add(ext.absolutePath)
+            try { roots.add(ext.canonicalPath) } catch (_: Throwable) {}
+        } catch (_: Throwable) {}
+        try {
+            for (vol in me.zhanghai.android.files.storage.StorageVolumeListLiveData.valueCompat) {
+                val vf = vol.pathFileCompat
+                roots.add(vf.absolutePath)
+                try { roots.add(vf.canonicalPath) } catch (_: Throwable) {}
             }
-        } catch (_: Throwable) {
-            false
-        }
+        } catch (_: Throwable) {}
+        return StorageBoundary.isStorageRoot(file.absolutePath, canonical, roots)
     }
 
     fun isHomeOrRootPath(path: Path): Boolean {
@@ -1941,9 +1946,26 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
+    override fun navigateUpFromParentRow() {
+        if (!isAdded) return
+        if (!isStorageBoundary(currentPath)) {
+            navigateUp()
+            return
+        }
+        if (me.zhanghai.android.files.provider.root.SuperuserDetector.cachedStatus?.isRootGranted != true) {
+            return
+        }
+        collapseSearchView()
+        markFolderWeLeave()
+        val state = if (::layoutManager.isInitialized) layoutManager.onSaveInstanceState() else null
+        if (!viewModel.navigateUp(state)) {
+            currentPath.parentOrArchiveParent?.let { navigateTo(it) }
+        }
+    }
+
     private fun goBackSafely() {
         collapseSearchView()
-        if (isHomeOrRootPath(currentPath)) {
+        if (isHomeOrRootPath(currentPath) || isStorageBoundary(currentPath)) {
             return
         }
         markFolderWeLeave()
@@ -3069,7 +3091,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         // instead of a misleading error from the viewer.
         if (leaveGoneArchive(file.path)) return
         if (file.isParentDirectoryItem) {
-            navigateUp()
+            navigateUpFromParentRow()
             return
         }
         val pickOptions = viewModel.pickOptions

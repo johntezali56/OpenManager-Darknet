@@ -1477,9 +1477,26 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             .show()
     }
 
+    private fun toggleAxmlId2Name() {
+        val next = !viewModel.axmlId2Name.value
+        val apply = {
+            context?.let { TextEditorSettings.setAxmlId2Name(it, next) }
+            viewModel.setAxmlId2Name(next)
+        }
+        if (viewModel.isTextChanged.value) {
+            MaterialAlertDialogBuilder(requireContext())
+                .setMessage(R.string.text_editor_reload_message)
+                .setPositiveButton(android.R.string.ok) { _, _ -> apply() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        } else {
+            apply()
+        }
+    }
+
     private fun setWordWrap(wrap: Boolean) {
         isWordWrap = wrap
-        if (editor.isWordwrap != wrap) editor.isWordwrap = wrap
+        editor.setWordwrap(wrap, !hasHugeLine)
     }
 
     /**
@@ -1589,6 +1606,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.toggleCommentItem.isEnabled = !isReadOnly
         menuBinding.formatCodeItem.isEnabled = !isReadOnly
         menuBinding.minifyCodeItem.isEnabled = !isReadOnly
+        menuBinding.axmlId2NameItem.isVisible = viewModel.isAxml.value
+        menuBinding.axmlId2NameItem.isChecked = viewModel.axmlId2Name.value
         menuBinding.wordWrapItem.isChecked = isWordWrap
         menuBinding.lineNumbersItem.isChecked = showLineNumbers
         menuBinding.showInvisiblesItem.isChecked = showInvisibles
@@ -1676,6 +1695,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_minify_code -> {
                 transformCode(minify = true)
+                true
+            }
+            R.id.action_axml_id2name -> {
+                toggleAxmlId2Name()
                 true
             }
             R.id.action_word_wrap -> {
@@ -1886,6 +1909,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         applyLanguage()
                     }
                     updateSubtitle()
+                } else if (viewModel.isAxml.value) {
+                    if (currentLanguage != SyntaxLanguage.XML) {
+                        currentLanguage = SyntaxLanguage.XML
+                        viewModel.syntaxLanguage.value = SyntaxLanguage.XML
+                        applyLanguage()
+                    }
+                    activity?.invalidateOptionsMenu()
+                    updateSubtitle()
                 }
                 val retained = viewModel.retainedContent as? io.github.rosemoe.sora.text.Content
                 if (retained != null) {
@@ -1915,6 +1946,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         hasHugeLine = huge
                         applyLanguage()
                     }
+                    setWordWrap(isWordWrap)
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
                     }
@@ -2689,6 +2721,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val toggleCommentItem: MenuItem,
         val formatCodeItem: MenuItem,
         val minifyCodeItem: MenuItem,
+        val axmlId2NameItem: MenuItem,
         val lineNumbersItem: MenuItem,
         val showInvisiblesItem: MenuItem,
         val wordWrapItem: MenuItem,
@@ -2714,6 +2747,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     toggleCommentItem = menu.findItem(R.id.action_toggle_comment),
                     formatCodeItem = menu.findItem(R.id.action_format_code),
                     minifyCodeItem = menu.findItem(R.id.action_minify_code),
+                    axmlId2NameItem = menu.findItem(R.id.action_axml_id2name),
                     lineNumbersItem = menu.findItem(R.id.action_line_numbers),
                     showInvisiblesItem = menu.findItem(R.id.action_show_invisibles),
                     wordWrapItem = menu.findItem(R.id.action_word_wrap),

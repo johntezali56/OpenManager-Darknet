@@ -1,3 +1,22 @@
+# OpenManager v3.6.0: APK más ligero con núcleo Rust unificado, ID2Name en XML binarios, ajuste de línea en archivos enormes de una línea y editor SQLite completo
+
+### 🦀 Núcleo nativo Rust unificado y seguridad de memoria
+- **APK más ligero:** Se fusionaron las librerías nativas de Rust (`om-vault`, `om-box` y extractor) en una única librería compartida `libomextract.so` con lanzadores ligeros para sus utilidades CLI, eliminando copias duplicadas de la librería estándar y compresores.
+- **Terminal PTY y XML binarios en Rust:** El puente del terminal (`PTY`) se reescribió en Rust con manejo seguro de descriptores RAII (reemplazando código C heredado), y el decodificador rápido de `AndroidManifest.xml` y `resources.arsc` se implementó en Rust seguro (`#![forbid(unsafe_code)]`).
+
+### 🧩 XML binarios (AXML) con opción `ID2Name`
+- Al abrir `AndroidManifest.xml` u otro XML compilado de un APK, el menú del editor incluye ahora el interruptor **`ID2Name`** para alternar entre los nombres legibles de `resources.arsc` (`@string/...`, `@android:...`) y los identificadores hexadecimales sin resolver (`@0x7F...`), protegiendo nombres ofuscados duplicados para evitar colisiones al recompilar.
+
+### 📝 Ajuste de línea instantáneo en Base64/JSON de una línea (2+ MB)
+- Los archivos enormes de una sola línea (como cadenas Base64 o JSON minificado de varios megabytes) ya se ajustan visualmente con **Ajuste de línea** sin bloquear la interfaz ni disparar asignaciones de caché gigantes en memoria.
+
+### 🔙 Navegación Atrás en almacenamiento y Pegar al renombrar
+- Pulsar **Atrás** ahora se detiene en la raíz del almacenamiento interno/SD (incluidos los alias canónicos `/sdcard` y con acceso root activado), mientras que tocar **`..`** en la lista sigue permitiendo subir a `/` cuando hay root.
+- Los diálogos de **Renombrar** y creación ahora incluyen un botón **Pegar** sin cerrar el diálogo que inserta nombres limpios desde el portapapeles sobre la selección actual.
+
+### 🗄️ Editor SQLite al nivel de MiXplorer
+- Mantiene la edición rápida al tocar una celda (incluidas tablas `WITHOUT ROWID`) y añade **barra de filtro**, botón **`+` para insertar filas**, **pulsación larga para editar o borrar toda la fila**, **consola SQL**, creación de **nuevas tablas** y **exportar/importar CSV y SQL**.
+
 # OpenManager v3.5.9: el editor abre textos rusos (Windows-1251) sin caracteres raros, sin parpadeo al volver de una carpeta vacía y archivos dentro de APK que vuelven a abrirse
 
 ### 📝 El editor detecta la codificación del archivo

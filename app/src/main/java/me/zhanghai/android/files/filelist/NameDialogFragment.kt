@@ -19,11 +19,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputLayout
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.databinding.NameDialogBinding
 import me.zhanghai.android.files.databinding.NameDialogNameIncludeBinding
 import me.zhanghai.android.files.util.hideTextInputLayoutErrorOnTextChange
 import me.zhanghai.android.files.util.layoutInflater
 import me.zhanghai.android.files.util.setOnEditorConfirmActionListener
+import me.zhanghai.android.files.util.showToast
 
 abstract class NameDialogFragment : AppCompatDialogFragment() {
     private lateinit var _binding: Binding
@@ -53,12 +56,14 @@ abstract class NameDialogFragment : AppCompatDialogFragment() {
             }
             .setPositiveButton(android.R.string.ok, null)
             .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.paste, null)
             .create()
             .apply {
                 window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
                 // Override the listener here so that we have control over when to close the dialog.
                 setOnShowListener {
                     getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { onOk() }
+                    getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { pasteFromClipboard() }
                     binding.nameEdit.postDelayed({
                         binding.nameEdit.requestFocus()
                         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -120,5 +125,51 @@ abstract class NameDialogFragment : AppCompatDialogFragment() {
         }
     }
 
+    private fun pasteFromClipboard() {
+        val clip = clipboardManager.primaryClip
+        val raw = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0)?.coerceToText(requireContext())?.toString()
+        } else {
+            null
+        }
+        val pasted = sanitizePastedName(raw)
+        if (pasted.isEmpty()) {
+            showToast(R.string.om_clipboard_empty)
+            return
+        }
+        val edit = binding.nameEdit
+        val editable = edit.text
+        if (editable == null) {
+            edit.setText(pasted)
+            edit.setSelection(pasted.length)
+            return
+        }
+        val rawStart = edit.selectionStart.coerceAtLeast(0)
+        val rawEnd = edit.selectionEnd.coerceAtLeast(0)
+        val start = minOf(rawStart, rawEnd).coerceAtMost(editable.length)
+        val end = maxOf(rawStart, rawEnd).coerceAtMost(editable.length)
+        editable.replace(start, end, pasted)
+        val cursor = (start + pasted.length).coerceAtMost(editable.length)
+        edit.setSelection(cursor)
+    }
+
     interface Listener
+
+    companion object {
+        @JvmStatic
+        fun sanitizePastedName(raw: String?): String {
+            if (raw.isNullOrEmpty()) return ""
+            val sb = StringBuilder(raw.length)
+            for (ch in raw) {
+                when {
+                    ch == '\r' || ch == '\n' || ch == '\t' -> {
+                        if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') sb.append(' ')
+                    }
+                    ch < ' ' || ch == '\u007F' -> Unit
+                    else -> sb.append(ch)
+                }
+            }
+            return sb.toString().trim()
+        }
+    }
 }

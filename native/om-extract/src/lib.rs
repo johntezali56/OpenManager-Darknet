@@ -10,14 +10,19 @@
 //!   ("..", absolute paths, symlinks leaving the destination) are never written, and free space
 //!   is checked before writing.
 
+pub mod arsc;
+pub mod axml;
+mod axml_jni;
 pub mod cli;
 pub mod compress;
 pub mod dups;
 pub mod walk;
 pub mod mdict;
+mod pty;
 pub mod safe;
 mod sevenz;
 mod streams;
+mod vault_jni;
 mod zipx;
 
 pub mod jni_api;

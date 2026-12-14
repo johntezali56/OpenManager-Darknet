@@ -622,7 +622,7 @@ class FileListAdapter(
             itemLayout.setOnClickListener {
                 val owner = bindingAdapter as? FileListAdapter ?: return@setOnClickListener
                 if (isParentItem) {
-                    owner.listener.navigateUp()
+                    owner.listener.navigateUpFromParentRow()
                 } else {
                     val bound = boundFile ?: return@setOnClickListener
                     if (owner.selectedFiles.isEmpty()) {
@@ -1441,6 +1441,7 @@ class FileListAdapter(
 
     interface Listener {
         fun navigateUp()
+        fun navigateUpFromParentRow() = navigateUp()
         fun clearSelectedFiles()
         fun selectFile(file: FileItem, selected: Boolean)
         fun selectFiles(files: FileItemSet, selected: Boolean)

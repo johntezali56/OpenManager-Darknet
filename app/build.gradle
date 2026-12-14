@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 218
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.5.9'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 219
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.6.0'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -187,16 +187,27 @@ tasks.register('buildOmSentinel') {
         }
     }
 }
-// om-extract (native/om-extract, Rust): the native extractor. Packaged as lib/<abi>/libomextract.so
-// (JNI, NativeExtractor) and libomextractbin.so, a small launcher of that library that the root
-// shell runs on /data/media (RootExtract). The NDK's clang links it and builds BLAKE3's C/asm.
+// om-extract (native/om-extract, Rust): unified native core bundling extractor/walker, vault
+// (.om4 engine), terminal PTY (replacing term.c), safe AXML/ARSC parser, and om-box tools.
+// Packaged as lib/<abi>/libomextract.so (loaded through JNI) plus tiny ~6 KB C launchers
+// (libomextractbin.so and libom_box.so) that dlopen libomextract.so for root/terminal shells.
 def omExtractOut = layout.buildDirectory.dir('generated/omExtract/jniLibs')
 android.sourceSets.main.jniLibs.srcDirs += omExtractOut
 tasks.register('buildOmExtract') {
     def crateDir = rootProject.file('native/om-extract')
+    def vaultDir = rootProject.file('native/om-vault')
+    def boxDir = rootProject.file('native/om-box')
+    def launcherSrc = rootProject.file('native/om-launcher/om_launcher.c')
+    def attrsTxt = rootProject.file('app/src/main/resources/me/zhanghai/android/files/file/android_attrs.txt')
     inputs.dir(new File(crateDir, 'src'))
     inputs.file(new File(crateDir, 'Cargo.toml'))
     inputs.file(new File(crateDir, 'Cargo.lock'))
+    inputs.dir(new File(vaultDir, 'src'))
+    inputs.file(new File(vaultDir, 'Cargo.toml'))
+    inputs.dir(new File(boxDir, 'src'))
+    inputs.file(new File(boxDir, 'Cargo.toml'))
+    inputs.file(launcherSrc)
+    inputs.file(attrsTxt)
     outputs.dir(omExtractOut)
     doLast {
         def abis = [
@@ -218,16 +229,17 @@ tasks.register('buildOmExtract') {
         abis.each { abi, t ->
             def triple = t[0]
             def envName = triple.toUpperCase().replace('-', '_')
+            def clang = new File(bin, "${t[1]}${api}-clang").path
             omSentinelServices.execOps.exec {
                 workingDir crateDir
-                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
+                environment "CARGO_TARGET_${envName}_LINKER", clang
                 environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
                 // C parts of crates (BLAKE3's NEON/SSE code) build with the NDK's clang too.
-                environment "CC_${triple.replace('-', '_')}", new File(bin, "${t[1]}${api}-clang").path
+                environment "CC_${triple.replace('-', '_')}", clang
                 environment "AR_${triple.replace('-', '_')}", new File(bin, 'llvm-ar').path
                 // 16 KB pages (Android 15+ devices that use them).
                 environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
-                commandLine cargo, 'build', '--release', '--locked', '--target', triple
+                commandLine cargo, 'build', '--release', '--locked', '--lib', '--target', triple
             }
             def outDir = omExtractOut.get().dir(abi).asFile
             outDir.mkdirs()
@@ -235,106 +247,14 @@ tasks.register('buildOmExtract') {
                 from new File(crateDir, "target/${triple}/release/libomextract.so")
                 into outDir
             }
-            omSentinelServices.fs.copy {
-                from new File(crateDir, "target/${triple}/release/om-extract")
-                into outDir
-                rename { 'libomextractbin.so' }
-            }
-        }
-    }
-}
-// om-vault (native/om-vault, Rust): the Vault's .om4 engine (XChaCha20-Poly1305 in 64 KB
-// chunks, Argon2id), packaged as lib/<abi>/libomvault.so for OmVaultNative.
-def omVaultOut = layout.buildDirectory.dir('generated/omVault/jniLibs')
-android.sourceSets.main.jniLibs.srcDirs += omVaultOut
-tasks.register('buildOmVault') {
-    def crateDir = rootProject.file('native/om-vault')
-    inputs.dir(new File(crateDir, 'src'))
-    inputs.file(new File(crateDir, 'Cargo.toml'))
-    inputs.file(new File(crateDir, 'Cargo.lock'))
-    outputs.dir(omVaultOut)
-    doLast {
-        def abis = [
-                'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],
-                'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
-                'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
-                'x86'        : ['i686-linux-android', 'i686-linux-android'],
-        ]
-        def home = System.getProperty('user.home')
-        def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
-        def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
-        def ndk = omSentinelNdk.get().asFile
-        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
-        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
-        def api = android.defaultConfig.minSdk
-        omSentinelServices.execOps.exec {
-            commandLine([rustup, 'target', 'add'] + abis.values().collect { it[0] })
-        }
-        abis.each { abi, t ->
-            def triple = t[0]
-            def envName = triple.toUpperCase().replace('-', '_')
+            def extractLauncher = new File(outDir, 'libomextractbin.so')
             omSentinelServices.execOps.exec {
-                workingDir crateDir
-                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
-                environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
-                environment "CC_${triple.replace('-', '_')}", new File(bin, "${t[1]}${api}-clang").path
-                environment "AR_${triple.replace('-', '_')}", new File(bin, 'llvm-ar').path
-                environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
-                commandLine cargo, 'build', '--release', '--locked', '--lib', '--target', triple
+                commandLine clang, '-Os', '-fPIE', '-pie', '-Wall', '-Werror',
+                        '-Wl,-z,max-page-size=16384', '-Wl,--gc-sections', '-s',
+                        '-o', extractLauncher.path, launcherSrc.path, '-ldl'
             }
-            def outDir = omVaultOut.get().dir(abi).asFile
-            outDir.mkdirs()
             omSentinelServices.fs.copy {
-                from new File(crateDir, "target/${triple}/release/libomvault.so")
-                into outDir
-            }
-        }
-    }
-}
-// om-box (native/om-box, Rust): a multi-call binary with the tools toybox lacks or does poorly
-// (tar with zstd, zstd, xxd, grep with colours...). Packaged as lib/<abi>/libom_box.so so Android
-// installs it executable; the terminal links each tool name to it in a folder at the end of PATH.
-def omBoxOut = layout.buildDirectory.dir('generated/omBox/jniLibs')
-android.sourceSets.main.jniLibs.srcDirs += omBoxOut
-tasks.register('buildOmBox') {
-    def crateDir = rootProject.file('native/om-box')
-    inputs.dir(new File(crateDir, 'src'))
-    inputs.file(new File(crateDir, 'Cargo.toml'))
-    inputs.file(new File(crateDir, 'Cargo.lock'))
-    outputs.dir(omBoxOut)
-    doLast {
-        def abis = [
-                'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android'],
-                'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi'],
-                'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android'],
-                'x86'        : ['i686-linux-android', 'i686-linux-android'],
-        ]
-        def home = System.getProperty('user.home')
-        def cargo = new File(home, '.cargo/bin/cargo').exists() ? new File(home, '.cargo/bin/cargo').path : 'cargo'
-        def rustup = new File(home, '.cargo/bin/rustup').exists() ? new File(home, '.cargo/bin/rustup').path : 'rustup'
-        def ndk = omSentinelNdk.get().asFile
-        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
-        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
-        def api = android.defaultConfig.minSdk
-        omSentinelServices.execOps.exec {
-            commandLine([rustup, 'target', 'add'] + abis.values().collect { it[0] })
-        }
-        abis.each { abi, t ->
-            def triple = t[0]
-            def envName = triple.toUpperCase().replace('-', '_')
-            omSentinelServices.execOps.exec {
-                workingDir crateDir
-                environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${t[1]}${api}-clang").path
-                environment "CARGO_TARGET_${envName}_AR", new File(bin, 'llvm-ar').path
-                environment "CC_${triple.replace('-', '_')}", new File(bin, "${t[1]}${api}-clang").path
-                environment "AR_${triple.replace('-', '_')}", new File(bin, 'llvm-ar').path
-                environment "CARGO_TARGET_${envName}_RUSTFLAGS", '-C link-arg=-Wl,-z,max-page-size=16384'
-                commandLine cargo, 'build', '--release', '--locked', '--target', triple
-            }
-            def outDir = omBoxOut.get().dir(abi).asFile
-            outDir.mkdirs()
-            omSentinelServices.fs.copy {
-                from new File(crateDir, "target/${triple}/release/om-box")
+                from extractLauncher
                 into outDir
                 rename { 'libom_box.so' }
             }
@@ -346,8 +266,6 @@ tasks.configureEach { task ->
     if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
         task.dependsOn 'buildOmSentinel'
         task.dependsOn 'buildOmExtract'
-        task.dependsOn 'buildOmVault'
-        task.dependsOn 'buildOmBox'
     }
 }
 
