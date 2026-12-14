@@ -316,8 +316,8 @@ class FileListActivity : AppActivity() {
         containerB = findViewById(R.id.containerPanelB)
         paneDivider = findViewById(R.id.paneDivider)
 
-        containerA.setOnClickListener { onPanelFocused(fragmentA) }
-        containerB.setOnClickListener { onPanelFocused(fragmentB) }
+        containerA.setOnClickListener { onPanelUserAction(fragmentA) }
+        containerB.setOnClickListener { onPanelUserAction(fragmentB) }
 
         bottomBarNormal = findViewById(R.id.bottomBarNormal)
         bottomBarSelection = findViewById(R.id.bottomBarSelection)
@@ -2678,6 +2678,16 @@ class FileListActivity : AppActivity() {
     private fun setupBackPressedHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (this@FileListActivity::fragmentA.isInitialized &&
+                    this@FileListActivity::fragmentB.isInitialized
+                ) {
+                    panelFocusGuard.panelToRestoreOnBack(
+                        activePanelIndex,
+                        android.os.SystemClock.uptimeMillis()
+                    )?.let { restored ->
+                        onPanelFocused(panelFragment(restored))
+                    }
+                }
                 if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
                     drawerLayout.closeDrawer(GravityCompat.START)
                     return
@@ -2721,6 +2731,9 @@ class FileListActivity : AppActivity() {
     }
 
     private val panelHitRect = android.graphics.Rect()
+    private val panelFocusGuard = PanelFocusGuard()
+    private val panelLocation = IntArray(2)
+    private val windowLocation = IntArray(2)
 
     // Swipe up on the bottom bar opens the bookmarks (MT Manager gesture).
     private var bookmarkSwipeDownY = Float.NaN
@@ -2900,24 +2913,92 @@ class FileListActivity : AppActivity() {
      * error view left the other panel active and the back button acted on the wrong side.
      */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (handleBookmarkSwipe(ev)) return true
-        if (handlePanelSwipe(ev)) return true
-        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN &&
-            this::containerA.isInitialized && this::fragmentA.isInitialized && this::fragmentB.isInitialized &&
-            this::drawerLayout.isInitialized && !drawerLayout.isDrawerOpen(GravityCompat.START)
+        if (handleBookmarkSwipe(ev)) {
+            panelFocusGuard.reset()
+            return true
+        }
+        if (handlePanelSwipe(ev)) {
+            panelFocusGuard.reset()
+            return true
+        }
+        if (this::containerA.isInitialized && this::fragmentA.isInitialized &&
+            this::fragmentB.isInitialized && this::drawerLayout.isInitialized
         ) {
-            val x = ev.rawX.toInt()
-            val y = ev.rawY.toInt()
-            when {
-                isTouchInside(containerA, x, y) -> onPanelFocused(fragmentA)
-                isTouchInside(containerB, x, y) -> onPanelFocused(fragmentB)
+            if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                panelFocusGuard.reset()
+            } else {
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        val rawX = ev.rawX.toInt()
+                        val rawY = ev.rawY.toInt()
+                        val touchedPanel = when {
+                            isTouchInside(containerA, rawX, rawY) -> 0
+                            isTouchInside(containerB, rawX, rawY) -> 1
+                            else -> -1
+                        }
+                        if (touchedPanel >= 0) {
+                            window.decorView.getLocationOnScreen(windowLocation)
+                            val localX = ev.rawX - windowLocation[0]
+                            val windowWidth = window.decorView.width.toFloat()
+                            val minEdgePx = PanelFocusGuard.MIN_EDGE_DP * resources.displayMetrics.density
+                            val sysGestures = ViewCompat.getRootWindowInsets(window.decorView)
+                                ?.getInsets(WindowInsetsCompat.Type.systemGestures())
+                            val leftEdgePx = maxOf((sysGestures?.left ?: 0).toFloat(), minEdgePx)
+                            val rightEdgePx = maxOf((sysGestures?.right ?: 0).toFloat(), minEdgePx)
+                            panelFocusGuard.onTouchDown(
+                                touchedPanel = touchedPanel,
+                                activePanel = activePanelIndex,
+                                localX = localX,
+                                rawY = ev.rawY,
+                                windowWidth = windowWidth,
+                                leftEdgePx = leftEdgePx,
+                                rightEdgePx = rightEdgePx,
+                                eventTimeMs = ev.eventTime
+                            )?.let { onPanelFocused(panelFragment(it)) }
+                        } else {
+                            panelFocusGuard.reset()
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        window.decorView.getLocationOnScreen(windowLocation)
+                        val localX = ev.rawX - windowLocation[0]
+                        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+                        panelFocusGuard.onTouchMove(localX, ev.rawY, touchSlop)?.let {
+                            onPanelFocused(panelFragment(it))
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_POINTER_DOWN -> {
+                        panelFocusGuard.onPointerDown()
+                    }
+                    android.view.MotionEvent.ACTION_UP -> {
+                        panelFocusGuard.onTouchUp()?.let {
+                            onPanelFocused(panelFragment(it))
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        panelFocusGuard.onTouchCancel(activePanelIndex, ev.eventTime)?.let {
+                            onPanelFocused(panelFragment(it))
+                        }
+                    }
+                }
             }
         }
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun isTouchInside(view: View, x: Int, y: Int): Boolean =
-        view.isShown && view.getGlobalVisibleRect(panelHitRect) && panelHitRect.contains(x, y)
+    private fun isTouchInside(view: View, x: Int, y: Int): Boolean {
+        if (!view.isShown || view.width <= 0 || view.height <= 0) return false
+        view.getLocationOnScreen(panelLocation)
+        val left = panelLocation[0]
+        val top = panelLocation[1]
+        return x in left until (left + view.width) && y in top until (top + view.height)
+    }
+
+    fun onPanelUserAction(fragment: FileListFragment) {
+        val index = if (fragment == fragmentA) 0 else 1
+        panelFocusGuard.onUserAction(index)
+        onPanelFocused(fragment)
+    }
 
     fun onPanelFocused(fragment: FileListFragment) {
         val newIndex = if (fragment == fragmentA) 0 else 1

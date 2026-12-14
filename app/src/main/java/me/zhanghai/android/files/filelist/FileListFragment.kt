@@ -24,7 +24,6 @@ import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
@@ -631,9 +630,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             )
         }
         binding.swipeRefreshLayout.setOnRefreshListener { this.refresh() }
-        binding.errorText.setOnClickListener { viewModel.reload() }
-        binding.btnErrorHome.setOnClickListener { navigateToHome() }
-        binding.btnErrorBack.setOnClickListener { goBackSafely() }
+        binding.errorText.setOnClickListener { confirmPanelFocus(); viewModel.reload() }
+        binding.btnErrorHome.setOnClickListener { confirmPanelFocus(); navigateToHome() }
+        binding.btnErrorBack.setOnClickListener { confirmPanelFocus(); goBackSafely() }
         ShizukuManager.init(activity)
         ShizukuManager.removeBinderListener(shizukuBinderListener)
         ShizukuManager.addBinderListener(shizukuBinderListener)
@@ -727,12 +726,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     firstVisible = lm?.findFirstVisibleItemPosition() ?: -1,
                     lastVisible = lm?.findLastVisibleItemPosition() ?: -1
                 )
-            }
-        })
-        binding.recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
-            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                (activity as? FileListActivity)?.onPanelFocused(this@FileListFragment)
-                return false
             }
         })
         val swipeSelectionCallback = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.RIGHT) {
@@ -1946,8 +1939,13 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
+    private fun confirmPanelFocus() {
+        (activity as? FileListActivity)?.onPanelUserAction(this)
+    }
+
     override fun navigateUpFromParentRow() {
         if (!isAdded) return
+        confirmPanelFocus()
         if (!isStorageBoundary(currentPath)) {
             navigateUp()
             return
@@ -3068,6 +3066,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun selectFile(file: FileItem, selected: Boolean) {
+        confirmPanelFocus()
         val pos = adapter.getPositionForFile(file)
         if (selected) {
             lastSelectionAnchorPosition = pos
@@ -3083,10 +3082,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun selectFiles(files: FileItemSet, selected: Boolean) {
+        confirmPanelFocus()
         viewModel.selectFiles(files, selected)
     }
 
     override fun openFile(file: FileItem) {
+        confirmPanelFocus()
         // The archive was deleted or moved meanwhile (from the other panel): say so and leave it,
         // instead of a misleading error from the viewer.
         if (leaveGoneArchive(file.path)) return
@@ -3720,6 +3721,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     override fun showMtMenu(file: FileItem) {
+        confirmPanelFocus()
         // The menu acts on this file (or on the selection when the file is part of it): a long
         // press no longer selects, so the file is not left selected after the menu closes.
         MtFileMenuHelper.show(this, file)
