@@ -9982,8 +9982,10 @@ for _ in $(seq 1 20); do
     sleep 1
 done
 sleep 2
+adb shell input swipe 540 1600 540 350 250; sleep 1
+adb shell input swipe 540 1600 540 350 250; sleep 1
 shot 52a_axml_id2name_on
-log "      AXML ID2Name ON: ${ax_on:0:300}"
+log "      AXML ID2Name ON: ${ax_on:0:350}"
 if printf '%s' "$ax_on" | grep -q "id2Name=true" && printf '%s' "$ax_on" | grep -qE '@(string|style|drawable|mipmap|xml|color|bool)/'; then
     pass "AXML decodes resource IDs via sibling resources.arsc when ID2Name is ON"
 else
@@ -9995,8 +9997,10 @@ if pos=$(find_text "More options" "Más opciones"); then
         adb logcat -c
         adb shell input tap $item; sleep 3
         ax_off=$(adb logcat -d -s OMAxml 2>/dev/null | grep "id2Name=false" | tail -1 | sed 's/.*OMAxml *: //')
+        adb shell input swipe 540 1600 540 350 250; sleep 1
+        adb shell input swipe 540 1600 540 350 250; sleep 1
         shot 52b_axml_id2name_off
-        log "      AXML ID2Name OFF: ${ax_off:0:300}"
+        log "      AXML ID2Name OFF: ${ax_off:0:350}"
         if printf '%s' "$ax_off" | grep -q "id2Name=false" && printf '%s' "$ax_off" | grep -qi '@0x7f'; then
             pass "toggling ID2Name OFF reloads AXML with raw @0x7F... resource IDs"
         else

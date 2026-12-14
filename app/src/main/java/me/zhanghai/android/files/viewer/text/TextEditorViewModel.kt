@@ -360,9 +360,13 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                                     try {
                                         AxmlDecoder.decode(data, arscBytes, id2Name).also { decoded ->
                                             if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                                                val refs = decoded.lines()
+                                                    .filter { it.contains("=\"@") }
+                                                    .take(4)
+                                                    .joinToString(" | ") { it.trim() }
                                                 android.util.Log.d(
                                                     "OMAxml",
-                                                    "id2Name=$id2Name native=${NativeAxml.isAvailable} arsc=${arscBytes?.size ?: 0} decoded: " +
+                                                    "id2Name=$id2Name native=${NativeAxml.isAvailable} arsc=${arscBytes?.size ?: 0} refs=[$refs] decoded: " +
                                                         decoded.lines().take(14).joinToString(" | ") { it.trim() }
                                                 )
                                             }

@@ -88,7 +88,7 @@ class AxmlId2NameTest {
         val tp = buildUtf8StringPool(typeNames)
         val kp = buildUtf8StringPool(keyNames)
         val tc = buildTypeChunk(typeId, entries)
-        val pkgHdr = typeIdOffset?.let { 288 } ?: 280
+        val pkgHdr = typeIdOffset?.let { 288 } ?: 284
         val pkgSize = pkgHdr + tp.size + kp.size + tc.size
         val pkg = ByteArrayOutputStream()
         le16(pkg, 0x0200)

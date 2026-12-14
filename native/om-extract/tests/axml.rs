@@ -125,7 +125,7 @@ fn build_package_chunk(
     key_pool: &[u8],
     type_chunks: &[Vec<u8>],
 ) -> Vec<u8> {
-    let hdr_size: u16 = if type_id_offset.is_some() { 288 } else { 280 };
+    let hdr_size: u16 = if type_id_offset.is_some() { 288 } else { 284 };
     let mut pkg = Vec::new();
     push_u16(&mut pkg, RES_TABLE_PACKAGE_TYPE);
     push_u16(&mut pkg, hdr_size);
