@@ -3134,4 +3134,14 @@
     <string name="om_guard_why_fileless">Executa código escondido na memória (memfd)</string>
     <string name="om_guard_why_disguise">Se passa por uma thread do kernel</string>
     <string name="om_guard_why_exfil">Enviaria para a internet dados privados que leu</string>
+    <string name="om_delete_size_calculating">Tamanho: calculando…</string>
+    <string name="om_delete_size_only">Tamanho: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="one">Tamanho: %1$s • %2$d item</item>
+        <item quantity="other">Tamanho: %1$s • %2$d itens</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="one">Tamanho: %1$s • %2$d item…</item>
+        <item quantity="other">Tamanho: %1$s • %2$d itens…</item>
+    </plurals>
 </resources>

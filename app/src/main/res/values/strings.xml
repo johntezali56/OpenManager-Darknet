@@ -4146,4 +4146,14 @@
     <string name="om_sqlite_import_error_format">Import failed: %1$s</string>
     <string name="om_sqlite_insert_error_format">Insert failed: %1$s</string>
     <string name="om_sqlite_delete_error_format">Delete failed: %1$s</string>
+    <string name="om_delete_size_calculating">Size: calculating…</string>
+    <string name="om_delete_size_only">Size: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="one">Size: %1$s • %2$d item</item>
+        <item quantity="other">Size: %1$s • %2$d items</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="one">Size: %1$s • %2$d item…</item>
+        <item quantity="other">Size: %1$s • %2$d items…</item>
+    </plurals>
 </resources>

@@ -3220,4 +3220,12 @@
     <string name="om_guard_why_fileless">Chạy mã ẩn trong bộ nhớ (memfd)</string>
     <string name="om_guard_why_disguise">Giả làm luồng của nhân hệ điều hành</string>
     <string name="om_guard_why_exfil">Sẽ gửi dữ liệu riêng tư đã đọc lên internet</string>
+    <string name="om_delete_size_calculating">Kích thước: đang tính…</string>
+    <string name="om_delete_size_only">Kích thước: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="other">Kích thước: %1$s • %2$d mục</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="other">Kích thước: %1$s • %2$d mục…</item>
+    </plurals>
 </resources>

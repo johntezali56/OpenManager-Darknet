@@ -3125,4 +3125,12 @@
     <string name="om_guard_why_fileless">运行隐藏在内存中的代码（memfd）</string>
     <string name="om_guard_why_disguise">伪装成内核线程</string>
     <string name="om_guard_why_exfil">会把读取的私有数据发送到互联网</string>
+    <string name="om_delete_size_calculating">大小：正在计算…</string>
+    <string name="om_delete_size_only">大小：%1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="other">大小：%1$s • %2$d 项</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="other">大小：%1$s • %2$d 项…</item>
+    </plurals>
 </resources>

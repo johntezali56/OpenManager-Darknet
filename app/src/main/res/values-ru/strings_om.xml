@@ -3151,4 +3151,18 @@
     <string name="om_guard_why_fileless">Запускает код, скрытый в памяти (memfd)</string>
     <string name="om_guard_why_disguise">Выдаёт себя за поток ядра</string>
     <string name="om_guard_why_exfil">Отправит в интернет прочитанные личные данные</string>
+    <string name="om_delete_size_calculating">Размер: вычисление…</string>
+    <string name="om_delete_size_only">Размер: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="one">Размер: %1$s • %2$d элемент</item>
+        <item quantity="few">Размер: %1$s • %2$d элемента</item>
+        <item quantity="many">Размер: %1$s • %2$d элементов</item>
+        <item quantity="other">Размер: %1$s • %2$d элементов</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="one">Размер: %1$s • %2$d элемент…</item>
+        <item quantity="few">Размер: %1$s • %2$d элемента…</item>
+        <item quantity="many">Размер: %1$s • %2$d элементов…</item>
+        <item quantity="other">Размер: %1$s • %2$d элементов…</item>
+    </plurals>
 </resources>

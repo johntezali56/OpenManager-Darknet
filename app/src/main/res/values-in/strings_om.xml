@@ -3126,4 +3126,12 @@
     <string name="om_guard_why_fileless">Menjalankan kode yang tersembunyi di memori (memfd)</string>
     <string name="om_guard_why_disguise">Menyamar sebagai thread kernel</string>
     <string name="om_guard_why_exfil">Akan mengirim data pribadi yang dibacanya ke internet</string>
+    <string name="om_delete_size_calculating">Ukuran: menghitung…</string>
+    <string name="om_delete_size_only">Ukuran: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="other">Ukuran: %1$s • %2$d item</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="other">Ukuran: %1$s • %2$d item…</item>
+    </plurals>
 </resources>

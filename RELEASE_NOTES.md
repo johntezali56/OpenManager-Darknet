@@ -14,6 +14,7 @@
 - **Visor PE/COFF para `.exe` y `.dll`:** abrir binarios Windows con *Abrir como → Visor de comprimidos* muestra sus secciones reales (`.text`, `.rdata`, `.data`, `.bss`, `COFF_SYMBOLS`, `CERTIFICATE`, etc.) en lugar de un único `data (0 B)`.
 - **Barra de estado en modo claro y gestos Atrás:** la barra de estado conserva color e iconos oscuros legibles en modo claro (incluido fondo personalizado y Android 15+), y el gesto Atrás en pantalla dividida mantiene el foco del panel activo.
 - **Instalador de APK:** al intentar instalar una versión anterior de una app ya instalada sin root, ofrece desinstalar la versión actual y continuar automáticamente con la instalación del APK.
+- **Tamaño y conteo al eliminar:** el diálogo de confirmación de borrado calcula y muestra en segundo plano (con motor nativo Rust) el tamaño total y el número de elementos seleccionados.
 
 # OpenManager v3.6.0: APK más ligero con núcleo Rust unificado, ID2Name en XML binarios, ajuste de línea en archivos enormes de una línea y editor SQLite completo
 

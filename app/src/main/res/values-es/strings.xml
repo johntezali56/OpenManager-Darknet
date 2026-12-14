@@ -4040,4 +4040,14 @@
     <string name="om_sqlite_import_error_format">Error al importar: %1$s</string>
     <string name="om_sqlite_insert_error_format">Error al insertar: %1$s</string>
     <string name="om_sqlite_delete_error_format">Error al eliminar: %1$s</string>
+    <string name="om_delete_size_calculating">Tamaño: calculando…</string>
+    <string name="om_delete_size_only">Tamaño: %1$s</string>
+    <plurals name="om_delete_size_with_items">
+        <item quantity="one">Tamaño: %1$s • %2$d elemento</item>
+        <item quantity="other">Tamaño: %1$s • %2$d elementos</item>
+    </plurals>
+    <plurals name="om_delete_size_with_items_calculating">
+        <item quantity="one">Tamaño: %1$s • %2$d elemento…</item>
+        <item quantity="other">Tamaño: %1$s • %2$d elementos…</item>
+    </plurals>
 </resources>
