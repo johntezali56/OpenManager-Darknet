@@ -1,0 +1,5 @@
+• Text editor keeps last search across files and refreshes the search bar across Light, Dark and AMOLED themes
+• Faster pipelined SFTP copies with live speed (MB/s); Home button in VPS files returns to phone storage
+• Smooth Vault video thumbnails on scroll without stuck gray tiles
+• Windows PE/COFF (.exe/.dll) sections in the archive viewer
+• Light mode status bar fix, uninstall-to-downgrade APK prompt, and dual-panel Back focus fix

@@ -3312,6 +3312,10 @@
     <string name="om_apk_clone_package">Clonar paquete</string>
     <string name="om_apk_uninstall_current">Desinstalar actual</string>
     <string name="om_apk_try_install">Intentar instalar</string>
+    <string name="om_apk_newer_installed">Versión superior</string>
+    <string name="om_apk_downgrade_title">Instalar versión anterior</string>
+    <string name="om_apk_downgrade_message">«%1$s» ya está instalada en la versión %2$s, más reciente que %3$s. Android no permite sobrescribir con una versión inferior sin desinstalar primero la actual.</string>
+    <string name="om_apk_uninstall_and_install">Desinstalar e instalar</string>
     <string name="om_apk_shizuku_install_failed">Fallo al instalar con Shizuku</string>
     <string name="om_apk_icon_vector">Vectorial / predeterminado</string>
     <string name="om_apk_icon_selected">Icono seleccionado</string>

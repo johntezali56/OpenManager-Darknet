@@ -2515,6 +2515,10 @@
     <string name="om_apk_clone_package">Клонировать пакет</string>
     <string name="om_apk_uninstall_current">Удалить текущее</string>
     <string name="om_apk_try_install">Попробовать установить</string>
+    <string name="om_apk_newer_installed">Установлена более новая</string>
+    <string name="om_apk_downgrade_title">Откат версии APK</string>
+    <string name="om_apk_downgrade_message">«%1$s» уже установлено (версия %2$s новее %3$s). Android запрещает понижение версии без предварительного удаления текущей.</string>
+    <string name="om_apk_uninstall_and_install">Удалить и установить</string>
     <string name="om_apk_shizuku_install_failed">Не удалось установить через Shizuku</string>
     <string name="om_apk_icon_vector">Векторный / по умолчанию</string>
     <string name="om_apk_icon_selected">Значок выбран</string>

@@ -1,3 +1,20 @@
+# OpenManager v3.6.1: buscador persistente sin slop, copias SFTP con MB/s, miniaturas rápidas en Bóveda, visor PE (.exe), barra de estado clara y desinstalar-para-bajar versión
+
+### 📝 Editor de texto: buscador persistente y limpio en todos los temas
+- **Memoria entre archivos:** al abrir el buscador en otro archivo se conserva automáticamente la última búsqueda, el texto de reemplazo y las opciones (`Cc`, `W`, `.*`).
+- **Diseño plano y contraste real:** se renovó la barra inferior del buscador para integrarse sin recargos visuales con los temas **Claro/Blanco**, **Oscuro**, **AMOLED negro puro (`#000000`)**, **One Dark**, **Dracula**, **Monokai** y **GitHub Dark**, con texto legible de alto contraste WCAG sobre acento.
+
+### 🚀 VPS (SFTP): copias más rápidas, velocidad en vivo (`MB/s`) y Home local
+- **Pipelining SFTP + búfer de 256 KB:** las transferencias por SFTP envían lecturas y escrituras asíncronas en paralelo para saturar enlaces de alta latencia.
+- **Velocidad en tiempo real:** la notificación de progreso de transferencia ahora muestra la velocidad suavizada (`MB/s`, `KB/s`, etc.).
+- **Botón Home desde archivos VPS:** tocar el icono de **Inicio** mientras exploras archivos de una VPS cierra esa vista y libera su conexión SFTP para volver directo al almacenamiento local del teléfono.
+
+### 🔐 Bóveda y explorador de archivos
+- **Miniaturas en Bóveda sin cuadros grises:** planificación LIFO para priorizar lo visible en pantalla al desplazarse, más hilos decodificadores dedicados, re-sincronización al reutilizar vistas y recaptura automática de respaldo.
+- **Visor PE/COFF para `.exe` y `.dll`:** abrir binarios Windows con *Abrir como → Visor de comprimidos* muestra sus secciones reales (`.text`, `.rdata`, `.data`, `.bss`, `COFF_SYMBOLS`, `CERTIFICATE`, etc.) en lugar de un único `data (0 B)`.
+- **Barra de estado en modo claro y gestos Atrás:** la barra de estado conserva color e iconos oscuros legibles en modo claro (incluido fondo personalizado y Android 15+), y el gesto Atrás en pantalla dividida mantiene el foco del panel activo.
+- **Instalador de APK:** al intentar instalar una versión anterior de una app ya instalada sin root, ofrece desinstalar la versión actual y continuar automáticamente con la instalación del APK.
+
 # OpenManager v3.6.0: APK más ligero con núcleo Rust unificado, ID2Name en XML binarios, ajuste de línea en archivos enormes de una línea y editor SQLite completo
 
 ### 🦀 Núcleo nativo Rust unificado y seguridad de memoria

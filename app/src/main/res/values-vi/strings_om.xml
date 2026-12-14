@@ -2584,6 +2584,10 @@
     <string name="om_apk_clone_package">Nhân bản gói</string>
     <string name="om_apk_uninstall_current">Gỡ bản hiện tại</string>
     <string name="om_apk_try_install">Thử cài đặt</string>
+    <string name="om_apk_newer_installed">Có bản mới hơn</string>
+    <string name="om_apk_downgrade_title">Hạ cấp APK</string>
+    <string name="om_apk_downgrade_message">“%1$s” hiện đang cài bản %2$s mới hơn %3$s. Android từ chối hạ cấp trừ khi bạn gỡ bản hiện tại trước.</string>
+    <string name="om_apk_uninstall_and_install">Gỡ và cài lại</string>
     <string name="om_apk_shizuku_install_failed">Cài đặt bằng Shizuku thất bại</string>
     <string name="om_apk_icon_vector">Vector / mặc định</string>
     <string name="om_apk_icon_selected">Đã chọn biểu tượng</string>

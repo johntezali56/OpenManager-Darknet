@@ -238,7 +238,7 @@ class FileListActivity : AppActivity() {
         if (navResId > 0) {
             systemNavBarBottom = resources.getDimensionPixelSize(navResId)
         }
-        findViewById<View>(R.id.activityRoot)?.updatePadding(top = statusBarHeight)
+        updateStatusBarScrimHeight(statusBarHeight)
         findViewById<View>(R.id.layoutDrawerHeader)?.let {
             it.updatePadding(top = drawerHeaderBasePadding[1] + statusBarHeight)
         }
@@ -2354,9 +2354,10 @@ class FileListActivity : AppActivity() {
                 val insetLeft = maxOf(navBars.left, cutouts.left)
                 val insetRight = maxOf(navBars.right, cutouts.right)
 
+                updateStatusBarScrimHeight(statusBarInset)
                 findViewById<View>(R.id.activityRoot)?.updatePadding(
                     left = insetLeft,
-                    top = statusBarInset,
+                    top = 0,
                     right = insetRight
                 )
                 // Insets add to the header's own padding; replacing it put the logo on the edge.
@@ -3040,16 +3041,28 @@ class FileListActivity : AppActivity() {
         }
     }
 
+    private fun updateStatusBarScrimHeight(heightPx: Int) {
+        val scrim = findViewById<View>(R.id.statusBarScrim) ?: return
+        val params = scrim.layoutParams ?: return
+        if (params.height != heightPx) {
+            params.height = heightPx
+            scrim.layoutParams = params
+            scrim.requestLayout()
+        }
+    }
+
     private fun applyVisualTheme() {
         val palette = OpenManagerPalette.from(this)
         if (lastAppliedPalette == palette) return
         lastAppliedPalette = palette
+        drawerLayout.setStatusBarBackgroundColor(palette.toolbarBg)
         window.statusBarColor = palette.toolbarBg
         window.navigationBarColor = palette.bottomBarBg
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = palette.isLightStatusBar
             isAppearanceLightNavigationBars = palette.isLightStatusBar
         }
+        findViewById<View>(R.id.statusBarScrim)?.setBackgroundColor(palette.toolbarBg)
 
         // With a custom background the root lets it through; the bars stay solid.
         findViewById<View>(R.id.activityRoot)?.setBackgroundColor(

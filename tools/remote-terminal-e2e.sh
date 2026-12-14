@@ -406,6 +406,10 @@ adb shell am force-stop $PKG; sleep 1
 
 log "=== Connections UI ==="
 demo drawer; sleep 2
+for _ in $(seq 1 10); do
+    find_text "Connections" "Conexiones" >/dev/null && break
+    sleep 1
+done
 shot 00_drawer_connections
 if find_text "Connections" "Conexiones" >/dev/null; then
     pass "drawer shows Connections (replacing FTP)"
@@ -1626,8 +1630,14 @@ if pos=$(find_text "New tab" "Nueva pestaña"); then
     fi
     # om-box (libom_box.so): its tools are on PATH in a plain local tab, no extra APK.
     adb shell run-as $PKG rm -f cache/ombox_probe cache/ombox.tzst 2>/dev/null || true
-    adb shell "input text 'echo%sOMBOX_RT%s|%szstd%s|%szstdcat%s>%s\$TMPDIR/ombox_probe;%som-box%star%s--zstd%s-cf%s\$TMPDIR/ombox.tzst%s-C%s\$TMPDIR%sombox_probe%s&&%som-box%star%stf%s\$TMPDIR/ombox.tzst%s>>%s\$TMPDIR/ombox_probe;%scommand%s-v%szstd%s>>%s\$TMPDIR/ombox_probe'"
-    adb shell input keyevent KEYCODE_ENTER; sleep 4
+    adb shell "input text 'echo%sOMBOX_RT|zstd|zstdcat>\$TMPDIR/ombox_probe'"
+    adb shell input keyevent KEYCODE_ENTER; sleep 1
+    adb shell "input text 'om-box%star%s--zstd%s-cf%s\$TMPDIR/ombox.tzst%s-C%s\$TMPDIR%sombox_probe'"
+    adb shell input keyevent KEYCODE_ENTER; sleep 1
+    adb shell "input text 'om-box%star%stf%s\$TMPDIR/ombox.tzst>>\$TMPDIR/ombox_probe'"
+    adb shell input keyevent KEYCODE_ENTER; sleep 1
+    adb shell "input text 'command%s-v%szstd>>\$TMPDIR/ombox_probe'"
+    adb shell input keyevent KEYCODE_ENTER; sleep 3
     ombox=$(adb shell run-as $PKG cat cache/ombox_probe 2>/dev/null | tr -d '\r')
     log "      om-box probe: $(echo "$ombox" | tr '\n' '|')"
     adb logcat -d -s OMBox | tail -3 > "$OUT/ombox.txt"

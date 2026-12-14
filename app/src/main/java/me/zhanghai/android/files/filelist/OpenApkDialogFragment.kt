@@ -159,6 +159,9 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
 
         var parsedPackageName: String? = null
         var hasSignatureMismatch = false
+        var hasVersionDowngrade = false
+        var installedVersionLabel: String? = null
+        var apkVersionLabel: String? = null
 
         fun showInstalledRows(visible: Boolean) {
             rowDataDir?.isVisible = visible
@@ -220,13 +223,19 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                 tvMinSdk.text = "-"
                 tvTargetSdk.text = "-"
             }
+            val apkVersionCode = packageInfo.longVersionCodeCompat
+            val apkVersionName = packageInfo.versionName ?: "1.0"
             tvPackage.text = packageInfo.packageName ?: file.name
-            tvVersion.text = "v${packageInfo.versionName ?: "1.0"}"
-            tvVersionCode.text = packageInfo.longVersionCodeCompat.toString()
+            tvVersion.text = "v$apkVersionName"
+            tvVersionCode.text = apkVersionCode.toString()
+            apkVersionLabel = "v$apkVersionName ($apkVersionCode)"
 
             val installedInfo = basic.installed
             if (installedInfo != null) {
-                tvInstalled.text = "v${installedInfo.versionName} (${installedInfo.longVersionCodeCompat})"
+                val installedCode = installedInfo.longVersionCodeCompat
+                hasVersionDowngrade = isVersionDowngrade(apkVersionCode, installedCode)
+                installedVersionLabel = "v${installedInfo.versionName} ($installedCode)"
+                tvInstalled.text = installedVersionLabel
                 tvInstalled.setTextColor(Color.parseColor("#81C784"))
                 val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
                 installedInfo.applicationInfo?.let { installedAppInfo ->
@@ -265,6 +274,10 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
             if (hasSignatureMismatch && installedInfo != null) {
                 tvInstalled.text = "v${installedInfo.versionName} (${installedInfo.longVersionCodeCompat}) • " +
                     context.getString(R.string.om_apk_other_signature)
+                tvInstalled.setTextColor(Color.parseColor("#FFB74D"))
+            } else if (hasVersionDowngrade && installedInfo != null) {
+                tvInstalled.text = "v${installedInfo.versionName} (${installedInfo.longVersionCodeCompat}) • " +
+                    context.getString(R.string.om_apk_newer_installed)
                 tvInstalled.setTextColor(Color.parseColor("#FFB74D"))
             }
         }
@@ -322,6 +335,33 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                             capturedListener.installApk(file)
                         }
                     }
+                    .show()
+                return@setOnClickListener
+            }
+            if (hasVersionDowngrade && !isRootAvailable && targetPkg != null) {
+                dialog.dismissSafely()
+                val dialogContext = hostActivity ?: context
+                MaterialAlertDialogBuilder(dialogContext)
+                    .setTitle(R.string.om_apk_downgrade_title)
+                    .setMessage(
+                        dialogContext.getString(
+                            R.string.om_apk_downgrade_message,
+                            targetPkg,
+                            installedVersionLabel ?: "?",
+                            apkVersionLabel ?: "?"
+                        )
+                    )
+                    .setPositiveButton(R.string.om_apk_uninstall_and_install) { _, _ ->
+                        capturedListener.uninstallAndInstallApk(targetPkg, file)
+                    }
+                    .setNegativeButton(R.string.om_apk_try_install) { _, _ ->
+                        if (isShizukuAvailable && hostActivity != null) {
+                            installApkWithShizuku(hostActivity, file)
+                        } else {
+                            capturedListener.installApk(file)
+                        }
+                    }
+                    .setNeutralButton(android.R.string.cancel, null)
                     .show()
                 return@setOnClickListener
             }
@@ -819,6 +859,9 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
     )
 
     companion object {
+        internal fun isVersionDowngrade(apkVersionCode: Long, installedVersionCode: Long?): Boolean =
+            installedVersionCode != null && apkVersionCode < installedVersionCode
+
         fun show(file: FileItem, fragment: Fragment) {
             OpenApkDialogFragment().putArgs(Args(file)).show(fragment)
         }
@@ -830,6 +873,7 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
     interface Listener {
         fun installApk(file: FileItem)
         fun installApkWithRoot(file: FileItem)
+        fun uninstallAndInstallApk(packageName: String, file: FileItem)
         fun viewApk(file: FileItem)
     }
 }

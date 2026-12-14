@@ -170,6 +170,13 @@ object ArchiveReader {
         return size
     }
 
+    internal fun isRawSingleDataFallback(entries: List<ReadArchive.Entry>): Boolean =
+        entries.size == 1 &&
+            entries[0].name == "data" &&
+            entries[0].size == 0L &&
+            entries[0].lastModifiedTime == null &&
+            !entries[0].isDirectory
+
     private fun readEntriesUnsized(file: Path, passwords: List<String>): List<ReadArchive.Entry> {
         val charset = archiveFileNameCharset
         return try {
@@ -180,17 +187,33 @@ object ArchiveReader {
                         this += archive.readEntry(charset) ?: break
                     }
                 }
+            }.let { entries ->
+                if (isRawSingleDataFallback(entries)) {
+                    PeArchiveReader.readEntries(file)?.takeIf { it.isNotEmpty() } ?: entries
+                } else {
+                    entries
+                }
             }
         } catch (e: Exception) {
             // If reading entries failed (for example, channel mode opened, but readEntry failed
             // due to central directory seek issues, Zip64 seek incompatibility, or an appended OTA/ROM
             // signature block), fall back to pure sequential streaming mode to read the entries.
             try {
-                tryReadingEntriesViaStream(file, passwords, charset, e)
+                tryReadingEntriesViaStream(file, passwords, charset, e).let { entries ->
+                    if (isRawSingleDataFallback(entries)) {
+                        PeArchiveReader.readEntries(file)?.takeIf { it.isNotEmpty() } ?: entries
+                    } else {
+                        entries
+                    }
+                }
             } catch (streamError: Exception) {
                 // If libarchive failed completely on secondary storage (e.g. MicroSD/USB),
                 // fall back to Android's built-in ZipFile / ZipInputStream engine for ZIP/APK/JAR formats.
-                tryReadingEntriesViaZip(file, charset, streamError)
+                try {
+                    tryReadingEntriesViaZip(file, charset, streamError)
+                } catch (zipError: Exception) {
+                    PeArchiveReader.readEntries(file)?.takeIf { it.isNotEmpty() } ?: throw zipError
+                }
             }
         }
     }
@@ -301,15 +324,18 @@ object ArchiveReader {
     @Throws(IOException::class)
     fun newInputStream(file: Path, passwords: List<String>, entry: ReadArchive.Entry): InputStream? {
         val charset = archiveFileNameCharset
-        return try {
+        val stream = try {
             openEntryInputStream(file, passwords, entry, charset, forceStreamMode = false)
         } catch (e: Exception) {
             try {
                 openEntryInputStream(file, passwords, entry, charset, forceStreamMode = true)
             } catch (e2: Exception) {
-                openEntryInputStreamViaZip(file, entry, charset) ?: throw e
+                openEntryInputStreamViaZip(file, entry, charset)
+                    ?: PeArchiveReader.openEntryInputStream(file, entry.name)
+                    ?: throw e
             }
         }
+        return stream ?: PeArchiveReader.openEntryInputStream(file, entry.name)
     }
 
     private fun openEntryInputStreamViaZip(

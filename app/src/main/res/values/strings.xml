@@ -3415,6 +3415,10 @@
     <string name="om_apk_clone_package">Clone package</string>
     <string name="om_apk_uninstall_current">Uninstall current</string>
     <string name="om_apk_try_install">Try to install</string>
+    <string name="om_apk_newer_installed">Newer version</string>
+    <string name="om_apk_downgrade_title">Downgrade APK</string>
+    <string name="om_apk_downgrade_message">“%1$s” is already installed as %2$s, which is newer than %3$s. Android refuses downgrades unless the current version is uninstalled first.</string>
+    <string name="om_apk_uninstall_and_install">Uninstall and install</string>
     <string name="om_apk_shizuku_install_failed">Shizuku install failed</string>
     <string name="om_apk_icon_vector">Vector / default</string>
     <string name="om_apk_icon_selected">Icon selected</string>

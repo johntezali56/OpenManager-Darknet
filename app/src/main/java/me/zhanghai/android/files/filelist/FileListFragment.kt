@@ -234,6 +234,24 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         this::onRequestNotificationPermissionInSettingsResult
     )
 
+    private var pendingDowngradeInstall: Pair<String, FileItem>? = null
+    private val uninstallForInstallLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val pending = pendingDowngradeInstall ?: return@registerForActivityResult
+        pendingDowngradeInstall = null
+        val (pkg, apkFile) = pending
+        val stillInstalled = try {
+            requireContext().packageManager.getPackageInfo(pkg, 0)
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        }
+        if (!stillInstalled && isAdded) {
+            installApk(apkFile)
+        }
+    }
+
     private var pendingSafIsObb = false
     private var lastPromptedSafPath: Path? = null
     private var pendingHighlightPath: String? = null
@@ -3444,6 +3462,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             startActivitySafe(uri.createInstallPackageIntent())
         } else {
             FileJobService.installApk(path, requireContext())
+        }
+    }
+
+    override fun uninstallAndInstallApk(packageName: String, file: FileItem) {
+        pendingDowngradeInstall = packageName to file
+        try {
+            val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null))
+                .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            uninstallForInstallLauncher.launch(intent)
+        } catch (_: Exception) {
+            pendingDowngradeInstall = null
+            showToast(getString(R.string.error))
         }
     }
 

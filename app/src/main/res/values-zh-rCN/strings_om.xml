@@ -2489,6 +2489,10 @@
     <string name="om_apk_clone_package">克隆包</string>
     <string name="om_apk_uninstall_current">卸载当前应用</string>
     <string name="om_apk_try_install">仍然安装</string>
+    <string name="om_apk_newer_installed">已安装更高版本</string>
+    <string name="om_apk_downgrade_title">降级安装 APK</string>
+    <string name="om_apk_downgrade_message">“%1$s”当前已安装更高版本 %2$s（待安装 %3$s）。未获取 Root 时 Android 不允许直接覆盖降级，是否先卸载高版本后再安装？</string>
+    <string name="om_apk_uninstall_and_install">卸载后安装</string>
     <string name="om_apk_shizuku_install_failed">使用 Shizuku 安装失败</string>
     <string name="om_apk_icon_vector">矢量 / 默认</string>
     <string name="om_apk_icon_selected">已选择图标</string>

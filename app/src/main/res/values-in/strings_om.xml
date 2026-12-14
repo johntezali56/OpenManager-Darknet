@@ -2490,6 +2490,10 @@
     <string name="om_apk_clone_package">Kloning paket</string>
     <string name="om_apk_uninstall_current">Copot yang ada</string>
     <string name="om_apk_try_install">Coba pasang</string>
+    <string name="om_apk_newer_installed">Versi lebih baru</string>
+    <string name="om_apk_downgrade_title">Pasang versi lebih lama</string>
+    <string name="om_apk_downgrade_message">“%1$s” sudah terpasang versi %2$s yang lebih baru dari %3$s. Android menolak penurunan versi kecuali versi saat ini dicopot terlebih dahulu.</string>
+    <string name="om_apk_uninstall_and_install">Copot lalu pasang</string>
     <string name="om_apk_shizuku_install_failed">Gagal memasang dengan Shizuku</string>
     <string name="om_apk_icon_vector">Vektor / bawaan</string>
     <string name="om_apk_icon_selected">Ikon dipilih</string>
