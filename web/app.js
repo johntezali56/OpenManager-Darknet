@@ -345,7 +345,8 @@
   const langItems = [...langMenu.querySelectorAll("[data-lang]")];
 
   // Promo video: Spanish for Spanish, English for every other language; portrait on a phone held
-  // upright. Only the poster loads with the page: the player is made on the first tap.
+  // upright. Only the poster loads with the page (set once the language is known, so a single one
+  // is fetched): the player is made on the first tap.
   const vid = document.getElementById("vid");
   const vidImg = vid.querySelector("img");
   const vidPlay = vid.querySelector(".play");
@@ -405,8 +406,6 @@
     b.focus();
     b.click();
   });
-  if (vidFmt !== "16x9") showVideo();
-
   let wanted = null;
   function setLang(lang) {
     wanted = lang;
@@ -447,6 +446,8 @@
     lang = base === "in" ? "id" : (i18n[base] || remote.has(base) || base === "es") ? base : "en";
   }
   if (!flags[lang]) lang = "en";
+  vidLang = lang === "es" ? "es" : "en";
+  showVideo();
   if (lang !== "es") setLang(lang);
 
   // Language menu: flag button, fades in; closes on a choice, outside tap or Escape; arrows move.
