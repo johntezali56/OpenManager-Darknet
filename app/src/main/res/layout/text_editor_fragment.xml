@@ -216,221 +216,254 @@
                     tools:text="14.0 sp (100%)" />
             </FrameLayout>
 
-            <!-- Search & Replace Panel (MT Manager Style at Bottom above Keyboard) -->
+            <!-- Search & Replace Panel (Compact, Theme-Adaptive above Keyboard) -->
             <LinearLayout
                 android:id="@+id/searchPanel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:background="#21252B"
-                android:elevation="6dp"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                android:paddingTop="0dp"
+                android:paddingBottom="6dp"
                 android:visibility="gone"
                 tools:visibility="visible">
 
-                <!-- Top Info and Options Bar -->
+                <View
+                    android:id="@+id/searchPanelDivider"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#262626" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="6dp">
+                    android:orientation="vertical"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="6dp">
 
-                    <TextView
-                        android:id="@+id/searchCountText"
-                        android:layout_width="0dp"
+                    <!-- Row 1: Search Input + Match Counter + Navigation Actions -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:textColor="#E5C07B"
-                        tools:text="Resultados: 0" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
-                    <!-- Cc: Match Case -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/searchCaseBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="38dp"
-                        android:layout_height="32dp"
-                        android:minWidth="0dp"
-                        android:padding="0dp"
-                        android:text="Cc"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:textColor="#DCDFE4" />
+                        <ImageButton
+                            android:id="@+id/replaceToggleBtn"
+                            android:layout_width="28dp"
+                            android:layout_height="34dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_expand_more"
+                            android:contentDescription="@string/text_editor_replace_label" />
 
-                    <!-- W: Whole Word -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/searchWordBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="38dp"
-                        android:layout_height="32dp"
-                        android:minWidth="0dp"
-                        android:padding="0dp"
-                        android:text="W"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:textColor="#DCDFE4" />
+                        <LinearLayout
+                            android:id="@+id/searchInputContainer"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="4dp">
 
-                    <!-- .*: Regex -->
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/searchRegexBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="38dp"
-                        android:layout_height="32dp"
-                        android:minWidth="0dp"
-                        android:padding="0dp"
-                        android:text=".*"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:textColor="#DCDFE4" />
-                </LinearLayout>
+                            <EditText
+                                android:id="@+id/searchEdit"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@null"
+                                android:hint="@string/text_editor_search_hint"
+                                android:textSize="13.5sp"
+                                android:singleLine="true"
+                                android:imeOptions="actionNext"
+                                android:inputType="textNoSuggestions" />
 
-                <!-- Search Input Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                            <TextView
+                                android:id="@+id/searchCountText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="11sp"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:visibility="gone"
+                                tools:visibility="visible"
+                                tools:text="1/5" />
 
-                    <TextView
-                        android:layout_width="54dp"
+                            <ImageButton
+                                android:id="@+id/searchClearBtn"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:background="?selectableItemBackgroundBorderless"
+                                android:src="@drawable/close_icon_control_normal_24dp"
+                                android:padding="5dp"
+                                android:scaleType="fitCenter"
+                                android:contentDescription="@string/clear"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <ImageButton
+                            android:id="@+id/searchPrevBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="2dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_arrow_upward_24dp"
+                            android:contentDescription="@string/text_editor_search_previous_caps" />
+
+                        <ImageButton
+                            android:id="@+id/searchNextBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:src="@drawable/ic_arrow_downward_24dp"
+                            android:contentDescription="@string/text_editor_search_next_caps" />
+
+                        <ImageButton
+                            android:id="@+id/searchCloseBtn"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="?selectableItemBackgroundBorderless"
+                            android:src="@drawable/close_icon_control_normal_24dp"
+                            android:contentDescription="@string/close" />
+                    </LinearLayout>
+
+                    <!-- Row 2: Replace Input + Actions (collapsible) -->
+                    <LinearLayout
+                        android:id="@+id/replaceRow"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/text_editor_search"
-                        android:textSize="13sp"
-                        android:textColor="#ABB2BF" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="5dp"
+                        android:visibility="gone"
+                        tools:visibility="visible">
 
-                    <EditText
-                        android:id="@+id/searchEdit"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:hint="@string/text_editor_search_hint"
-                        android:textSize="13sp"
-                        android:singleLine="true"
-                        android:imeOptions="actionNext"
-                        android:inputType="textNoSuggestions"
-                        android:background="@drawable/search_input_background"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:textColor="#DCDFE4"
-                        android:textColorHint="#5C6370" />
+                        <View
+                            android:layout_width="28dp"
+                            android:layout_height="1dp" />
 
-                    <ImageButton
-                        android:id="@+id/searchClearBtn"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:background="?selectableItemBackgroundBorderless"
-                        android:src="@drawable/close_icon_control_normal_24dp"
-                        android:contentDescription="@string/clear"
-                        app:tint="#ABB2BF" />
-                </LinearLayout>
+                        <LinearLayout
+                            android:id="@+id/replaceInputContainer"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="4dp">
 
-                <!-- Replace Input Row -->
-                <LinearLayout
-                    android:id="@+id/replaceRow"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="6dp">
+                            <EditText
+                                android:id="@+id/replaceEdit"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:background="@null"
+                                android:hint="@string/text_editor_replace_hint"
+                                android:textSize="13.5sp"
+                                android:singleLine="true"
+                                android:imeOptions="actionDone"
+                                android:inputType="textNoSuggestions" />
 
-                    <TextView
-                        android:layout_width="54dp"
+                            <ImageButton
+                                android:id="@+id/replaceClearBtn"
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:background="?selectableItemBackgroundBorderless"
+                                android:src="@drawable/close_icon_control_normal_24dp"
+                                android:padding="5dp"
+                                android:scaleType="fitCenter"
+                                android:contentDescription="@string/clear"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/replaceBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:layout_marginStart="6dp"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:gravity="center"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="@string/text_editor_replace_caps"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/replaceAllBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:layout_marginStart="4dp"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:gravity="center"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="@string/text_editor_replace_all_caps"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Row 3: Compact Search Option Pills -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/text_editor_replace_label"
-                        android:textSize="13sp"
-                        android:textColor="#ABB2BF" />
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="5dp">
 
-                    <EditText
-                        android:id="@+id/replaceEdit"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:hint="@string/text_editor_replace_hint"
-                        android:textSize="13sp"
-                        android:singleLine="true"
-                        android:imeOptions="actionDone"
-                        android:inputType="textNoSuggestions"
-                        android:background="@drawable/search_input_background"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:textColor="#DCDFE4"
-                        android:textColorHint="#5C6370" />
+                        <View
+                            android:layout_width="28dp"
+                            android:layout_height="1dp" />
 
-                    <ImageButton
-                        android:id="@+id/replaceClearBtn"
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:background="?selectableItemBackgroundBorderless"
-                        android:src="@drawable/close_icon_control_normal_24dp"
-                        android:contentDescription="@string/clear"
-                        app:tint="#ABB2BF" />
-                </LinearLayout>
+                        <TextView
+                            android:id="@+id/searchCaseBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:minWidth="34dp"
+                            android:paddingStart="9dp"
+                            android:paddingEnd="9dp"
+                            android:layout_marginEnd="6dp"
+                            android:gravity="center"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="Cc"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
 
-                <!-- Bottom Actions Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginTop="8dp">
+                        <TextView
+                            android:id="@+id/searchWordBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:minWidth="34dp"
+                            android:paddingStart="9dp"
+                            android:paddingEnd="9dp"
+                            android:layout_marginEnd="6dp"
+                            android:gravity="center"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text="W"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/searchPrevBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:text="@string/text_editor_search_previous_caps"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:textColor="#61AFEF" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/searchNextBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:text="@string/text_editor_search_next_caps"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:textColor="#61AFEF" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/replaceBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:text="@string/text_editor_replace_caps"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:textColor="#61AFEF" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/replaceAllBtn"
-                        style="?borderlessButtonStyle"
-                        android:layout_width="0dp"
-                        android:layout_height="36dp"
-                        android:layout_weight="1"
-                        android:text="@string/text_editor_replace_all_caps"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:textColor="#61AFEF" />
-
-                    <ImageButton
-                        android:id="@+id/searchCloseBtn"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="?selectableItemBackgroundBorderless"
-                        android:src="@drawable/close_icon_control_normal_24dp"
-                        android:contentDescription="@string/close"
-                        app:tint="#61AFEF" />
+                        <TextView
+                            android:id="@+id/searchRegexBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:minWidth="34dp"
+                            android:paddingStart="9dp"
+                            android:paddingEnd="9dp"
+                            android:layout_marginEnd="6dp"
+                            android:gravity="center"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:text=".*"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 

@@ -9,9 +9,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.text.format.Formatter
@@ -26,6 +28,7 @@ import android.view.SubMenu
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -38,7 +41,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -111,6 +116,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private var isSearchCaseSensitive = false
     private var isSearchRegex = false
     private var isSearchWholeWord = false
+    private var isProgrammaticSearchUpdate = false
+    private var suppressSearchPersistence = false
+    private var isReplaceRowExpanded = false
 
     // Display options
     private var isWordWrap = true
@@ -276,9 +284,15 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val demoSyntax = args.intent.getBooleanExtra("DEMO_OPEN_SYNTAX", false)
         if (demoSearch) {
             view.postDelayed({
-                openSearchPanel()
-                binding.searchEdit.setText("OpenManager")
-                binding.replaceEdit.setText("OpenManagerPro")
+                suppressSearchPersistence = true
+                try {
+                    openSearchPanel()
+                    setReplaceRowExpanded(true)
+                    binding.searchEdit.setText("OpenManager")
+                    binding.replaceEdit.setText("OpenManagerPro")
+                } finally {
+                    suppressSearchPersistence = false
+                }
             }, 300)
         } else if (demoPrefs) {
             view.postDelayed({
@@ -612,15 +626,76 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Token colors depend on the theme.
         applyLanguage()
         binding.editorStatusStrip.setBackgroundColor(theme.gutterColor)
-        binding.searchPanel.setBackgroundColor(theme.gutterColor)
         recolorChrome(binding.editorStatusStrip, theme)
-        recolorChrome(binding.searchPanel, theme)
+        applySearchPanelTheme(theme)
         if (view != null) updateSubtitle()
         try {
             requireActivity().window.navigationBarColor = theme.gutterColor
         } catch (ignored: Throwable) {}
         // After the line above: with the symbol bar shown, the navigation bar takes its color.
         applySymbolBarColors()
+    }
+
+    private fun currentSearchBarColors(theme: EditorTheme = currentTheme): EditorSearchBarColors {
+        val palette = context?.let { me.zhanghai.android.files.theme.custom.OpenManagerPalette.from(it) }
+        return EditorSearchBarColors.from(theme, palette)
+    }
+
+    private fun roundedSearchDrawable(
+        fillColor: Int,
+        strokeColor: Int? = null,
+        radiusDp: Float = 8f
+    ): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * density
+            setColor(fillColor)
+            if (strokeColor != null) {
+                setStroke((1f * density).toInt().coerceAtLeast(1), strokeColor)
+            }
+        }
+    }
+
+    private fun applySearchPanelTheme(theme: EditorTheme) {
+        if (!this::binding.isInitialized) return
+        val colors = currentSearchBarColors(theme)
+        binding.searchPanel.setBackgroundColor(colors.panelBg)
+        binding.searchPanelDivider.setBackgroundColor(colors.dividerColor)
+        binding.searchInputContainer.background =
+            roundedSearchDrawable(colors.inputBg, colors.inputBorderColor, 8f)
+        binding.replaceInputContainer.background =
+            roundedSearchDrawable(colors.inputBg, colors.inputBorderColor, 8f)
+
+        binding.searchEdit.setTextColor(colors.textPrimary)
+        binding.searchEdit.setHintTextColor(colors.textSecondary)
+        binding.replaceEdit.setTextColor(colors.textPrimary)
+        binding.replaceEdit.setHintTextColor(colors.textSecondary)
+        binding.searchCountText.setTextColor(colors.textSecondary)
+
+        val iconTint = ColorStateList.valueOf(colors.iconTint)
+        for (button in arrayOf(
+            binding.replaceToggleBtn,
+            binding.searchClearBtn,
+            binding.replaceClearBtn,
+            binding.searchPrevBtn,
+            binding.searchNextBtn,
+            binding.searchCloseBtn
+        )) {
+            button.clearColorFilter()
+            ImageViewCompat.setImageTintList(button, iconTint)
+        }
+
+        val replaceTextColor = if (EditorTheme.contrast(colors.accentBg, colors.pillInactiveBg) >= 3.0) {
+            colors.accentBg
+        } else {
+            colors.textPrimary
+        }
+        for (button in arrayOf(binding.replaceBtn, binding.replaceAllBtn)) {
+            button.background = roundedSearchDrawable(colors.pillInactiveBg, colors.pillInactiveBorder, 6f)
+            button.setTextColor(replaceTextColor)
+        }
+        updateSearchOptionButtons(colors)
     }
 
     /**
@@ -1113,9 +1188,49 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun setupSearchPanel() {
+        context?.let { ctx ->
+            isSearchCaseSensitive = TextEditorSettings.isSearchCaseSensitive(ctx)
+            isSearchWholeWord = TextEditorSettings.isSearchWholeWord(ctx)
+            isSearchRegex = TextEditorSettings.isSearchRegex(ctx)
+        }
+
+        binding.replaceToggleBtn.setOnClickListener {
+            setReplaceRowExpanded(!isReplaceRowExpanded)
+        }
+
         binding.searchEdit.doAfterTextChanged {
+            val query = it?.toString().orEmpty()
+            binding.searchClearBtn.isVisible = query.isNotEmpty()
+            if (!isProgrammaticSearchUpdate && !suppressSearchPersistence && query.isNotEmpty()) {
+                context?.let { ctx -> TextEditorSettings.setLastSearchQuery(ctx, query) }
+            }
             performSearch(resetCurrent = true)
         }
+        binding.replaceEdit.doAfterTextChanged {
+            val replacement = it?.toString().orEmpty()
+            binding.replaceClearBtn.isVisible = replacement.isNotEmpty()
+            if (!isProgrammaticSearchUpdate && !suppressSearchPersistence) {
+                context?.let { ctx -> TextEditorSettings.setLastReplaceText(ctx, replacement) }
+            }
+        }
+
+        binding.searchEdit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT || actionId == EditorInfo.IME_ACTION_SEARCH) {
+                nextSearchMatch()
+                true
+            } else {
+                false
+            }
+        }
+        binding.replaceEdit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                replaceCurrentMatch()
+                true
+            } else {
+                false
+            }
+        }
+
         binding.searchClearBtn.setOnClickListener {
             binding.searchEdit.text.clear()
         }
@@ -1133,6 +1248,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Case Sensitive Toggle
         binding.searchCaseBtn.setOnClickListener {
             isSearchCaseSensitive = !isSearchCaseSensitive
+            context?.let { ctx -> TextEditorSettings.setSearchCaseSensitive(ctx, isSearchCaseSensitive) }
             updateSearchOptionButtons()
             performSearch(resetCurrent = true)
         }
@@ -1140,6 +1256,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Whole Word Toggle
         binding.searchWordBtn.setOnClickListener {
             isSearchWholeWord = !isSearchWholeWord
+            context?.let { ctx -> TextEditorSettings.setSearchWholeWord(ctx, isSearchWholeWord) }
             updateSearchOptionButtons()
             performSearch(resetCurrent = true)
         }
@@ -1147,11 +1264,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Regex Toggle
         binding.searchRegexBtn.setOnClickListener {
             isSearchRegex = !isSearchRegex
+            context?.let { ctx -> TextEditorSettings.setSearchRegex(ctx, isSearchRegex) }
             updateSearchOptionButtons()
             performSearch(resetCurrent = true)
         }
 
-        updateSearchOptionButtons()
+        applySearchPanelTheme(currentTheme)
+        setReplaceRowExpanded(false)
 
         binding.searchCloseBtn.setOnClickListener {
             closeSearchPanel()
@@ -1165,19 +1284,31 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
     }
 
-    private fun updateSearchOptionButtons() {
-        // Active pills get accent background with crisp white text
-        val activeBg = Color.parseColor("#2196F3")
-        val inactiveBg = Color.TRANSPARENT
+    private fun setReplaceRowExpanded(expanded: Boolean) {
+        isReplaceRowExpanded = expanded && !isReadOnly
+        binding.replaceToggleBtn.isVisible = !isReadOnly
+        binding.replaceRow.isVisible = isReplaceRowExpanded
+        binding.replaceToggleBtn.rotation = if (isReplaceRowExpanded) 180f else 0f
+    }
 
-        binding.searchCaseBtn.setBackgroundColor(if (isSearchCaseSensitive) activeBg else inactiveBg)
-        binding.searchCaseBtn.setTextColor(if (isSearchCaseSensitive) Color.WHITE else Color.parseColor("#ABB2BF"))
-
-        binding.searchWordBtn.setBackgroundColor(if (isSearchWholeWord) activeBg else inactiveBg)
-        binding.searchWordBtn.setTextColor(if (isSearchWholeWord) Color.WHITE else Color.parseColor("#ABB2BF"))
-
-        binding.searchRegexBtn.setBackgroundColor(if (isSearchRegex) activeBg else inactiveBg)
-        binding.searchRegexBtn.setTextColor(if (isSearchRegex) Color.WHITE else Color.parseColor("#ABB2BF"))
+    private fun updateSearchOptionButtons(colors: EditorSearchBarColors = currentSearchBarColors()) {
+        for ((button, active) in arrayOf(
+            binding.searchCaseBtn to isSearchCaseSensitive,
+            binding.searchWordBtn to isSearchWholeWord,
+            binding.searchRegexBtn to isSearchRegex
+        )) {
+            if (active) {
+                button.background = roundedSearchDrawable(colors.accentBg, radiusDp = 6f)
+                button.setTextColor(colors.onAccentText)
+            } else {
+                button.background = roundedSearchDrawable(
+                    colors.pillInactiveBg,
+                    colors.pillInactiveBorder,
+                    radiusDp = 6f
+                )
+                button.setTextColor(colors.textSecondary)
+            }
+        }
     }
 
     private fun toggleSearchPanel() {
@@ -1189,6 +1320,28 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun openSearchPanel() {
+        if (binding.searchEdit.text.isNullOrEmpty() && !suppressSearchPersistence) {
+            val savedQuery = context?.let { TextEditorSettings.getLastSearchQuery(it) }.orEmpty()
+            val savedReplace = context?.let { TextEditorSettings.getLastReplaceText(it) }.orEmpty()
+            isProgrammaticSearchUpdate = true
+            try {
+                if (savedQuery.isNotEmpty()) {
+                    binding.searchEdit.setText(savedQuery)
+                }
+                if (binding.replaceEdit.text.isNullOrEmpty() && savedReplace.isNotEmpty()) {
+                    binding.replaceEdit.setText(savedReplace)
+                }
+            } finally {
+                isProgrammaticSearchUpdate = false
+            }
+        }
+        binding.searchClearBtn.isVisible = !binding.searchEdit.text.isNullOrEmpty()
+        binding.replaceClearBtn.isVisible = !binding.replaceEdit.text.isNullOrEmpty()
+        if (!binding.searchEdit.text.isNullOrEmpty()) {
+            binding.searchEdit.selectAll()
+        }
+        setReplaceRowExpanded(isReplaceRowExpanded)
+        applySearchPanelTheme(currentTheme)
         binding.searchPanel.visibility = View.VISIBLE
         applyBottomBarInsets()
         binding.searchEdit.requestFocus()
@@ -1199,7 +1352,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         binding.searchPanel.visibility = View.GONE
         applyBottomBarInsets()
         runCatching { editor.searcher.stopSearch() }
-        binding.searchCountText.setText(R.string.text_editor_no_matches)
+        binding.searchCountText.text = ""
+        binding.searchCountText.isVisible = false
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -1208,7 +1362,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val searcher = editor.searcher
         if (query.isEmpty()) {
             searcher.stopSearch()
-            binding.searchCountText.setText(R.string.text_editor_no_matches)
+            binding.searchCountText.text = ""
+            binding.searchCountText.isVisible = false
             return
         }
         val type = when {
@@ -1222,21 +1377,26 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         } catch (e: Exception) {
             // A regular expression that is still being typed.
             searcher.stopSearch()
-            binding.searchCountText.setText(R.string.text_editor_no_matches)
+            binding.searchCountText.text = "0/0"
+            binding.searchCountText.isVisible = true
         }
     }
 
     private fun updateSearchCount() {
         if (!this::binding.isInitialized || binding.searchPanel.visibility != View.VISIBLE) return
+        if (binding.searchEdit.text.isNullOrEmpty()) {
+            binding.searchCountText.isVisible = false
+            return
+        }
         val searcher = editor.searcher
         val count = if (searcher.hasQuery()) searcher.matchedPositionCount else 0
+        binding.searchCountText.isVisible = true
         if (count <= 0) {
-            binding.searchCountText.setText(R.string.text_editor_no_matches)
+            binding.searchCountText.text = "0/0"
             return
         }
         val current = searcher.currentMatchedPositionIndex
-        binding.searchCountText.text =
-            getString(R.string.text_editor_match_count, (current + 1).coerceAtLeast(0), count)
+        binding.searchCountText.text = "${(current + 1).coerceAtLeast(1)}/$count"
     }
 
     private fun nextSearchMatch() {
@@ -1530,6 +1690,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         isReadOnly = readOnly
         editor.isEditable = !readOnly
         binding.symbolBar.visibility = if (readOnly || !TextEditorSettings.isShowSymbolBar(requireContext())) View.GONE else View.VISIBLE
+        if (this::binding.isInitialized) {
+            setReplaceRowExpanded(isReplaceRowExpanded)
+        }
         applyBottomBarInsets()
         updateEditModeIcon()
         activity?.invalidateOptionsMenu()

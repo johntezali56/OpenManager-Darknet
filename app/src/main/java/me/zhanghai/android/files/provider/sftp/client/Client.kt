@@ -6,21 +6,33 @@
 package me.zhanghai.android.files.provider.sftp.client
 
 import java8.nio.channels.SeekableByteChannel
+import me.zhanghai.android.files.provider.common.EMPTY
 import me.zhanghai.android.files.provider.common.LocalWatchService
 import me.zhanghai.android.files.provider.common.NotifyEntryModifiedSeekableByteChannel
+import me.zhanghai.android.files.provider.common.asFuture
+import me.zhanghai.android.files.provider.common.map
 import me.zhanghai.android.files.util.closeSafe
+import me.zhanghai.android.files.util.findCauseByClass
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.OpenMode
+import net.schmizz.sshj.sftp.PacketType
+import net.schmizz.sshj.sftp.RemoteFileAccessor
 import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
 import net.schmizz.sshj.transport.TransportException
 import net.schmizz.sshj.userauth.UserAuthException
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.AsynchronousCloseException
+import java.nio.channels.ClosedByInterruptException
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.ExecutionException
 import java8.nio.file.Path as Java8Path
 
 object Client {
@@ -190,17 +202,133 @@ object Client {
         val (client, file) = call(authority, isSideEffectFree(flags)) {
             it to it.open(path.remotePath, flags, attributes)
         }
-        // A read or write that breaks the link also breaks the channel the file is on.
-        val onBroken = { error: Throwable ->
-            val failure = SftpFailure.of(error)
-            if (failure.dropsChannel) dropBroken(authority, client, failure, error)
-        }
+        val onBroken = sftpBrokenHandler(authority, client)
         return NotifyEntryModifiedSeekableByteChannel(
             FileByteChannel(file, flags.contains(OpenMode.APPEND), onBroken) {
                 connectionLost(authority, IOException()).message.orEmpty()
             },
             path as Java8Path
         )
+    }
+
+    @Throws(ClientException::class)
+    fun openInputStream(path: Path, flags: Set<OpenMode>): InputStream {
+        val authority = path.authority
+        val (client, file) = call(authority, isSideEffectFree(flags)) {
+            it to it.open(path.remotePath, flags, FileAttributes.EMPTY)
+        }
+        val onBroken = sftpBrokenHandler(authority, client)
+        val lostMsg = { connectionLost(authority, IOException()).message.orEmpty() }
+        return SftpPipelinedReader(
+            readAsync = { offset, length ->
+                guardedStreamCall(onBroken, lostMsg) {
+                    RemoteFileAccessor.asyncRead(file, offset, length)
+                }.asFuture().map(
+                    { response ->
+                        val dataLength: Int
+                        when (response.type) {
+                            PacketType.STATUS -> {
+                                response.ensureStatusIs(Response.StatusCode.EOF)
+                                return@map ByteBuffer::class.EMPTY
+                            }
+                            PacketType.DATA -> {
+                                dataLength = response.readUInt32AsInt()
+                            }
+                            else -> throw SFTPException("Unexpected packet type ${response.type}")
+                        }
+                        if (dataLength == 0) {
+                            return@map ByteBuffer::class.EMPTY
+                        }
+                        val copyLen = dataLength.coerceAtMost(length)
+                        ByteBuffer.wrap(response.array(), response.rpos(), copyLen)
+                    },
+                    { e -> mapSftpAsyncError(e, onBroken) }
+                )
+            },
+            onClose = {
+                guardedStreamCall(onBroken, lostMsg) { file.close() }
+            }
+        )
+    }
+
+    @Throws(ClientException::class)
+    fun openOutputStream(
+        path: Path,
+        flags: Set<OpenMode>,
+        attributes: FileAttributes
+    ): OutputStream {
+        val authority = path.authority
+        val (client, file) = call(authority, isSideEffectFree(flags)) {
+            it to it.open(path.remotePath, flags, attributes)
+        }
+        val onBroken = sftpBrokenHandler(authority, client)
+        val lostMsg = { connectionLost(authority, IOException()).message.orEmpty() }
+        return SftpPipelinedWriter(
+            writeAsync = { offset, data, off, len ->
+                guardedStreamCall(onBroken, lostMsg) {
+                    RemoteFileAccessor.asyncWrite(file, offset, data, off, len)
+                }.asFuture().map(
+                    { response ->
+                        response.ensureStatusPacketIsOK()
+                        Unit
+                    },
+                    { e -> mapSftpAsyncError(e, onBroken) }
+                )
+            },
+            onClose = {
+                try {
+                    guardedStreamCall(onBroken, lostMsg) { file.close() }
+                } catch (e: SFTPException) {
+                    if (e.statusCode != Response.StatusCode.NO_SUCH_FILE) {
+                        throw e
+                    }
+                } finally {
+                    LocalWatchService.onEntryModified(path as Java8Path)
+                }
+            }
+        )
+    }
+
+    private fun sftpBrokenHandler(authority: Authority, client: SFTPClient): (Throwable) -> Unit = { error ->
+        val failure = SftpFailure.of(error)
+        if (failure.dropsChannel) dropBroken(authority, client, failure, error)
+    }
+
+    private inline fun <T> guardedStreamCall(
+        noinline onBroken: (Throwable) -> Unit,
+        noinline lostMessage: () -> String,
+        block: () -> T
+    ): T =
+        try {
+            block()
+        } catch (e: RuntimeException) {
+            onBroken(e)
+            throw IOException(lostMessage(), e)
+        } catch (e: IOException) {
+            onBroken(e)
+            throw when {
+                e is SFTPException && e.statusCode == Response.StatusCode.INVALID_HANDLE ->
+                    AsynchronousCloseException().apply { initCause(e) }
+                e.findCauseByClass<InterruptedException>() != null ->
+                    ClosedByInterruptException().apply { initCause(e) }
+                else -> e
+            }
+        }
+
+    private fun mapSftpAsyncError(e: Exception, onBroken: (Throwable) -> Unit): Exception {
+        val execCause = (e as? ExecutionException)?.cause ?: return e
+        if (execCause is IOException) {
+            onBroken(execCause)
+            val specific = when {
+                execCause is SFTPException && execCause.statusCode == Response.StatusCode.INVALID_HANDLE ->
+                    AsynchronousCloseException().apply { initCause(execCause) }
+                execCause.findCauseByClass<InterruptedException>() != null ->
+                    ClosedByInterruptException().apply { initCause(execCause) }
+                else -> execCause
+            }
+            return ExecutionException(specific)
+        }
+        return e
     }
 
     @Throws(ClientException::class)

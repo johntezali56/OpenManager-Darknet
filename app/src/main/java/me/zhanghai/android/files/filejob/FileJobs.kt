@@ -342,6 +342,9 @@ private class ScanInfo {
         private set
 
     private var lastNotificationTimeMillis = 0L
+    private val speedTracker = TransferSpeedTracker(SystemClock.elapsedRealtime())
+
+    fun currentBytesPerSecond(): Long = speedTracker.update(transferredSize, SystemClock.elapsedRealtime())
 
     fun incrementFileCount() {
         ++fileCount
@@ -378,22 +381,29 @@ private fun FileJob.postTransferSizeNotification(
     val target = transferInfo.target!!
     val size = transferInfo.size
     val transferredSize = transferInfo.transferredSize
+    val sizeString = size.asFileSize().formatHumanReadable(service)
+    val transferredSizeString = transferredSize.asFileSize().formatHumanReadable(service)
+    val speedBps = transferInfo.currentBytesPerSecond()
+    val speedSuffix = if (speedBps > 0L) " • ${TransferSpeedTracker.formatSpeed(speedBps)}" else ""
     if (fileCount == 1) {
         title = getString(titleOneRes, getFileName(currentSource), getFileName(target))
-        val sizeString = size.asFileSize().formatHumanReadable(service)
-        val transferredSizeString = transferredSize.asFileSize().formatHumanReadable(service)
         text = getString(
             R.string.file_job_transfer_size_notification_text_one_format, transferredSizeString,
             sizeString
-        )
+        ) + speedSuffix
     } else {
         title = getQuantityString(titleMultipleRes, fileCount, fileCount, getFileName(target))
         val currentFileIndex = (transferInfo.transferredFileCount + 1)
             .coerceAtMost(fileCount)
-        text = getString(
+        val countStr = getString(
             R.string.file_job_transfer_size_notification_text_multiple_format, currentFileIndex,
             fileCount
         )
+        text = if (size > 0L) {
+            "$countStr • $transferredSizeString / $sizeString$speedSuffix"
+        } else {
+            "$countStr$speedSuffix"
+        }
     }
     val max: Int
     val progress: Int
@@ -460,6 +470,9 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
         private set
 
     private var lastNotificationTimeMillis = 0L
+    private val speedTracker = TransferSpeedTracker(SystemClock.elapsedRealtime())
+
+    fun currentBytesPerSecond(): Long = speedTracker.update(transferredSize, SystemClock.elapsedRealtime())
 
     fun incrementTransferredFileCount() {
         ++transferredFileCount

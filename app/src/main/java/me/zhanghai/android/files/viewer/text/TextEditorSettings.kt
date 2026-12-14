@@ -26,6 +26,11 @@ object TextEditorSettings {
     private const val PREF_CONFIRM_ON_EXIT = "text_editor_confirm_on_exit"
     private const val PREF_BACKUP_ON_SAVE = "text_editor_backup_on_save"
     private const val PREF_AXML_ID2NAME = "text_editor_axml_id2name"
+    private const val PREF_LAST_SEARCH_QUERY = "text_editor_last_search_query"
+    private const val PREF_LAST_REPLACE_TEXT = "text_editor_last_replace_text"
+    private const val PREF_SEARCH_CASE_SENSITIVE = "text_editor_search_case_sensitive"
+    private const val PREF_SEARCH_WHOLE_WORD = "text_editor_search_whole_word"
+    private const val PREF_SEARCH_REGEX = "text_editor_search_regex"
 
     const val DEFAULT_FONT_SIZE = 14f
     const val MIN_FONT_SIZE = 8f
@@ -206,6 +211,56 @@ object TextEditorSettings {
     fun setAxmlId2Name(context: Context, enabled: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_AXML_ID2NAME, enabled)
+        }
+    }
+
+    fun getLastSearchQuery(context: Context): String =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getString(PREF_LAST_SEARCH_QUERY, "") ?: ""
+
+    fun setLastSearchQuery(context: Context, query: String) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putString(PREF_LAST_SEARCH_QUERY, query)
+        }
+    }
+
+    fun getLastReplaceText(context: Context): String =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getString(PREF_LAST_REPLACE_TEXT, "") ?: ""
+
+    fun setLastReplaceText(context: Context, text: String) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putString(PREF_LAST_REPLACE_TEXT, text)
+        }
+    }
+
+    fun isSearchCaseSensitive(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(PREF_SEARCH_CASE_SENSITIVE, false)
+
+    fun setSearchCaseSensitive(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_SEARCH_CASE_SENSITIVE, enabled)
+        }
+    }
+
+    fun isSearchWholeWord(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(PREF_SEARCH_WHOLE_WORD, false)
+
+    fun setSearchWholeWord(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_SEARCH_WHOLE_WORD, enabled)
+        }
+    }
+
+    fun isSearchRegex(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(PREF_SEARCH_REGEX, false)
+
+    fun setSearchRegex(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_SEARCH_REGEX, enabled)
         }
     }
 

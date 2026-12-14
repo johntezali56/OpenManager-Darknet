@@ -45,6 +45,7 @@ import me.zhanghai.android.files.filelist.FileListActivity
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.extraPathList
+import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import android.util.LruCache
@@ -83,9 +84,14 @@ class VaultActivity : VaultBaseActivity() {
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
-    private val thumbLoading = HashSet<String>()
-    private val thumbDecoder = Executors.newFixedThreadPool(2) { r -> Thread(r, "om-vault-thumb") }
-    private val thumbRetaker = Executors.newFixedThreadPool(2) { r -> Thread(r, "om-vault-retake") }
+    private val thumbScheduler = VaultThumbScheduler<Item>()
+    private val thumbDecoder = Executors.newFixedThreadPool(
+        if (PerformanceModeManager.isEnabled) 2 else 4
+    ) { r -> Thread(r, "om-vault-thumb").apply { priority = Thread.NORM_PRIORITY } }
+    private val thumbRetaker = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "om-vault-retake").apply { priority = Thread.MIN_PRIORITY }
+    }
+    private val retakingKeys = Collections.synchronizedSet(HashSet<String>())
 
     private val onLocked: () -> Unit = { clearItems() }
 
@@ -115,6 +121,13 @@ class VaultActivity : VaultBaseActivity() {
             skipButton.isEnabled = false
         }
         applyViewMode()
+        recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    ensureVisibleThumbnailsLoaded()
+                }
+            }
+        })
         fab.setOnClickListener {
             // More videos may join an import that is running (it goes on in the background).
             pickVideos.launch(Unit)
@@ -237,7 +250,8 @@ class VaultActivity : VaultBaseActivity() {
         loadGeneration.incrementAndGet()
         // Thumbnails are dropped, not recycled: a row may still draw one this frame.
         thumbCache.evictAll()
-        synchronized(thumbLoading) { thumbLoading.clear() }
+        thumbScheduler.clear()
+        retakingKeys.clear()
         items.clear()
         stableIds.clear()
         adapter.notifyDataSetChanged()
@@ -299,38 +313,84 @@ class VaultActivity : VaultBaseActivity() {
         }
         holder.thumbnail.setImageBitmap(null)
         holder.shownBitmap = null
-        synchronized(thumbLoading) { if (!thumbLoading.add(key)) return }
-        val generation = loadGeneration.get()
-        val cellPx = thumbCellPx
         holder.thumbKey = key
-        holder.thumbJob = thumbDecoder.submit(Runnable {
-            val bitmap = try {
-                if (generation != loadGeneration.get() || !VaultSession.isUnlocked) null
-                else VaultSession.open(item.file).let { ref ->
+        scheduleThumbnail(item)
+    }
+
+    private fun scheduleThumbnail(item: Item) {
+        if (isDestroyed) return
+        val key = item.file.name
+        if (thumbCache.get(key) != null) return
+        val generation = loadGeneration.get()
+        if (!thumbScheduler.enqueue(VaultThumbScheduler.Request(key, item, generation))) return
+        thumbDecoder.execute { drainNextThumbnail() }
+    }
+
+    private fun drainNextThumbnail() {
+        val req = thumbScheduler.pollNext() ?: return
+        var bitmap: Bitmap? = null
+        var missingThumb = false
+        try {
+            if (req.generation == loadGeneration.get() && VaultSession.isUnlocked) {
+                VaultSession.open(req.payload.file).let { ref ->
                     try {
-                        ref.thumbnail()?.let { bytes -> decodeThumbnail(bytes, cellPx).also { bytes.fill(0) } }
+                        val bytes = ref.thumbnail()
+                        if (bytes != null) {
+                            bitmap = decodeThumbnail(bytes, thumbCellPx)
+                            bytes.fill(0)
+                        } else {
+                            missingThumb = true
+                        }
                     } finally {
                         ref.close()
                     }
                 }
-            } catch (e: Exception) {
-                null
             }
-            runOnUiThread {
-                synchronized(thumbLoading) { thumbLoading.remove(key) }
-                if (generation != loadGeneration.get() || bitmap == null) return@runOnUiThread
-                showThumbnail(key, bitmap)
+        } catch (_: Exception) {
+        } finally {
+            thumbScheduler.complete(req.key)
+        }
+        runOnUiThread {
+            if (req.generation != loadGeneration.get()) return@runOnUiThread
+            val decoded = bitmap
+            if (decoded != null) {
+                showThumbnail(req.key, decoded)
+            } else if (missingThumb) {
+                enqueueRetakeThumbnail(req.generation, req.payload)
             }
-        })
+        }
     }
 
     /** Drops [holder]'s pending decode if it has not started yet (a started one finishes). */
     private fun cancelThumbnail(holder: Holder) {
-        val job = holder.thumbJob ?: return
-        val key = holder.thumbKey
-        holder.thumbJob = null
+        val key = holder.thumbKey ?: return
         holder.thumbKey = null
-        if (job.cancel(false) && key != null) synchronized(thumbLoading) { thumbLoading.remove(key) }
+        thumbScheduler.cancelPending(key)
+    }
+
+    private fun syncHolderThumbnail(holder: Holder) {
+        val key = holder.boundName ?: return
+        val cached = thumbCache.get(key)
+        if (cached != null) {
+            if (holder.shownBitmap !== cached) {
+                holder.thumbnail.setImageBitmap(cached)
+                holder.shownBitmap = cached
+            }
+            return
+        }
+        if (holder.shownBitmap == null) {
+            items.firstOrNull { it.file.name == key }?.let { item ->
+                holder.thumbKey = key
+                scheduleThumbnail(item)
+            }
+        }
+    }
+
+    private fun ensureVisibleThumbnailsLoaded() {
+        for (i in 0 until recyclerView.childCount) {
+            val holder = recyclerView.getChildViewHolder(recyclerView.getChildAt(i)) as? Holder ?: continue
+            syncHolderThumbnail(holder)
+        }
     }
 
     /** Keeps [bitmap] as [key]'s thumbnail and puts it in the row showing it, if any. */
@@ -342,7 +402,6 @@ class VaultActivity : VaultBaseActivity() {
                 holder.thumbnail.setImageBitmap(bitmap)
                 holder.shownBitmap = bitmap
                 if (holder.thumbKey == key) {
-                    holder.thumbJob = null
                     holder.thumbKey = null
                 }
             }
@@ -351,31 +410,41 @@ class VaultActivity : VaultBaseActivity() {
 
     /**
      * Thumbnails taken by an older rule (a frame from the wrong time, 320 px), or none at all, are
-     * taken again (960×540, see [VaultImporter.THUMB_RULE]) two videos at a time, and each row is
-     * updated as its new picture is written. Done once per video: the rule is kept in its meta.
+     * taken again (960×540, see [VaultImporter.THUMB_RULE]) one video at a time at min priority,
+     * and each row is updated as its new picture is written.
      */
     private fun retakeOldThumbnails(generation: Int, stale: List<Item>) {
-        val cellPx = thumbCellPx
         for (item in stale) {
-            thumbRetaker.execute {
+            enqueueRetakeThumbnail(generation, item)
+        }
+    }
+
+    private fun enqueueRetakeThumbnail(generation: Int, item: Item) {
+        val key = item.file.name
+        if (!retakingKeys.add(key)) return
+        val cellPx = thumbCellPx
+        thumbRetaker.execute {
+            try {
                 if (generation != loadGeneration.get() || !VaultSession.isUnlocked) return@execute
                 val (meta, jpeg) = try {
                     VaultImporter.retakeThumbnail(item.file) ?: return@execute
                 } catch (e: Exception) {
-                    Log.w(TAG, "thumbnail of ${item.file.name} not taken again: $e")
+                    Log.w(TAG, "thumbnail of $key not taken again: $e")
                     return@execute
                 }
                 val thumb = jpeg?.let { decodeThumbnail(it, cellPx).also { _ -> it.fill(0) } }
                 if (BuildConfig.DEBUG) {
-                    Log.i(TAG, "thumbnail retaken ${item.file.name} new=${thumb != null} size=${thumb?.width}x${thumb?.height}")
+                    Log.i(TAG, "thumbnail retaken $key new=${thumb != null} size=${thumb?.width}x${thumb?.height}")
                 }
                 runOnUiThread {
                     if (generation != loadGeneration.get()) return@runOnUiThread
                     val index = items.indexOfFirst { it.file == item.file }
                     if (index < 0) return@runOnUiThread
                     items[index] = items[index].copy(meta = meta)
-                    if (thumb != null) showThumbnail(item.file.name, thumb)
+                    if (thumb != null) showThumbnail(key, thumb)
                 }
+            } finally {
+                retakingKeys.remove(key)
             }
         }
     }
@@ -598,9 +667,15 @@ class VaultActivity : VaultBaseActivity() {
         override fun getItemId(position: Int): Long =
             stableIds.getOrPut(items[position].file.name) { stableIds.size.toLong() }
 
+        override fun onViewAttachedToWindow(holder: Holder) {
+            super.onViewAttachedToWindow(holder)
+            syncHolderThumbnail(holder)
+        }
+
         override fun onViewRecycled(holder: Holder) {
             cancelThumbnail(holder)
             holder.boundName = null
+            holder.shownBitmap = null
         }
 
         override fun getItemViewType(position: Int): Int = viewMode
@@ -650,7 +725,6 @@ class VaultActivity : VaultBaseActivity() {
         var boundName: String? = null
         /** The bitmap set in [thumbnail] (a cached one is not set again on a rebind). */
         var shownBitmap: Bitmap? = null
-        var thumbJob: java.util.concurrent.Future<*>? = null
         var thumbKey: String? = null
     }
 

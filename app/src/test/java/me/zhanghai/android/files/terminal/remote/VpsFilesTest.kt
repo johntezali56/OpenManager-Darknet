@@ -55,4 +55,15 @@ class VpsFilesTest {
         assertTrue(source("terminal/remote/RemoteFilesLauncher.kt").contains("Client.shareConnection("))
         assertTrue(source("provider/sftp/client/Client.kt").contains("shared.newSFTPClient()"))
     }
+
+    @Test
+    fun homeButtonLeavesVpsForLocalPhoneHome() {
+        val activity = source("filelist/FileListActivity.kt")
+        val homeClick = activity.substringAfter("btnBottomHome.setOnClickListener {")
+            .substringBefore("\n        }")
+        assertTrue(homeClick.contains("current?.sftpAuthority != null"))
+        assertTrue(homeClick.contains("leaveRemote(activeFragment)"))
+        assertTrue(homeClick.contains("localHomeFor(activeFragment)"))
+        assertFalse(homeClick.contains("homeFor(activeFragment)"))
+    }
 }

@@ -11,13 +11,15 @@ import java.io.InterruptedIOException
 import java.io.OutputStream
 
 // Can handle ProgressCopyOption.
+private const val COPY_BUFFER_SIZE = 256 * 1024
+
 @Throws(IOException::class)
 fun InputStream.copyTo(
     outputStream: OutputStream,
     intervalMillis: Long,
     listener: ((Long) -> Unit)?
 ) {
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    val buffer = ByteArray(COPY_BUFFER_SIZE)
     var lastProgressMillis = System.currentTimeMillis()
     var copiedSize = 0L
     while (true) {

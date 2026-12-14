@@ -630,20 +630,6 @@ if pos=$(find_text "$chip"); then
         else
             fail "the VPS panel does not show 'CI OpenSSH:/home/omtest/probe/'"
         fi
-        if pos=$(find_text "Home" "Inicio"); then
-            adb shell input tap $pos
-            if wait_text 15 "CI OpenSSH:/home/omtest/" >/dev/null && find_text "probe" >/dev/null; then
-                shot 07d2_vps_home
-                pass "the home button takes the VPS panel to the VPS home folder"
-            else
-                shot 07d2_vps_home_wrong
-                fail "the home button did not open /home/omtest on the VPS"
-            fi
-            pos=$(find_text "probe") && adb shell input tap $pos
-            wait_text 15 "vps_photo.png" >/dev/null || fail "could not return to ~/probe"
-        else
-            fail "no home button in the bottom bar"
-        fi
         adb shell input tap $(find_text "vps_photo.png"); sleep 5
         shot 07e_vps_photo
         top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o "$PKG/[A-Za-z0-9_.]*")
@@ -681,6 +667,38 @@ else
     adb logcat -d -s OMReturnOnBack | tail -5 | sed 's/^/      /' | tee -a "$REPORT" >/dev/null
     find_text "⋮" >/dev/null || { demo remote_ssh; sleep 4; }
 fi
+# Opening the VPS files again and tapping Home goes straight to the phone's local storage (and closes SFTP).
+if pos=$(find_text "$chip"); then
+    adb shell input tap $pos
+    if wait_text 30 "vps_photo.png" >/dev/null; then
+        adb logcat -c
+        if pos=$(node_center_by_id btnBottomHome); then
+            adb shell input tap $pos
+            if wait_contains 15 "/storage/emulated/0" >/dev/null; then
+                shot 07d2_vps_home
+                pass "the home button leaves the VPS to the phone's local home folder"
+            else
+                shot 07d2_vps_home_wrong
+                fail "the home button did not open the phone's home folder from the VPS"
+            fi
+            released_home=$(adb logcat -d -s OMSftp 2>/dev/null | grep -c "released" || true)
+            if [ "${released_home:-0}" -ge 1 ]; then
+                pass "tapping home out of VPS releases its SFTP connection"
+            else
+                fail "tapping home out of VPS kept its SFTP connection open"
+            fi
+        else
+            fail "no home button in the bottom bar"
+        fi
+        for _ in 1 2 3; do
+            find_text "⋮" >/dev/null && break
+            adb shell input keyevent KEYCODE_BACK; sleep 1
+        done
+    else
+        fail "could not reopen VPS files to verify the home button"
+    fi
+fi
+find_text "⋮" >/dev/null || { demo remote_ssh; sleep 4; }
 
 log "=== Key deck layouts ==="
 if pos=$(find_text "⋮"); then

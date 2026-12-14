@@ -2404,16 +2404,17 @@ class FileListActivity : AppActivity() {
         // it, a241). Swapping both panels stays in the ⋮ menu and as a long-press action.
         btnBottomSwap.setOnClickListener { syncOtherPanel() }
 
-        // Home of the active panel: the VPS home on a VPS, else that panel's start folder (the
-        // phone's storage by default). Going up one folder stays in the top bar's arrow.
+        // Home always takes the active panel to the phone's local home (leaving any VPS and
+        // releasing its SFTP connection instead of jumping to the VPS's own home folder).
         btnBottomHome.setOnClickListener {
             val current = runCatching { activeFragment.currentPath }.getOrNull()
-            val home = homeFor(activeFragment)
-            if (current?.sftpAuthority != null && (home == null || home == current)) {
-                // Already at the VPS home: Home leaves the server (and closes its connection).
+            if (current?.sftpAuthority != null) {
                 leaveRemote(activeFragment)
-            } else if (home != null && home != current) {
-                activeFragment.navigateTo(home)
+            } else {
+                val home = localHomeFor(activeFragment)
+                if (home != current) {
+                    activeFragment.navigateTo(home)
+                }
             }
         }
         // Long press: what the user chose for each button (Home: bookmarks by default); a button
