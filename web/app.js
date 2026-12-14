@@ -644,20 +644,34 @@
     viewer.addEventListener("click", () => viewer.close());
   }
 
-  // Latest version tag, cached for a day so the GitHub API is not asked on every visit.
+  // Latest version and APK size: the deploy writes them into the page; a newer release published
+  // since then is picked up from the GitHub API (cached for an hour), never an older cached one.
   const ver = document.getElementById("ver");
+  const apkSize = document.getElementById("apkSize");
+  const parts = (v) => v.replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
+  const newer = (a, b) => {
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  };
+  const showRelease = (r) => {
+    if (!r || !r.v || !newer(r.v, ver.textContent)) return;
+    ver.textContent = r.v;
+    if (r.mb && apkSize) apkSize.textContent = "~" + r.mb + " MB";
+  };
   try {
-    const cached = JSON.parse(localStorage.getItem("om_latest") || "null");
-    if (cached && Date.now() - cached.t < 86400000) {
-      ver.textContent = cached.v;
+    const cached = JSON.parse(localStorage.getItem("om_release") || "null");
+    if (cached && Date.now() - cached.t < 3600000) {
+      showRelease(cached);
     } else {
       fetch("https://api.github.com/repos/uamo11/OpenManager/releases/latest")
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          if (j && j.tag_name) {
-            ver.textContent = j.tag_name;
-            localStorage.setItem("om_latest", JSON.stringify({ v: j.tag_name, t: Date.now() }));
-          }
+          if (!j || !j.tag_name) return;
+          const apk = (j.assets || []).find((a) => /-release\.apk$/i.test(a.name));
+          const r = { v: j.tag_name, mb: apk ? Math.round(apk.size / 1e6) : 0, t: Date.now() };
+          localStorage.setItem("om_release", JSON.stringify(r));
+          showRelease(r);
         })
         .catch(() => {});
     }

@@ -143,6 +143,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
     - name: Check out repository
       uses: actions/checkout@v4
@@ -197,3 +198,10 @@ jobs:
           --title "$REL_TITLE" \
           --notes-file TAG_NOTES.md \
           --latest
+
+    # A release made with this token starts no other workflow by itself: redeploy the website so
+    # its version and APK size match the new release.
+    - name: Update the website
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: gh workflow run pages.yml --ref main -R "${{ github.repository }}" || echo "website not redeployed"

@@ -29,6 +29,18 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # The hero's version and APK size come from the latest release, so the page is right before
+      # (and without) its script. The release job starts this workflow.
+      - name: Latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)
+          size=$(gh api "repos/${{ github.repository }}/releases/latest" --jq '[.assets[] | select(.name | endswith("-release.apk")) | .size][0] // 0')
+          [ -n "$tag" ] && sed -i -E "s#<span id=\"ver\">[^<]*</span>#<span id=\"ver\">$tag</span>#" web/index.html
+          [ "$size" -gt 0 ] && sed -i -E "s#<b id=\"apkSize\">[^<]*</b>#<b id=\"apkSize\">~$(( (size + 500000) / 1000000 )) MB</b>#" web/index.html
+          grep -oE '<span id="ver">[^<]*</span>|<b id="apkSize">[^<]*</b>' web/index.html
+
       # The promo videos live as assets of a release (too big for git); the site serves its own copy.
       - name: Promo videos
         env:
