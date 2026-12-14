@@ -55,6 +55,7 @@
       d2: "Install it (allow installs from your browser if Android asks).",
       d3: "Next versions are offered inside the app: Settings → Check for updates.",
       build_title: "Build from source",
+      nav_video: "Video", video_title: "See it in action", video_sub: "One minute with the dual pane, APK editing, safe root, the terminal and the .om4 vault.", video_play: "Play the video", v_wide: "Landscape", v_tall: "Portrait", video_dl: "Download MP4",
       foot: "OpenManager is free software (GPLv3). It collects no data."
     },
     zh: {
@@ -104,6 +105,7 @@
       d2: "安装（如 Android 提示，请允许从浏览器安装）。",
       d3: "之后的版本会在应用内提示：设置 → 检查更新。",
       build_title: "从源代码编译",
+      nav_video: "视频", video_title: "看看实际效果", video_sub: "一分钟了解双面板、APK 编辑、安全 root、终端和 .om4 保险库（视频为英文）。", video_play: "播放视频", v_wide: "横屏", v_tall: "竖屏", video_dl: "下载 MP4",
       foot: "OpenManager 是自由软件（GPLv3），不收集任何数据。"
     },
     ru: {
@@ -154,6 +156,7 @@
       d2: "Установите его (разрешите установку из браузера, если Android спросит).",
       d3: "Следующие версии предлагаются в самом приложении: Настройки → Проверить обновления.",
       build_title: "Сборка из исходников",
+      nav_video: "Видео", video_title: "Посмотрите в деле", video_sub: "Минута о двух панелях, правке APK, безопасном root, терминале и хранилище .om4 (видео на английском).", video_play: "Воспроизвести видео", v_wide: "Горизонтально", v_tall: "Вертикально", video_dl: "Скачать MP4",
       foot: "OpenManager — свободное ПО (GPLv3). Никаких данных не собирает."
     },
     pt: {
@@ -204,6 +207,7 @@
       d2: "Instale (permita instalações pelo navegador se o Android pedir).",
       d3: "As próximas versões são oferecidas dentro do app: Configurações → Verificar atualizações.",
       build_title: "Compilar do código-fonte",
+      nav_video: "Vídeo", video_title: "Veja em ação", video_sub: "Um minuto com o painel duplo, a edição de APK, o root seguro, o terminal e o cofre .om4 (vídeo em inglês).", video_play: "Reproduzir o vídeo", v_wide: "Horizontal", v_tall: "Vertical", video_dl: "Baixar MP4",
       foot: "OpenManager é software livre (GPLv3). Não coleta nenhum dado."
     },
     id: {
@@ -254,6 +258,7 @@
       d2: "Pasang (izinkan pemasangan dari browser jika Android meminta).",
       d3: "Versi berikutnya ditawarkan di dalam aplikasi: Setelan → Periksa pembaruan.",
       build_title: "Bangun dari kode sumber",
+      nav_video: "Video", video_title: "Lihat cara kerjanya", video_sub: "Satu menit tentang panel ganda, pengeditan APK, root yang aman, terminal, dan brankas .om4 (video berbahasa Inggris).", video_play: "Putar video", v_wide: "Lanskap", v_tall: "Potret", video_dl: "Unduh MP4",
       foot: "OpenManager adalah perangkat lunak bebas (GPLv3). Tidak mengumpulkan data apa pun."
     },
     vi: {
@@ -304,6 +309,7 @@
       d2: "Cài đặt (cho phép cài từ trình duyệt nếu Android hỏi).",
       d3: "Các phiên bản tiếp theo được đề xuất ngay trong ứng dụng: Cài đặt → Kiểm tra cập nhật.",
       build_title: "Biên dịch từ mã nguồn",
+      nav_video: "Video", video_title: "Xem ứng dụng hoạt động", video_sub: "Một phút với hai ngăn, chỉnh sửa APK, root an toàn, terminal và kho .om4 (video tiếng Anh).", video_play: "Phát video", v_wide: "Ngang", v_tall: "Dọc", video_dl: "Tải MP4",
       foot: "OpenManager là phần mềm tự do (GPLv3). Không thu thập bất kỳ dữ liệu nào."
     }
   };
@@ -338,11 +344,74 @@
   const langMenu = document.getElementById("langMenu");
   const langItems = [...langMenu.querySelectorAll("[data-lang]")];
 
+  // Promo video: Spanish for Spanish, English for every other language; portrait on a phone held
+  // upright. Only the poster loads with the page: the player is made on the first tap.
+  const vid = document.getElementById("vid");
+  const vidImg = vid.querySelector("img");
+  const vidPlay = vid.querySelector(".play");
+  const vidSeg = document.getElementById("vidFmt");
+  const vidDl = document.getElementById("vidDl");
+  let vidLang = "es";
+  let vidFmt = matchMedia("(max-width: 600px) and (orientation: portrait)").matches ? "9x16" : "16x9";
+  function showVideo() {
+    const name = vidLang + "-" + vidFmt;
+    const tall = vidFmt === "9x16";
+    const player = vid.querySelector("video");
+    if (player) {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      player.remove();
+    }
+    vid.classList.toggle("tall", tall);
+    vidImg.width = tall ? 540 : 1280;
+    vidImg.height = tall ? 960 : 720;
+    vidImg.src = "video/poster-" + name + ".webp";
+    vidImg.hidden = false;
+    vidPlay.hidden = false;
+    vidDl.href = "video/OpenManager-promo-" + name + ".mp4";
+    for (const b of vidSeg.querySelectorAll("[data-fmt]")) b.setAttribute("aria-selected", String(b.dataset.fmt === vidFmt));
+    placePill(vidSeg);
+  }
+  function videoLang(lang) {
+    const l = lang === "es" ? "es" : "en";
+    if (l === vidLang) return;
+    vidLang = l;
+    showVideo();
+  }
+  vidPlay.addEventListener("click", () => {
+    const player = document.createElement("video");
+    player.src = vidDl.href;
+    player.poster = vidImg.src;
+    player.controls = true;
+    player.playsInline = true;
+    player.preload = "auto";
+    vid.append(player);
+    vidImg.hidden = true;
+    vidPlay.hidden = true;
+    player.play().catch(() => {});
+    player.focus();
+  });
+  vidSeg.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fmt]");
+    if (!b || b.dataset.fmt === vidFmt) return;
+    vidFmt = b.dataset.fmt;
+    showVideo();
+  });
+  vidSeg.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const b = [...vidSeg.querySelectorAll("[data-fmt]")].find((x) => x.dataset.fmt !== vidFmt);
+    e.preventDefault();
+    b.focus();
+    b.click();
+  });
+  if (vidFmt !== "16x9") showVideo();
+
   let wanted = null;
   function setLang(lang) {
     wanted = lang;
     if (remote.has(lang) && !i18n[lang]) {
-      fetch("i18n/" + lang + ".json?v=1")
+      fetch("i18n/" + lang + ".json?v=2")
         .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
         .then((d) => { i18n[lang] = d; if (wanted === lang) setLang(lang); })
         .catch(() => { if (wanted === lang) setLang("en"); });
@@ -363,6 +432,7 @@
     html.dir = rtl.has(lang) ? "rtl" : "ltr";
     langBtn.querySelector(".flag use").setAttribute("href", flags[lang] || flags.es);
     for (const item of langItems) item.setAttribute("aria-checked", String(item.dataset.lang === lang));
+    videoLang(lang);
     placeAll();
     try { localStorage.setItem("om_lang", lang); } catch (_) {}
   }

@@ -91,5 +91,12 @@
 "d2": "Yükle (Android sorarsa tarayıcından yüklemelere izin ver).",
 "d3": "Sonraki sürümler uygulama içinde sunulur: Ayarlar → Güncellemeleri denetle.",
 "build_title": "Kaynaktan derle",
-"foot": "OpenManager özgür bir yazılımdır (GPLv3). Hiçbir veri toplamaz."
+"foot": "OpenManager özgür bir yazılımdır (GPLv3). Hiçbir veri toplamaz.",
+"nav_video": "Video",
+"video_title": "İş başında görün",
+"video_sub": "Çift panel, APK düzenleme, güvenli root, terminal ve .om4 kasası bir dakikada (video İngilizce).",
+"video_play": "Videoyu oynat",
+"v_wide": "Yatay",
+"v_tall": "Dikey",
+"video_dl": "MP4'ü indir"
 }

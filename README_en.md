@@ -26,6 +26,11 @@
   <a href="README_en.md">English</a> · <a href="README.md">Español</a> · <a href="README_zh-CN.md">简体中文</a>
 </p>
 
+<p align="center">
+  <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><img src="art/promo-video-en.jpg" width="720" alt="OpenManager promo video" /></a><br>
+  ▶️ <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-16x9.mp4"><b>Watch the video</b></a> (1:03) · <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-en-9x16.mp4">Portrait</a> (0:31) · <a href="https://uamo11.github.io/OpenManager/video/OpenManager-promo-es-16x9.mp4">Español</a>
+</p>
+
 ---
 
 ## 📖 Overview

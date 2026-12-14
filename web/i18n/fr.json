@@ -91,5 +91,12 @@
 "d2": "Installez-le (autorisez les installations depuis votre navigateur si Android le demande).",
 "d3": "Les versions suivantes sont proposées dans l'app : Paramètres → Rechercher des mises à jour.",
 "build_title": "Compiler depuis le code source",
-"foot": "OpenManager est un logiciel libre (GPLv3). Il ne collecte aucune donnée."
+"foot": "OpenManager est un logiciel libre (GPLv3). Il ne collecte aucune donnée.",
+"nav_video": "Vidéo",
+"video_title": "Voyez-le en action",
+"video_sub": "Une minute avec le double panneau, l'édition d'APK, le root sans risque, le terminal et le coffre .om4 (vidéo en anglais).",
+"video_play": "Lire la vidéo",
+"v_wide": "Paysage",
+"v_tall": "Portrait",
+"video_dl": "Télécharger le MP4"
 }

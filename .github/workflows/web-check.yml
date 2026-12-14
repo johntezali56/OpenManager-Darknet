@@ -10,6 +10,7 @@ on:
       - 'web/**'
       - '.github/workflows/web-check.yml'
       - 'tools/web-lang-shots.mjs'
+      - 'tools/web-video-check.mjs'
 
 jobs:
   check:
@@ -17,6 +18,10 @@ jobs:
     timeout-minutes: 15
     steps:
     - uses: actions/checkout@v4
+    - name: Promo videos (release assets, as the Pages deploy copies them)
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release download v3.5.9 -R "${{ github.repository }}" -p 'OpenManager-promo-*.mp4' -D web/video
     - name: Serve the site
       run: |
         cd web && (python3 -m http.server 8000 >/dev/null 2>&1 &) && sleep 2
@@ -47,6 +52,8 @@ jobs:
       run: |
         npm i --no-save --silent puppeteer-core@23
         CHROME=$(command -v google-chrome || command -v chromium) node tools/web-lang-shots.mjs http://localhost:8000/ web-check
+    - name: Promo video (posters per language, format picker, playback)
+      run: CHROME=$(command -v google-chrome || command -v chromium) node tools/web-video-check.mjs http://localhost:8000/ web-check
     - name: Lighthouse (mobile)
       run: |
         npx -y lighthouse@12 http://localhost:8000/ --quiet --form-factor=mobile --screenEmulation.mobile \

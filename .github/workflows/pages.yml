@@ -29,6 +29,12 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      # The promo videos live as assets of a release (too big for git); the site serves its own copy.
+      - name: Promo videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download v3.5.9 -R "${{ github.repository }}" -p 'OpenManager-promo-*.mp4' -D web/video && ls -la web/video
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="64x64" href="icons/om-icon-64.png">
   <link rel="apple-touch-icon" href="icons/om-icon-256.png">
   <link rel="preload" as="image" href="screenshots/01_home_dark.webp" fetchpriority="high">
-  <link rel="stylesheet" href="style.css?v=350">
+  <link rel="stylesheet" href="style.css?v=360">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -47,6 +47,7 @@
       <span>OpenManager</span>
     </a>
     <nav class="links" id="links">
+      <a href="#video" data-i18n="nav_video">Vídeo</a>
       <a href="#temas" data-i18n="nav_themes">Temas</a>
       <a href="#funciones" data-i18n="nav_features">Funciones</a>
       <a href="#novedades" data-i18n="nav_new">Novedades</a>
@@ -104,6 +105,22 @@
     <figure class="phone hero-phone">
       <img src="screenshots/01_home_dark.webp" width="540" height="1200" alt="OpenManager: doble panel en tema oscuro" fetchpriority="high" decoding="async">
     </figure>
+  </div>
+</section>
+
+<section id="video" class="sec alt">
+  <div class="wrap vid-sec">
+    <h2 data-i18n="video_title">Míralo en acción</h2>
+    <p class="sub" data-i18n="video_sub">Un minuto con el doble panel, la edición de APK, el root seguro, la terminal y la bóveda .om4.</p>
+    <div class="seg" role="tablist" id="vidFmt"><span class="pill" aria-hidden="true"></span>
+      <button type="button" role="tab" aria-selected="true" data-fmt="16x9" data-i18n="v_wide">Horizontal</button>
+      <button type="button" role="tab" aria-selected="false" data-fmt="9x16" data-i18n="v_tall">Vertical</button>
+    </div>
+    <div class="vid" id="vid">
+      <img src="video/poster-es-16x9.webp" width="1280" height="720" alt="" loading="lazy" decoding="async">
+      <button type="button" class="play" data-i18n-label="video_play" aria-label="Reproducir el vídeo" title="Reproducir el vídeo"><span><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/></svg></span></button>
+    </div>
+    <p class="vid-dl"><a id="vidDl" href="video/OpenManager-promo-es-16x9.mp4" download><svg width="18" height="18" aria-hidden="true"><use href="#dl"/></svg><span data-i18n="video_dl">Descargar MP4</span></a></p>
   </div>
 </section>
 
@@ -279,6 +296,6 @@ cd OpenManager
 </footer>
 
 <dialog id="viewer" aria-label="Captura"><img alt="" width="540" height="1200"></dialog>
-<script src="app.js?v=349" defer></script>
+<script src="app.js?v=360" defer></script>
 </body>
 </html>
