@@ -342,9 +342,6 @@ private class ScanInfo {
         private set
 
     private var lastNotificationTimeMillis = 0L
-    private val speedTracker = TransferSpeedTracker(SystemClock.elapsedRealtime())
-
-    fun currentBytesPerSecond(): Long = speedTracker.update(transferredSize, SystemClock.elapsedRealtime())
 
     fun incrementFileCount() {
         ++fileCount
