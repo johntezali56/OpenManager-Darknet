@@ -25,8 +25,15 @@ data class EditorSearchBarColors(
     val pillInactiveBorder: Int
 ) {
     companion object {
-        fun contrastOn(bg: Int): Int =
-            if (EditorTheme.luminance(bg) > 0.45) 0xFF121212.toInt() else 0xFFFFFFFF.toInt()
+        fun contrastOn(bg: Int): Int {
+            val dark = 0xFF121212.toInt()
+            val light = 0xFFFFFFFF.toInt()
+            return if (EditorTheme.contrast(dark, bg) >= EditorTheme.contrast(light, bg)) {
+                dark
+            } else {
+                light
+            }
+        }
 
         fun from(theme: EditorTheme, palette: OpenManagerPalette?): EditorSearchBarColors =
             if (palette != null) {
