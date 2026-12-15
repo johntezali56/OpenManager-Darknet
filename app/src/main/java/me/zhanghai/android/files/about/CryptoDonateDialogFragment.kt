@@ -13,7 +13,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -121,42 +120,37 @@ class CryptoDonateDialogFragment : AppCompatDialogFragment() {
                     }
                 })
 
-                // Center column: symbol + network pill, and full monospace address
+                // Center column: symbol, full network pill, and full monospace address
                 val infoCol = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginEnd = dp(8)
                     }
 
-                    val topRow = LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        addView(TextView(context).apply {
-                            text = wallet.symbol
-                            textSize = 15f
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(palette.textPrimary)
-                            maxLines = 1
-                        })
-                        addView(TextView(context).apply {
-                            text = wallet.network
-                            textSize = 10.5f
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(wallet.accentColor)
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                            setPadding(dp(7), dp(2), dp(7), dp(2))
-                            background = GradientDrawable().apply {
-                                setColor((wallet.accentColor and 0x00FFFFFF) or 0x24000000)
-                                cornerRadius = dp(6).toFloat()
-                            }
-                            layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT
-                            ).apply {
-                                marginStart = dp(8)
-                            }
-                        })
+                    val symbolView = TextView(context).apply {
+                        text = wallet.symbol
+                        textSize = 15f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(palette.textPrimary)
+                        maxLines = 1
+                    }
+
+                    val networkBadge = TextView(context).apply {
+                        text = wallet.network
+                        textSize = 10.5f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(wallet.accentColor)
+                        setPadding(dp(7), dp(2), dp(7), dp(2))
+                        background = GradientDrawable().apply {
+                            setColor((wallet.accentColor and 0x00FFFFFF) or 0x24000000)
+                            cornerRadius = dp(6).toFloat()
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            topMargin = dp(3)
+                        }
                     }
 
                     val addrView = TextView(context).apply {
@@ -164,10 +158,11 @@ class CryptoDonateDialogFragment : AppCompatDialogFragment() {
                         textSize = 11.5f
                         typeface = Typeface.MONOSPACE
                         setTextColor(palette.textSecondary)
-                        setPadding(0, dp(4), 0, 0)
+                        setPadding(0, dp(5), 0, 0)
                     }
 
-                    addView(topRow)
+                    addView(symbolView)
+                    addView(networkBadge)
                     addView(addrView)
                 }
                 addView(infoCol)
