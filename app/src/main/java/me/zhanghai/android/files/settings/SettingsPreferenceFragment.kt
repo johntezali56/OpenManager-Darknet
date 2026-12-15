@@ -5,16 +5,20 @@
 
 package me.zhanghai.android.files.settings
 
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceGroup
+import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreferenceCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.SimpleItemAnimator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.BuildConfig
@@ -28,7 +32,9 @@ import me.zhanghai.android.files.theme.custom.ThemeColor
 import me.zhanghai.android.files.theme.night.NightMode
 import me.zhanghai.android.files.theme.night.NightModeHelper
 import me.zhanghai.android.files.ui.PreferenceFragmentCompat
+import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.createIntent
+import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.valueCompat
 
@@ -43,6 +49,14 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
     private val pickBackground = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri -> if (uri != null) changeBackground { CustomBackground.setImage(it, uri) } }
+
+    private val exportBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) performBackupExport(uri) }
+
+    private val importBackupLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) performBackupImport(uri) }
 
     override fun onCreatePreferencesFix(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.settings)
@@ -188,20 +202,20 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         }
 
         findPreference<Preference>(getString(R.string.pref_key_cloud_backup))?.setOnPreferenceClickListener {
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.settings_cloud_backup_title)
-                .setMessage(R.string.settings_cloud_backup_summary)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            runCatching {
+                exportBackupLauncher.launch(SettingsBackupHelper.defaultBackupFileName())
+            }.onFailure { err ->
+                showToast(getString(R.string.settings_backup_save_error_format, err.message ?: "SAF"))
+            }
             true
         }
 
         findPreference<Preference>(getString(R.string.pref_key_cloud_restore))?.setOnPreferenceClickListener {
-            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.settings_cloud_restore_title)
-                .setMessage(R.string.settings_cloud_restore_summary)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            runCatching {
+                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }.onFailure {
+                showToast(R.string.activity_not_found)
+            }
             true
         }
 
@@ -755,6 +769,80 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             localePreference.notifyChanged()
+        }
+    }
+
+    private fun performBackupExport(uri: Uri) {
+        val appContext = requireContext().applicationContext
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val prefs = PreferenceManager.getDefaultSharedPreferences(appContext).all
+                    val export = SettingsBackupHelper.exportToJson(prefs, BuildConfig.VERSION_NAME)
+                    val out = appContext.contentResolver.openOutputStream(uri, "wt")
+                        ?: throw java.io.IOException("Unable to open output stream")
+                    out.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        writer.write(export.json)
+                    }
+                    export.count
+                }
+            }
+            if (!isUiAlive) return@launch
+            result.onSuccess { count ->
+                showToast(getString(R.string.settings_backup_saved_format, count))
+            }.onFailure { err ->
+                showToast(getString(R.string.settings_backup_save_error_format, err.message ?: err.toString()))
+            }
+        }
+    }
+
+    private fun performBackupImport(uri: Uri) {
+        val appContext = requireContext().applicationContext
+        lifecycleScope.launch {
+            val parsedResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val maxBytes = 5 * 1024 * 1024
+                    val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                        val bos = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > maxBytes) throw IllegalArgumentException("Backup file too large")
+                            bos.write(buf, 0, n)
+                        }
+                        bos.toByteArray()
+                    } ?: throw java.io.IOException("Unable to open backup file")
+                    SettingsBackupHelper.parseBackupJson(bytes.toString(Charsets.UTF_8))
+                }
+            }
+            if (!isUiAlive) return@launch
+            val parsed = parsedResult.getOrNull()
+            if (parsed == null) {
+                showToast(R.string.settings_backup_invalid_file)
+                return@launch
+            }
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.settings_cloud_restore_title)
+                .setMessage(getString(R.string.settings_backup_restore_confirm_format, parsed.entries.size))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(android.R.string.ok) { _, _ ->
+                    val editor = PreferenceManager.getDefaultSharedPreferences(appContext).edit()
+                    val count = SettingsBackupHelper.applyToEditor(parsed.entries, editor)
+                    editor.apply()
+                    NightModeHelper.sync()
+                    if (isUiAlive) {
+                        showToast(getString(R.string.settings_backup_restored_format, count))
+                        activity?.let { act ->
+                            act.window.decorView.post {
+                                if (!act.isFinishing && !act.isDestroyed) act.recreate()
+                            }
+                        }
+                    }
+                }
+                .show()
         }
     }
 

@@ -207,8 +207,8 @@
     <string name="settings_category_external_storage_summary">MicroSD/USB 缩略图缓存和传输优化</string>
     <string name="settings_category_network_storage_title">8. 远程网络存储</string>
     <string name="settings_category_network_storage_summary">Wi-Fi 加载限制以及 FTP/SMB/WebDAV 缩略图</string>
-    <string name="settings_category_cloud_backup_title">9. 云备份与恢复</string>
-    <string name="settings_category_cloud_backup_summary">将设置和配置备份到云端</string>
+    <string name="settings_category_cloud_backup_title">9. 备份与恢复</string>
+    <string name="settings_category_cloud_backup_summary">在本地或云存储中导出和导入设置</string>
     <string name="settings_category_other_title">10. 系统信息与日志</string>
     <string name="settings_category_other_summary">应用版本、许可证、法律条款和错误日志</string>
     <string name="settings_request_root_permission_title">请求 root 权限</string>
@@ -448,10 +448,15 @@
         <item>30 秒</item>
         <item>不限制</item>
     </string-array>
-    <string name="settings_cloud_backup_title">备份到云端</string>
-    <string name="settings_cloud_backup_summary">将本地数据备份到云端。</string>
-    <string name="settings_cloud_restore_title">从云端恢复</string>
-    <string name="settings_cloud_restore_summary">将云端数据恢复到本地设备。</string>
+    <string name="settings_cloud_backup_title">导出设置备份</string>
+    <string name="settings_cloud_backup_summary">将 OpenManager 设置保存到本地存储或云盘应用。</string>
+    <string name="settings_cloud_restore_title">导入设置备份</string>
+    <string name="settings_cloud_restore_summary">从 JSON 备份文件恢复 OpenManager 设置。</string>
+    <string name="settings_backup_saved_format">已保存备份（%1$d 项设置）</string>
+    <string name="settings_backup_save_error_format">无法保存备份：%1$s</string>
+    <string name="settings_backup_restore_confirm_format">从此备份恢复 %1$d 项设置？现有偏好设置将被更新。</string>
+    <string name="settings_backup_restored_format">已恢复 %1$d 项设置</string>
+    <string name="settings_backup_invalid_file">无效或不受支持的 OpenManager 备份文件</string>
     <string name="settings_auto_check_updates_title">自动检查更新</string>
     <string name="settings_auto_check_updates_summary">应用启动时检查更新并弹窗通知。</string>
     <string name="settings_check_update_title">检查更新</string>

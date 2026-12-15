@@ -206,8 +206,8 @@
     <string name="settings_category_external_storage_summary">Bộ nhớ đệm hình thu nhỏ MicroSD/USB và tối ưu truyền tải</string>
     <string name="settings_category_network_storage_title">8. Bộ nhớ mạng từ xa</string>
     <string name="settings_category_network_storage_summary">Giới hạn tải qua Wi-Fi và hình thu nhỏ cho FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Sao lưu &amp; khôi phục đám mây</string>
-    <string name="settings_category_cloud_backup_summary">Sao lưu cài đặt và cấu hình lên đám mây</string>
+    <string name="settings_category_cloud_backup_title">9. Sao lưu &amp; khôi phục</string>
+    <string name="settings_category_cloud_backup_summary">Xuất hoặc nhập cài đặt cục bộ hay qua lưu trữ đám mây</string>
     <string name="settings_category_other_title">10. Thông tin hệ thống &amp; nhật ký</string>
     <string name="settings_category_other_summary">Phiên bản ứng dụng, giấy phép, điều khoản pháp lý và nhật ký lỗi</string>
     <string name="settings_request_root_permission_title">Yêu cầu quyền root</string>
@@ -447,10 +447,15 @@
         <item>30 giây</item>
         <item>Không giới hạn</item>
     </string-array>
-    <string name="settings_cloud_backup_title">Sao lưu lên đám mây</string>
-    <string name="settings_cloud_backup_summary">Sao lưu dữ liệu cục bộ lên đám mây.</string>
-    <string name="settings_cloud_restore_title">Khôi phục từ đám mây</string>
-    <string name="settings_cloud_restore_summary">Khôi phục dữ liệu đám mây về thiết bị.</string>
+    <string name="settings_cloud_backup_title">Xuất bản sao lưu cài đặt</string>
+    <string name="settings_cloud_backup_summary">Lưu cài đặt OpenManager vào bộ nhớ máy hoặc ứng dụng đám mây.</string>
+    <string name="settings_cloud_restore_title">Nhập bản sao lưu cài đặt</string>
+    <string name="settings_cloud_restore_summary">Khôi phục cài đặt OpenManager từ tệp sao lưu JSON.</string>
+    <string name="settings_backup_saved_format">Đã lưu bản sao lưu (%1$d cài đặt)</string>
+    <string name="settings_backup_save_error_format">Không thể lưu bản sao lưu: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">Khôi phục %1$d cài đặt từ bản sao lưu này? Các tùy chọn hiện tại sẽ được cập nhật.</string>
+    <string name="settings_backup_restored_format">Đã khôi phục %1$d cài đặt</string>
+    <string name="settings_backup_invalid_file">Tệp sao lưu OpenManager không hợp lệ hoặc không được hỗ trợ</string>
     <string name="settings_auto_check_updates_title">Tự kiểm tra cập nhật</string>
     <string name="settings_auto_check_updates_summary">Kiểm tra cập nhật khi mở ứng dụng và báo bằng cửa sổ.</string>
     <string name="settings_check_update_title">Kiểm tra cập nhật</string>

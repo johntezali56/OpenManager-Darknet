@@ -85,6 +85,7 @@ class RunningAppsActivity : AppActivity() {
     private var activeDetailsPid: Int = -1
     private var activeDetailsBinding: DialogProcessDetailsBinding? = null
     private var currentPalette: OpenManagerPalette? = null
+    private var lastUsageAccessGranted: Boolean? = null
 
     private val shizukuListener: () -> Unit = {
         runOnUiThread {
@@ -226,6 +227,12 @@ class RunningAppsActivity : AppActivity() {
     override fun onResume() {
         super.onResume()
         applyVisualTheme()
+        val usageNow = RunningAppsLoader.hasUsageAccess(this)
+        val usageChanged = lastUsageAccessGranted != null && lastUsageAccessGranted != usageNow
+        updateElevationUi()
+        if (usageChanged) {
+            loadProcesses()
+        }
         startAutoRefresh()
     }
 
@@ -357,6 +364,8 @@ class RunningAppsActivity : AppActivity() {
     private fun updateElevationUi() {
         val isRoot = RunningAppsLoader.isRootGranted()
         val isShizuku = RunningAppsLoader.isShizukuReady()
+        val usageGranted = RunningAppsLoader.hasUsageAccess(this)
+        lastUsageAccessGranted = usageGranted
 
         when {
             isRoot -> {
@@ -376,7 +385,7 @@ class RunningAppsActivity : AppActivity() {
                 binding.tvElevationBadge.setTextColor(Color.parseColor("#FFB300"))
                 binding.tvElevationBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#33291A"))
                 binding.btnBannerUsageAccess.visibility =
-                    if (RunningAppsLoader.hasUsageAccess(this)) View.GONE else View.VISIBLE
+                    if (usageGranted) View.GONE else View.VISIBLE
                 if (!isBannerDismissed) {
                     binding.cardPermissionBanner.visibility = View.VISIBLE
                 } else {

@@ -919,8 +919,8 @@
     <string name="settings_category_external_storage_summary">Caché de miniaturas y optimización de transferencias MicroSD/USB</string>
     <string name="settings_category_network_storage_title">8. Almacenamiento en Red Remoto</string>
     <string name="settings_category_network_storage_summary">Límites de carga por Wi-Fi y miniaturas en FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Respaldo y Restauración en la Nube</string>
-    <string name="settings_category_cloud_backup_summary">Copias de seguridad de ajustes y sincronización</string>
+    <string name="settings_category_cloud_backup_title">9. Respaldo y Restauración</string>
+    <string name="settings_category_cloud_backup_summary">Exportar o importar ajustes en local o en almacenamiento en la nube</string>
     <string name="settings_category_other_title">10. Información del Sistema y Registro</string>
     <string name="settings_category_other_summary">Versión, licencias, acuerdos y registros de error (logs)</string>
 
@@ -1184,11 +1184,16 @@
         <item>Ilimitado</item>
     </string-array>
 
-    <!-- MT Manager Cloud Backup Preferences -->
-    <string name="settings_cloud_backup_title">Copia de seguridad en la nube</string>
-    <string name="settings_cloud_backup_summary">Haga una copia de seguridad de sus datos locales en la nube.</string>
-    <string name="settings_cloud_restore_title">Recuperar desde la nube</string>
-    <string name="settings_cloud_restore_summary">Restaure sus datos en la nube en su dispositivo local.</string>
+    <!-- MT Manager Cloud / Local Backup Preferences -->
+    <string name="settings_cloud_backup_title">Exportar copia de seguridad</string>
+    <string name="settings_cloud_backup_summary">Guarda los ajustes de OpenManager en tu almacenamiento local o app en la nube.</string>
+    <string name="settings_cloud_restore_title">Importar copia de seguridad</string>
+    <string name="settings_cloud_restore_summary">Restaura los ajustes de OpenManager desde un archivo de respaldo JSON.</string>
+    <string name="settings_backup_saved_format">Copia guardada (%1$d ajustes)</string>
+    <string name="settings_backup_save_error_format">No se pudo guardar la copia: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">¿Restaurar %1$d ajustes desde esta copia? Se actualizarán las preferencias actuales.</string>
+    <string name="settings_backup_restored_format">%1$d ajustes restaurados</string>
+    <string name="settings_backup_invalid_file">Archivo de respaldo de OpenManager inválido o no compatible</string>
 
     <!-- MT Manager Other Preferences -->
     <string name="settings_auto_check_updates_title">Buscar actualizaciones automáticamente</string>

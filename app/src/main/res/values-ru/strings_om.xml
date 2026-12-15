@@ -206,8 +206,8 @@
     <string name="settings_category_external_storage_summary">Кэш миниатюр MicroSD/USB и оптимизация передачи</string>
     <string name="settings_category_network_storage_title">8. Удалённое сетевое хранилище</string>
     <string name="settings_category_network_storage_summary">Ограничения загрузки по Wi-Fi и миниатюры для FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Облачное резервное копирование</string>
-    <string name="settings_category_cloud_backup_summary">Резервная копия настроек и конфигурации в облако</string>
+    <string name="settings_category_cloud_backup_title">9. Резервное копирование</string>
+    <string name="settings_category_cloud_backup_summary">Экспорт и импорт настроек локально или в облачное хранилище</string>
     <string name="settings_category_other_title">10. Сведения о системе и журналы</string>
     <string name="settings_category_other_summary">Версия приложения, лицензии, юридические условия и журналы ошибок</string>
     <string name="settings_request_root_permission_title">Запрашивать права root</string>
@@ -447,10 +447,15 @@
         <item>30 секунд</item>
         <item>Без ограничений</item>
     </string-array>
-    <string name="settings_cloud_backup_title">Резервная копия в облако</string>
-    <string name="settings_cloud_backup_summary">Сохранить локальные данные в облако.</string>
-    <string name="settings_cloud_restore_title">Восстановить из облака</string>
-    <string name="settings_cloud_restore_summary">Восстановить облачные данные на устройство.</string>
+    <string name="settings_cloud_backup_title">Экспортировать резервную копию</string>
+    <string name="settings_cloud_backup_summary">Сохранить настройки OpenManager в память устройства или облачное приложение.</string>
+    <string name="settings_cloud_restore_title">Импортировать резервную копию</string>
+    <string name="settings_cloud_restore_summary">Восстановить настройки OpenManager из файла резервной копии JSON.</string>
+    <string name="settings_backup_saved_format">Копия сохранена (настроек: %1$d)</string>
+    <string name="settings_backup_save_error_format">Не удалось сохранить копию: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">Восстановить %1$d настроек из этой копии? Текущие параметры будут обновлены.</string>
+    <string name="settings_backup_restored_format">Восстановлено настроек: %1$d</string>
+    <string name="settings_backup_invalid_file">Неверный или неподдерживаемый файл резервной копии OpenManager</string>
     <string name="settings_auto_check_updates_title">Автопроверка обновлений</string>
     <string name="settings_auto_check_updates_summary">Проверять обновления при запуске и сообщать в окне.</string>
     <string name="settings_check_update_title">Проверить обновления</string>

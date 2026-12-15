@@ -1,0 +1,5 @@
+• MT-style ARSC Translation Mode with dictionaries, batch auto-translate & APK write-back
+• Native viewer for legacy binary .doc (OLE2/Unicode/Cyrillic) and .rtf files
+• Real JSON Settings Backup & Restore (local & cloud via system file picker)
+• Redesigned Duotone & Simple icons, smooth sidebar theme switch, MT editor font & visible Replace, direct Terminal close
+• Direct Binance app launch & Crypto modal (USDT BEP20, BTC, GRAM TON)

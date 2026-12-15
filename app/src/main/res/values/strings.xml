@@ -1023,8 +1023,8 @@
     <string name="settings_category_external_storage_summary">MicroSD/USB thumbnail cache and transfer optimizations</string>
     <string name="settings_category_network_storage_title">8. Remote Network Storage</string>
     <string name="settings_category_network_storage_summary">Wi-Fi loading limits and thumbnails for FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Cloud Backup &amp; Restore</string>
-    <string name="settings_category_cloud_backup_summary">Backup settings and configurations to cloud</string>
+    <string name="settings_category_cloud_backup_title">9. Backup &amp; Restore</string>
+    <string name="settings_category_cloud_backup_summary">Export or import settings locally or via cloud storage</string>
     <string name="settings_category_other_title">10. System Information &amp; Logs</string>
     <string name="settings_category_other_summary">App version, licenses, legal terms and error logs</string>
 
@@ -1289,11 +1289,16 @@
         <item>Unlimited</item>
     </string-array>
 
-    <!-- MT Manager Cloud Backup Preferences -->
-    <string name="settings_cloud_backup_title">Backup to the cloud</string>
-    <string name="settings_cloud_backup_summary">Back up your local data to the cloud.</string>
-    <string name="settings_cloud_restore_title">Recover from the cloud</string>
-    <string name="settings_cloud_restore_summary">Restore your cloud data to your local device.</string>
+    <!-- MT Manager Cloud / Local Backup Preferences -->
+    <string name="settings_cloud_backup_title">Export settings backup</string>
+    <string name="settings_cloud_backup_summary">Save your OpenManager settings to local storage or a cloud app.</string>
+    <string name="settings_cloud_restore_title">Import settings backup</string>
+    <string name="settings_cloud_restore_summary">Restore your OpenManager settings from a JSON backup file.</string>
+    <string name="settings_backup_saved_format">Backup saved (%1$d settings)</string>
+    <string name="settings_backup_save_error_format">Couldn\'t save backup: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">Restore %1$d settings from this backup? Existing preferences will be updated.</string>
+    <string name="settings_backup_restored_format">Restored %1$d settings</string>
+    <string name="settings_backup_invalid_file">Invalid or unsupported OpenManager backup file</string>
 
     <!-- MT Manager Other Preferences -->
     <string name="settings_auto_check_updates_title">Check for updates automatically</string>

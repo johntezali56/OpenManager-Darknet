@@ -1,3 +1,26 @@
+# OpenManager v3.6.2: Modo traducción ARSC tipo MT con diccionarios, visor clásico `.doc`/`.rtf`, respaldo real de ajustes, iconos Duotone/Simple renovados y donaciones Crypto
+
+### 🌐 Modo traducción ARSC tipo MT y diccionarios
+- **Traductor ARSC completo por idiomas:** al abrir `resources.arsc` (o desde *Funciones → Modo traducción ARSC* en un APK) puedes comparar el idioma de referencia (`Ref`) frente al de destino, buscar y filtrar cadenas (*Todas*, *Sin traducir*, *Editadas* u ocultar cadenas técnicas), crear configuraciones de idioma nuevas (`zh-rCN`, `es`, `ru`, etc.) y avanzar cadena a cadena con *OK, SIGUIENTE*.
+- **Protección de marcadores y autotraducción por lotes:** aviso en vivo si faltan o cambian placeholders (`%1$s`, `%d`, etiquetas HTML) y autotraducción en lotes con protección automática de marcadores (`Google GTX`, `MyMemory` o `LibreTranslate`).
+- **Diccionarios compatibles con MT y JSON:** genera diccionarios `.txt`/`.mtd` (estilo MT) o `.json` y aplícalos para traducir otros idiomas o APKs en un toque (disponible también en el modo de traducción JSON).
+- **Escritura directa en APK:** guarda los cambios directamente dentro del APK conservando la alineación de `resources.arsc` y ofrece firmarlo al instante.
+
+### 📄 Visor nativo para documentos `.doc` clásicos y `.rtf`
+- **Lectura real de `.doc` binarios (Word 97-2003):** nuevo motor en Kotlin para contenedores OLE2 con reconstrucción de *Piece Table*, detección de texto Unicode UTF-16LE / cirílico CP1251 y limpieza de códigos de campo internos de Word, además de soporte para `.rtf`.
+
+### ☁️ Respaldo y restauración real de ajustes (Local y Nube)
+- Se reemplazó el aviso de marcador de posición por **Exportar/Importar copia de seguridad** real usando el selector del sistema (SAF), permitiendo guardar y restaurar tus preferencias en formato JSON tanto en el teléfono como en apps en la nube (Google Drive, Nextcloud, OneDrive, etc.), excluyendo contraseñas, bóveda y secretos locales.
+
+### 🎨 Iconos Duotone y Simple, editor, barra lateral y Terminal
+- **Packs de iconos renovados:** **Duotone** rediseñado en tonos negros y grises clásicos con mayor variedad según el tipo de archivo; **Simple** limpio sin fondo 3D artificial y con nuevo icono de Terminal.
+- **Cambio de tema fluido e icono de luna:** icono de luna unificado entre Ajustes y la barra lateral, aplicando el cambio Claro/Oscuro al terminar de cerrar el panel lateral para eliminar microcongelaciones y tirones.
+- **Terminal y Editor de texto:** el botón de apagar en Terminal cierra directamente la sesión sin enviar `Ctrl+C`; el editor suma fuente estilo **MT (`RobotoMT`)** y devuelve la barra de **Reemplazar** visible de acceso rápido.
+
+### ⚙️ Apps en ejecución y Donaciones
+- **Apps en ejecución:** recarga inmediata al volver tras otorgar *Acceso de uso*.
+- **Donaciones en Información:** el botón de **Binance** abre directamente la app nativa de Binance antes de recurrir al navegador, y se añade el botón redondo **Crypto** con **USDT (BEP20)**, **BTC** y **GRAM (TON)** con sus iconos oficiales y copia en un toque.
+
 # OpenManager v3.6.1: buscador persistente sin slop, copias SFTP con MB/s, miniaturas rápidas en Bóveda, visor PE (.exe), barra de estado clara y desinstalar-para-bajar versión
 
 ### 📝 Editor de texto: buscador persistente y limpio en todos los temas

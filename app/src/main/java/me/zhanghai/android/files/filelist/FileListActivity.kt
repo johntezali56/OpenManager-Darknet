@@ -162,6 +162,7 @@ class FileListActivity : AppActivity() {
     private var lastNavIconIsSelection: Boolean? = null
     private var lastNavIconTint: Int = 0
     private var isDiskStatsRefreshing = false
+    private var pendingNightModeSwitch: me.zhanghai.android.files.theme.night.NightMode? = null
 
     private var activePanelIndex = 0 // 0 = Panel A, 1 = Panel B
     val sharedRecycledViewPool = androidx.recyclerview.widget.RecyclerView.RecycledViewPool().apply {
@@ -258,6 +259,15 @@ class FileListActivity : AppActivity() {
             }
             override fun onDrawerClosed(drawerView: View) {
                 drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
+                pendingNightModeSwitch?.let { next ->
+                    pendingNightModeSwitch = null
+                    window.decorView.post {
+                        if (!isFinishing && !isDestroyed) {
+                            Settings.NIGHT_MODE.putValue(next)
+                            me.zhanghai.android.files.theme.night.NightModeHelper.sync()
+                        }
+                    }
+                }
             }
         })
         mainToolbar = findViewById(R.id.mainToolbar)
@@ -1536,9 +1546,13 @@ class FileListActivity : AppActivity() {
                 // the AMOLED black setting is kept for the dark theme.
                 val next = if (isDarkThemeShown) me.zhanghai.android.files.theme.night.NightMode.OFF
                 else me.zhanghai.android.files.theme.night.NightMode.ON
-                drawerLayout.closeDrawer(GravityCompat.START)
-                Settings.NIGHT_MODE.putValue(next)
-                me.zhanghai.android.files.theme.night.NightModeHelper.sync()
+                if (drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                    pendingNightModeSwitch = next
+                    drawerLayout.closeDrawer(GravityCompat.START)
+                } else {
+                    Settings.NIGHT_MODE.putValue(next)
+                    me.zhanghai.android.files.theme.night.NightModeHelper.sync()
+                }
             }
         }
         findViewById<View>(R.id.btnDrawerSettings).setOnClickListener {

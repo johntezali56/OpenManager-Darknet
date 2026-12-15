@@ -206,8 +206,8 @@
     <string name="settings_category_external_storage_summary">Cache de miniaturas de MicroSD/USB e otimizações de transferência</string>
     <string name="settings_category_network_storage_title">8. Armazenamento remoto em rede</string>
     <string name="settings_category_network_storage_summary">Limites de carregamento por Wi-Fi e miniaturas para FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Backup e restauração na nuvem</string>
-    <string name="settings_category_cloud_backup_summary">Backup das configurações na nuvem</string>
+    <string name="settings_category_cloud_backup_title">9. Backup e restauração</string>
+    <string name="settings_category_cloud_backup_summary">Exporte ou importe configurações localmente ou na nuvem</string>
     <string name="settings_category_other_title">10. Informações do sistema e logs</string>
     <string name="settings_category_other_summary">Versão do app, licenças, termos legais e logs de erro</string>
     <string name="settings_request_root_permission_title">Solicitar permissão root</string>
@@ -447,10 +447,15 @@
         <item>30 segundos</item>
         <item>Sem limite</item>
     </string-array>
-    <string name="settings_cloud_backup_title">Backup na nuvem</string>
-    <string name="settings_cloud_backup_summary">Faça backup dos seus dados locais na nuvem.</string>
-    <string name="settings_cloud_restore_title">Restaurar da nuvem</string>
-    <string name="settings_cloud_restore_summary">Restaure os dados da nuvem no seu dispositivo.</string>
+    <string name="settings_cloud_backup_title">Exportar backup de configurações</string>
+    <string name="settings_cloud_backup_summary">Salve suas configurações do OpenManager no armazenamento local ou app de nuvem.</string>
+    <string name="settings_cloud_restore_title">Importar backup de configurações</string>
+    <string name="settings_cloud_restore_summary">Restaure suas configurações do OpenManager a partir de um arquivo JSON.</string>
+    <string name="settings_backup_saved_format">Backup salvo (%1$d configurações)</string>
+    <string name="settings_backup_save_error_format">Não foi possível salvar o backup: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">Restaurar %1$d configurações deste backup? As preferências atuais serão atualizadas.</string>
+    <string name="settings_backup_restored_format">%1$d configurações restauradas</string>
+    <string name="settings_backup_invalid_file">Arquivo de backup do OpenManager inválido ou incompatível</string>
     <string name="settings_auto_check_updates_title">Verificar atualizações automaticamente</string>
     <string name="settings_auto_check_updates_summary">Verifica atualizações ao abrir o app e avisa em uma janela.</string>
     <string name="settings_check_update_title">Verificar atualizações</string>

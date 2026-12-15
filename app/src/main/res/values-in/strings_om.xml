@@ -206,8 +206,8 @@
     <string name="settings_category_external_storage_summary">Cache thumbnail MicroSD/USB dan optimasi transfer</string>
     <string name="settings_category_network_storage_title">8. Penyimpanan jaringan jarak jauh</string>
     <string name="settings_category_network_storage_summary">Batas pemuatan Wi-Fi dan thumbnail untuk FTP/SMB/WebDAV</string>
-    <string name="settings_category_cloud_backup_title">9. Cadangan &amp; pemulihan cloud</string>
-    <string name="settings_category_cloud_backup_summary">Cadangkan pengaturan dan konfigurasi ke cloud</string>
+    <string name="settings_category_cloud_backup_title">9. Cadangan &amp; pemulihan</string>
+    <string name="settings_category_cloud_backup_summary">Ekspor atau impor pengaturan ke penyimpanan lokal atau cloud</string>
     <string name="settings_category_other_title">10. Informasi sistem &amp; log</string>
     <string name="settings_category_other_summary">Versi aplikasi, lisensi, ketentuan hukum, dan log error</string>
     <string name="settings_request_root_permission_title">Minta izin root</string>
@@ -447,10 +447,15 @@
         <item>30 detik</item>
         <item>Tanpa batas</item>
     </string-array>
-    <string name="settings_cloud_backup_title">Cadangkan ke cloud</string>
-    <string name="settings_cloud_backup_summary">Cadangkan data lokal Anda ke cloud.</string>
-    <string name="settings_cloud_restore_title">Pulihkan dari cloud</string>
-    <string name="settings_cloud_restore_summary">Pulihkan data cloud ke perangkat Anda.</string>
+    <string name="settings_cloud_backup_title">Ekspor cadangan pengaturan</string>
+    <string name="settings_cloud_backup_summary">Simpan pengaturan OpenManager ke penyimpanan lokal atau aplikasi cloud.</string>
+    <string name="settings_cloud_restore_title">Impor cadangan pengaturan</string>
+    <string name="settings_cloud_restore_summary">Pulihkan pengaturan OpenManager dari file cadangan JSON.</string>
+    <string name="settings_backup_saved_format">Cadangan disimpan (%1$d pengaturan)</string>
+    <string name="settings_backup_save_error_format">Gagal menyimpan cadangan: %1$s</string>
+    <string name="settings_backup_restore_confirm_format">Pulihkan %1$d pengaturan dari cadangan ini? Preferensi yang ada akan diperbarui.</string>
+    <string name="settings_backup_restored_format">%1$d pengaturan dipulihkan</string>
+    <string name="settings_backup_invalid_file">File cadangan OpenManager tidak valid atau tidak didukung</string>
     <string name="settings_auto_check_updates_title">Periksa pembaruan otomatis</string>
     <string name="settings_auto_check_updates_summary">Periksa pembaruan saat aplikasi dibuka dan beri tahu lewat jendela.</string>
     <string name="settings_check_update_title">Periksa pembaruan</string>
