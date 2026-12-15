@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.Menu
@@ -370,6 +371,7 @@ class ArscTranslationActivity : AppActivity() {
             text = label
             textSize = 12.5f
             maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(6), dp(10), dp(6))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -507,8 +509,8 @@ class ArscTranslationActivity : AppActivity() {
     private fun updateLanguageHeaders() {
         val s = session
         val multiPkg = (s?.locales?.map { it.packageId }?.distinct()?.size ?: 1) > 1
-        val refLabel = ArscTranslationEngine.formatLocaleLabel(referenceQualifiers)
-        val targetLabel = ArscTranslationEngine.formatLocaleLabel(targetQualifiers)
+        val refLabel = referenceQualifiers.removePrefix("-").ifEmpty { "default" }
+        val targetLabel = targetQualifiers.removePrefix("-").ifEmpty { "default" }
         val pkgPrefix = if (multiPkg) "0x${Integer.toHexString(activePackageId)} · " else ""
         btnRefLang.text = getString(R.string.om_arsc_trans_ref_pill, refLabel)
         btnTargetLang.text = getString(R.string.om_arsc_trans_target_pill, pkgPrefix + targetLabel)

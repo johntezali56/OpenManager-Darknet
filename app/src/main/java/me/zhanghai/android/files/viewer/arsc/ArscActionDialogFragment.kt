@@ -7,7 +7,6 @@ package me.zhanghai.android.files.viewer.arsc
 
 import android.app.Dialog
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -101,7 +100,7 @@ class ArscActionDialogFragment : AppCompatDialogFragment() {
 
         fun buildActionCard(
             @DrawableRes iconRes: Int,
-            tintColor: Int,
+            tintColor: Int?,
             titleText: String,
             descText: String,
             highlight: Boolean,
@@ -130,7 +129,7 @@ class ArscActionDialogFragment : AppCompatDialogFragment() {
                 }
                 val iv = ImageView(context).apply {
                     setImageResource(iconRes)
-                    setColorFilter(tintColor)
+                    if (tintColor != null) setColorFilter(tintColor)
                     layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
                         marginEnd = dp(14)
                     }
@@ -179,7 +178,7 @@ class ArscActionDialogFragment : AppCompatDialogFragment() {
         root.addView(
             buildActionCard(
                 iconRes = R.drawable.ic_open_as_arsc,
-                tintColor = Color.parseColor("#FF9800"),
+                tintColor = null,
                 titleText = getString(R.string.open_as_arsc_editor),
                 descText = getString(R.string.om_arsc_action_editor_desc),
                 highlight = false
