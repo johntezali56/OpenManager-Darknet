@@ -24,7 +24,7 @@ object ArscTranslationGuard {
         """%%|%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[bcdfghnostxXeEaAsS]|\{\d+(?:,[^}]*)?\}|</?[a-zA-Z][\w:.-]*(?:\s+[^>]*)?/?>"""
     )
 
-    private val RESTORE_TOKEN_REGEX = Regex("""(?i)\bOMPH\s*(\d+)\s*X\b""")
+    private val RESTORE_TOKEN_REGEX = Regex("""(?i)OMPH\s*(\d+)\s*X""")
     private val HEX_COLOR_REGEX = Regex("""^#[0-9a-fA-F]{3,8}$""")
     private val NUMERIC_OR_PUNCT_REGEX = Regex("""^[\d\s.,:;!?+\-*/=()\[\]{}<>~`@#$%^&|\\"'_]+$""")
     private val TECH_EXT_REGEX = Regex("""\.(xml|json|png|jpg|jpeg|webp|svg|ttf|otf|so|dex|arsc|apk|zip|txt|html|css|js)$""", RegexOption.IGNORE_CASE)

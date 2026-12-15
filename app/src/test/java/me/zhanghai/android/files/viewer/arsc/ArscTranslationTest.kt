@@ -106,7 +106,8 @@ class ArscTranslationTest {
 
         val prot = ArscTranslationGuard.protect("Saved %1\$s\nOK!")
         assertEquals("Saved OMPH0XOMPH1XOK!", prot.masked)
-        val restored = ArscTranslationGuard.restore("Guardado omph 0 x OMPH1X ¡Listo!", prot)
+        assertEquals("Saved %1\$s\nOK!", ArscTranslationGuard.restore(prot.masked, prot))
+        val restored = ArscTranslationGuard.restore("Guardado omph 0 xOMPH1X¡Listo!", prot)
         assertEquals("Guardado %1\$s\n¡Listo!", restored)
         assertNull(ArscTranslationGuard.restore("Missing token", prot))
 

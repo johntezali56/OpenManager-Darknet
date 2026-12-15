@@ -38,7 +38,6 @@ import me.zhanghai.android.files.util.ParcelableParceler
 import me.zhanghai.android.files.util.args
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.putArgs
-import me.zhanghai.android.files.util.show
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -235,7 +234,7 @@ class ArscActionDialogFragment : AppCompatDialogFragment() {
 
     companion object {
         fun show(path: Path, fragmentManager: FragmentManager) {
-            ArscActionDialogFragment().putArgs(Args(path)).show(fragmentManager)
+            ArscActionDialogFragment().putArgs(Args(path)).show(fragmentManager, null)
         }
     }
 }
