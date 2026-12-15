@@ -193,11 +193,11 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                     if (!Files.isDirectory(entry) &&
                         (entry == path || dexPattern.matches(entry.fileName.toString()))
                     ) {
-                        list += entry
+                        list.add(entry)
                     }
                 }
             }
-            if (path !in list) list += path
+            if (path !in list) list.add(path)
             list.sortWith(
                 compareBy<Path>(
                     { DexEngine.dexFileOrder(it.fileName.toString()) },
