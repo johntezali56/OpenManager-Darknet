@@ -92,6 +92,7 @@ class HtmlViewerActivity : AppActivity() {
     private var baseDirUri: String? = null
     private val consoleEntries = ArrayList<String>()
     private var activeInspectTab = 0
+    private var fallbackSubtitle: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -207,7 +208,14 @@ class HtmlViewerActivity : AppActivity() {
 
             override fun onReceivedTitle(view: WebView, title: String?) {
                 val fileName = path.fileName?.toString()
-                toolbar.subtitle = title?.takeIf { it.isNotBlank() && it != fileName && !it.startsWith("file:") }
+                val cleaned = title?.trim()?.takeIf {
+                    it.isNotBlank() &&
+                        it != fileName &&
+                        !it.equals("about:blank", ignoreCase = true) &&
+                        !it.startsWith("file:", ignoreCase = true) &&
+                        !it.startsWith("data:", ignoreCase = true)
+                }
+                toolbar.subtitle = cleaned ?: fallbackSubtitle
                 if (BuildConfig.DEBUG) Log.d(TAG, "Title=$title")
             }
 
@@ -508,7 +516,10 @@ class HtmlViewerActivity : AppActivity() {
                     finish()
                     return@launch
                 }
-                doc.title?.takeIf { it.isNotBlank() }?.let { toolbar.subtitle = it }
+                fallbackSubtitle = doc.title?.trim()?.takeIf {
+                    it.isNotBlank() && it != path.fileName?.toString()
+                }
+                fallbackSubtitle?.let { toolbar.subtitle = it }
                 webView.loadDataWithBaseURL(doc.baseUrl, doc.html, "text/html", "UTF-8", null)
             }
             return

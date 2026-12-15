@@ -25,6 +25,8 @@ import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import javax.xml.parsers.DocumentBuilder
+import javax.xml.parsers.DocumentBuilderFactory
 
 class EbookAndMhtmlParserTest {
 
@@ -241,5 +243,21 @@ class EbookAndMhtmlParserTest {
         val psd = "image/vnd.adobe.photoshop".asMimeType()
         assertTrue(psd.isImage)
         assertFalse(psd.isViewableImage)
+    }
+
+    @Test
+    fun `xml factory configuration tolerates android harmony UnsupportedOperationException`() {
+        val harmonyLikeFactory = object : DocumentBuilderFactory() {
+            override fun newDocumentBuilder(): DocumentBuilder = throw UnsupportedOperationException()
+            override fun setAttribute(name: String?, value: Any?) = throw UnsupportedOperationException()
+            override fun getAttribute(name: String?): Any = throw UnsupportedOperationException()
+            override fun setFeature(name: String?, value: Boolean) = throw UnsupportedOperationException()
+            override fun getFeature(name: String?): Boolean = throw UnsupportedOperationException()
+            override fun setXIncludeAware(state: Boolean) = throw UnsupportedOperationException()
+            override fun setExpandEntityReferences(expandEntityRef: Boolean) = throw UnsupportedOperationException()
+        }
+
+        val configured = EbookParser.configureXmlFactory(harmonyLikeFactory)
+        assertTrue(configured.isNamespaceAware)
     }
 }

@@ -792,17 +792,18 @@ object EbookParser {
     // Helpers (XML, Text, Base64)
     // ---------------------------------------------------------------------------------------------
 
-    private fun parseXmlSafe(input: InputStream): Document {
-        val factory = DocumentBuilderFactory.newInstance().apply {
+    internal fun configureXmlFactory(factory: DocumentBuilderFactory): DocumentBuilderFactory =
+        factory.apply {
             isNamespaceAware = true
-            isXIncludeAware = false
-            isExpandEntityReferences = false
+            runCatching { isXIncludeAware = false }
+            runCatching { isExpandEntityReferences = false }
             runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
             runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
             runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
         }
-        return factory.newDocumentBuilder().parse(input)
-    }
+
+    private fun parseXmlSafe(input: InputStream): Document =
+        configureXmlFactory(DocumentBuilderFactory.newInstance()).newDocumentBuilder().parse(input)
 
     private fun findDirectChild(parent: Element, localName: String): Element? {
         val children = parent.childNodes ?: return null
