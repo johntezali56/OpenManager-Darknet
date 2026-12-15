@@ -750,4 +750,25 @@
     <string name="om_sqlite_import_error_format">Impor gagal: %1$s</string>
     <string name="om_sqlite_insert_error_format">Gagal menyisipkan: %1$s</string>
     <string name="om_sqlite_delete_error_format">Gagal menghapus: %1$s</string>
+    <string name="om_dex_select_files_title">Pilih file DEX (%1$d)</string>
+    <string name="om_dex_multi_title_format">DEX (%1$d file)</string>
+    <string name="om_dex_delete_package_format">Hapus paket (%1$d kelas)</string>
+    <string name="om_dex_delete_package_title">Hapus paket</string>
+    <string name="om_dex_delete_package_confirm">Hapus paket %1$s dan seluruh %2$d kelas di dalamnya?</string>
+    <string name="om_dex_delete_class">Hapus kelas</string>
+    <string name="om_dex_delete_class_confirm">Hapus kelas %1$s dari DEX?</string>
+    <string name="om_dex_copy_name">Salin nama</string>
+    <string name="om_dex_deleted_classes_format">%1$d kelas dihapus</string>
+    <string name="om_dex_deleted_classes_need_save_format">%1$d kelas dihapus — ketuk Simpan untuk memperbarui arsip</string>
+    <string name="om_dex_unsaved_title">Perubahan DEX belum disimpan</string>
+    <string name="om_dex_unsaved_message">Simpan file DEX yang diubah kembali ke arsip sebelum menutup?</string>
+    <string name="om_dex_deep_search">Pencarian mendalam (kode &amp; string)</string>
+    <string name="om_dex_deep_search_hint">Kelas, metode, string, atau referensi…</string>
+    <string name="om_dex_searching">Mencari file DEX…</string>
+    <string name="om_dex_search_results_format">Hasil untuk \"%1$s\" (%2$d)</string>
+    <string name="om_dex_no_results">Tidak ada hasil yang cocok</string>
+    <string name="om_dex_find_usages">Cari penggunaan di kelas</string>
+    <string name="om_dex_replace_string">Ganti string di DEX</string>
+    <string name="om_dex_string_replaced_format">String diperbarui di %1$d kelas</string>
+    <string name="om_dex_string_not_referenced">String tidak dirujuk langsung di kode kelas</string>
 </resources>

@@ -655,4 +655,25 @@
     <string name="om_sqlite_import_error_format">Nhập thất bại: %1$s</string>
     <string name="om_sqlite_insert_error_format">Chèn thất bại: %1$s</string>
     <string name="om_sqlite_delete_error_format">Xóa thất bại: %1$s</string>
+    <string name="om_dex_select_files_title">Chọn tệp DEX (%1$d)</string>
+    <string name="om_dex_multi_title_format">DEX (%1$d tệp)</string>
+    <string name="om_dex_delete_package_format">Xóa gói (%1$d lớp)</string>
+    <string name="om_dex_delete_package_title">Xóa gói</string>
+    <string name="om_dex_delete_package_confirm">Xóa gói %1$s và tất cả %2$d lớp bên trong?</string>
+    <string name="om_dex_delete_class">Xóa lớp</string>
+    <string name="om_dex_delete_class_confirm">Xóa lớp %1$s khỏi DEX?</string>
+    <string name="om_dex_copy_name">Sao chép tên</string>
+    <string name="om_dex_deleted_classes_format">Đã xóa %1$d lớp</string>
+    <string name="om_dex_deleted_classes_need_save_format">Đã xóa %1$d lớp — nhấn Lưu để cập nhật tệp nén</string>
+    <string name="om_dex_unsaved_title">Thay đổi DEX chưa được lưu</string>
+    <string name="om_dex_unsaved_message">Lưu các tệp DEX đã chỉnh sửa lại vào tệp nén trước khi đóng?</string>
+    <string name="om_dex_deep_search">Tìm kiếm sâu (mã &amp; chuỗi)</string>
+    <string name="om_dex_deep_search_hint">Lớp, phương thức, chuỗi hoặc tham chiếu…</string>
+    <string name="om_dex_searching">Đang tìm trong tệp DEX…</string>
+    <string name="om_dex_search_results_format">Kết quả cho \"%1$s\" (%2$d)</string>
+    <string name="om_dex_no_results">Không tìm thấy kết quả phù hợp</string>
+    <string name="om_dex_find_usages">Tìm nơi dùng trong lớp</string>
+    <string name="om_dex_replace_string">Thay thế chuỗi trong DEX</string>
+    <string name="om_dex_string_replaced_format">Đã cập nhật chuỗi trong %1$d lớp</string>
+    <string name="om_dex_string_not_referenced">Chuỗi không được tham chiếu trực tiếp trong mã lớp</string>
 </resources>

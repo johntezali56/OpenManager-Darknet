@@ -1,0 +1,5 @@
+• Editor DEX++ mejorado: selección multi-DEX, borrar paquetes/clases, todas las cadenas MUTF-8, búsqueda profunda y guardado en APK
+• Lectores nativos EPUB, FB2 y MHTML; enrutado seguro e icono para DJVU y CHM
+• Blur más fuerte y sin bordes parpadeantes al pausar video en Bóveda
+• Paginación >2 MB y apertura fluida de JSON grandes sin congelar
+• Fix Apps en ejecución con KernelSU, botón de limpieza en barra superior y selección en Visor de fotos

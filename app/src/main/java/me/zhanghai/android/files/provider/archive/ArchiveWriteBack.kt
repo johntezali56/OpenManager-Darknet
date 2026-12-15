@@ -369,6 +369,31 @@ object ArchiveWriteBack {
         return result(archive, copied)
     }
 
+    /**
+     * Writes modified local files (e.g. reassembled `classes*.dex`) back into the same ZIP/APK
+     * archive atomically in one pass, keeping APK alignment and clearing outdated signatures.
+     */
+    @Throws(IOException::class)
+    fun writeFiles(context: Context, entries: List<Pair<Path, File>>): AddResult {
+        if (entries.isEmpty()) throw IOException("nothing to change")
+        val paths = entries.map { it.first }
+        val archive = sameArchive(paths)
+        val isApk = archive.extension.equals("apk", true)
+        val writtenNames = mutableListOf<String>()
+        rewrite(archive, context.cacheDir) { map ->
+            for ((path, localFile) in entries) {
+                val name = entryNameOf(path)
+                val old = map.getInputSource(name)
+                val source = FileInputSource(localFile, name)
+                source.method = old?.method ?: methodFor(name, isApk)
+                map.add(source)
+                writtenNames += name
+            }
+        }
+        runCatching { entries.first().first.archiveRefresh() }
+        return result(archive, writtenNames)
+    }
+
     /** Removes [targets] (entry names of files or folders) from [archive]; the names removed. */
     @Throws(IOException::class)
     fun deleteIn(archive: File, targets: List<String>, tempDir: File): List<String> {

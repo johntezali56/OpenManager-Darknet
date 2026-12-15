@@ -4173,4 +4173,25 @@
         <item quantity="one">Size: %1$s • %2$d item…</item>
         <item quantity="other">Size: %1$s • %2$d items…</item>
     </plurals>
+    <string name="om_dex_select_files_title">Select DEX files (%1$d)</string>
+    <string name="om_dex_multi_title_format">DEX (%1$d files)</string>
+    <string name="om_dex_delete_package_format">Delete package (%1$d classes)</string>
+    <string name="om_dex_delete_package_title">Delete package</string>
+    <string name="om_dex_delete_package_confirm">Delete package %1$s and all %2$d classes inside it?</string>
+    <string name="om_dex_delete_class">Delete class</string>
+    <string name="om_dex_delete_class_confirm">Delete class %1$s from the DEX?</string>
+    <string name="om_dex_copy_name">Copy name</string>
+    <string name="om_dex_deleted_classes_format">Deleted %1$d classes</string>
+    <string name="om_dex_deleted_classes_need_save_format">Deleted %1$d classes — tap Save to update the archive</string>
+    <string name="om_dex_unsaved_title">Unsaved DEX changes</string>
+    <string name="om_dex_unsaved_message">Save modified DEX files back into the archive before closing?</string>
+    <string name="om_dex_deep_search">Deep search (code &amp; strings)</string>
+    <string name="om_dex_deep_search_hint">Class, method, string or reference…</string>
+    <string name="om_dex_searching">Searching DEX files…</string>
+    <string name="om_dex_search_results_format">Results for \"%1$s\" (%2$d)</string>
+    <string name="om_dex_no_results">No matches found</string>
+    <string name="om_dex_find_usages">Find usages in classes</string>
+    <string name="om_dex_replace_string">Replace string in DEX</string>
+    <string name="om_dex_string_replaced_format">Updated string in %1$d classes</string>
+    <string name="om_dex_string_not_referenced">String is not directly referenced in class code</string>
 </resources>

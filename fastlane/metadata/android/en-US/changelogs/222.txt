@@ -1,0 +1,5 @@
+• Upgraded DEX Editor++: multi-DEX picker, package/class deletion, full MUTF-8 string pool, method/deep code search & direct APK save/sign
+• Native readers for EPUB, FB2 (.fb2/.fb2.zip) and MHTML (.mht/.mhtm/.mhtml); safe external routing & icon for DJVU/CHM
+• Stronger Vault pause blur without border flicker
+• Auto-paginated large files (>2 MB) & freeze fix for minified 4+ MB JSON
+• Fixed KernelSU Running Apps process listing, toolbar Clean-All action & Photo Viewer multi-select

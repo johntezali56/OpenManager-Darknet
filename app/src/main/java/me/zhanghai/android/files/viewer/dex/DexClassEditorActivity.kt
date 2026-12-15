@@ -31,6 +31,7 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.databinding.ActivityDexClassEditorBinding
 import me.zhanghai.android.files.databinding.ItemDexMemberBinding
+import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
@@ -318,11 +319,16 @@ class DexClassEditorActivity : AppActivity() {
 
             // If original path is different (e.g. non-linux or content), sync back
             var writeBackError: String? = null
-            if (success && originalPath != null && !originalPath!!.isLinuxPath) {
+            val orig = originalPath
+            if (success && orig != null && !orig.isLinuxPath) {
                 try {
-                    FileInputStream(dexFile).use { input ->
-                        originalPath!!.newOutputStream().use { output ->
-                            input.copyTo(output)
+                    if (ArchiveWriteBack.isSupported(orig)) {
+                        ArchiveWriteBack.writeFiles(this@DexClassEditorActivity, listOf(orig to dexFile))
+                    } else {
+                        FileInputStream(dexFile).use { input ->
+                            orig.newOutputStream().use { output ->
+                                input.copyTo(output)
+                            }
                         }
                     }
                 } catch (e: Exception) {

@@ -1,3 +1,22 @@
+# OpenManager v3.6.3: Editor DEX++ multi-DEX con borrado y búsqueda profunda, lectores nativos EPUB/FB2/MHTML, blur reforzado sin parpadeo en Bóveda, JSON grandes fluidos y Apps en ejecución con KernelSU
+
+### 🛠️ Editor DEX++ mejorado (Multi-DEX, borrado, búsqueda y guardado directo en APK)
+- **Selección multi-DEX y guardado real en APK:** al abrir `classes.dex` dentro de un APK con varios DEX (`classes2.dex`, `classes3.dex`, etc.) puedes elegir abrirlos juntos en una sola vista, guardar los cambios directamente dentro del APK alineado (`ArchiveWriteBack`) y firmarlo al instante.
+- **Eliminar paquetes y clases:** mantén pulsado cualquier paquete (por ejemplo `com.pairip`) o clase para eliminarlo del DEX o de todos los DEX seleccionados.
+- **Sin corte de 10.000 cadenas y búsqueda profunda:** carga todas las cadenas MUTF-8 completas, busca también por nombres de métodos/campos (como `main`) en la pestaña Clases y añade **Búsqueda profunda (código y cadenas)** más acciones sobre cadenas (*Buscar usos* y *Reemplazar en el DEX*).
+
+### 📖 Lectores nativos para EPUB, FB2 y MHTML y mejor manejo de DJVU/CHM
+- **EPUB, FB2 y MHTML integrados:** apertura nativa de `.epub`, `.fb2` / `.fb2.zip` (corrigiendo la compatibilidad XML en Android) y archivos web `.mht` / `.mhtm` / `.mhtml` con conservación de título y recursos embebidos.
+- **`.djvu` / `.djv` y `.chm`:** icono propio de libro electrónico y apertura externa segura sin fallos en el visor de imágenes o texto.
+
+### 🔐 Bóveda y editor de textos grandes
+- **Blur al pausar video en Bóveda sin parpadeo:** desenfoque y oscurecimiento más intensos (`VAULT_SPEC`) generados en bitmap con 3 pasadas sin bordes parpadeantes sobre `SurfaceView`.
+- **JSON grandes sin congelamientos:** archivos locales > 2 MB se abren paginados automáticamente y desactivan el ajuste de línea síncrono en líneas enormes (> 64 KB).
+
+### ⚙️ Apps en ejecución y Visor de fotos
+- **KernelSU y root:** lectura segura mediante `exec()` con tiempo límite y respaldo por `dumpsys activity processes`, mostrando todos los procesos activos en dispositivos KernelSU.
+- **Cerrar apps y selección múltiple:** botón visible de limpieza en la barra superior de *Apps en ejecución* y nueva casilla de selección múltiple en el *Visor de fotos* para compartir, borrar o devolver la selección a la lista.
+
 # OpenManager v3.6.2: Modo traducción ARSC tipo MT con diccionarios, visor clásico `.doc`/`.rtf`, respaldo real de ajustes, iconos Duotone/Simple renovados y donaciones Crypto
 
 ### 🌐 Modo traducción ARSC tipo MT y diccionarios

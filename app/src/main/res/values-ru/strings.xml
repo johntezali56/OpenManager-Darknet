@@ -847,4 +847,25 @@
     <string name="om_sqlite_import_error_format">Ошибка импорта: %1$s</string>
     <string name="om_sqlite_insert_error_format">Ошибка вставки: %1$s</string>
     <string name="om_sqlite_delete_error_format">Ошибка удаления: %1$s</string>
+    <string name="om_dex_select_files_title">Выберите файлы DEX (%1$d)</string>
+    <string name="om_dex_multi_title_format">DEX (%1$d файл.)</string>
+    <string name="om_dex_delete_package_format">Удалить пакет (классов: %1$d)</string>
+    <string name="om_dex_delete_package_title">Удалить пакет</string>
+    <string name="om_dex_delete_package_confirm">Удалить пакет %1$s и все %2$d классов в нём?</string>
+    <string name="om_dex_delete_class">Удалить класс</string>
+    <string name="om_dex_delete_class_confirm">Удалить класс %1$s из DEX?</string>
+    <string name="om_dex_copy_name">Копировать имя</string>
+    <string name="om_dex_deleted_classes_format">Удалено классов: %1$d</string>
+    <string name="om_dex_deleted_classes_need_save_format">Удалено классов: %1$d — нажмите Сохранить для обновления архива</string>
+    <string name="om_dex_unsaved_title">Несохранённые изменения DEX</string>
+    <string name="om_dex_unsaved_message">Сохранить изменённые файлы DEX обратно в архив перед закрытием?</string>
+    <string name="om_dex_deep_search">Глубокий поиск (код и строки)</string>
+    <string name="om_dex_deep_search_hint">Класс, метод, строка или ссылка…</string>
+    <string name="om_dex_searching">Поиск в файлах DEX…</string>
+    <string name="om_dex_search_results_format">Результаты для «%1$s» (%2$d)</string>
+    <string name="om_dex_no_results">Совпадений не найдено</string>
+    <string name="om_dex_find_usages">Найти использования в классах</string>
+    <string name="om_dex_replace_string">Заменить строку в DEX</string>
+    <string name="om_dex_string_replaced_format">Строка обновлена в %1$d классах</string>
+    <string name="om_dex_string_not_referenced">Строка не используется напрямую в коде классов</string>
 </resources>

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import java8.nio.file.Path
 import java8.nio.file.Paths
+import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.util.extraPath
@@ -78,8 +79,12 @@ object DexSmaliEditing {
         val (ok, message) = DexEngine.assembleClassSmali(context, target.dex, smali, target.classDescriptor)
         if (!ok) throw CompileException(message, DexEngine.firstErrorLine(message))
         originals[smaliFile.absolutePath]?.let { original ->
-            FileInputStream(target.dex).use { input ->
-                original.newOutputStream().use { output -> input.copyTo(output) }
+            if (ArchiveWriteBack.isSupported(original)) {
+                ArchiveWriteBack.writeFiles(context, listOf(original to target.dex))
+            } else {
+                FileInputStream(target.dex).use { input ->
+                    original.newOutputStream().use { output -> input.copyTo(output) }
+                }
             }
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {

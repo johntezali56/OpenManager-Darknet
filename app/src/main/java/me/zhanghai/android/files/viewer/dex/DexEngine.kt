@@ -14,11 +14,15 @@ import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.DexFile
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import com.android.tools.smali.dexlib2.iface.value.StringEncodedValue
+import com.android.tools.smali.dexlib2.immutable.ImmutableDexFile
 import com.android.tools.smali.smali.Smali
 import com.android.tools.smali.smali.SmaliOptions
 import com.android.tools.smali.baksmali.formatter.BaksmaliWriter
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java8.nio.file.Path
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
@@ -58,9 +62,29 @@ object DexEngine {
         return localFile
     }
 
-    fun parseDexClasses(dexFile: File): Pair<List<DexClassModel>, List<DexStringModel>> {
+    private val CLASSES_DEX_REGEX = Regex("""^classes(\d+)\.dex$""", RegexOption.IGNORE_CASE)
+
+    fun dexFileOrder(name: String): Int {
+        val base = name.substringAfterLast('/')
+        if (base.equals("classes.dex", ignoreCase = true)) return 1
+        return CLASSES_DEX_REGEX.matchEntire(base)?.groupValues?.get(1)?.toIntOrNull() ?: Int.MAX_VALUE
+    }
+
+    fun descriptorsInPackage(classes: Iterable<DexClassModel>, packageName: String): Set<String> =
+        classes.asSequence()
+            .filter { cls ->
+                if (packageName.isEmpty()) {
+                    cls.packageName.isEmpty()
+                } else {
+                    cls.packageName == packageName || cls.packageName.startsWith("$packageName.")
+                }
+            }
+            .mapTo(LinkedHashSet()) { it.descriptor }
+
+    fun parseDexFull(dexFile: File, sourceDexName: String = dexFile.name): DexParsedData {
         val dexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
         val classModels = mutableListOf<DexClassModel>()
+        val membersByClass = HashMap<String, List<String>>()
 
         for (classDef in dexBacked.classes) {
             val desc = classDef.type
@@ -71,6 +95,21 @@ object DexEngine {
             val isEnum = AccessFlags.ENUM.isSet(flags)
             val isAbstract = AccessFlags.ABSTRACT.isSet(flags)
             val flagStr = formatAccessFlags(flags)
+
+            val memberNames = LinkedHashSet<String>()
+            var methodCount = 0
+            for (method in classDef.methods) {
+                methodCount++
+                if (method.name.isNotBlank()) memberNames += method.name
+            }
+            var fieldCount = 0
+            for (field in classDef.fields) {
+                fieldCount++
+                if (field.name.isNotBlank()) memberNames += field.name
+            }
+            if (memberNames.isNotEmpty()) {
+                membersByClass[desc] = memberNames.toList()
+            }
 
             classModels.add(
                 DexClassModel(
@@ -84,9 +123,10 @@ object DexEngine {
                     isInterface = isInterface,
                     isEnum = isEnum,
                     isAbstract = isAbstract,
-                    methodCount = classDef.methods.count(),
-                    fieldCount = classDef.fields.count(),
-                    sourceFile = classDef.sourceFile
+                    methodCount = methodCount,
+                    fieldCount = fieldCount,
+                    sourceFile = classDef.sourceFile,
+                    sourceDexName = sourceDexName
                 )
             )
         }
@@ -94,44 +134,260 @@ object DexEngine {
         classModels.sortBy { "${it.packageName}.${it.simpleName}".lowercase() }
 
         val stringModels = mutableListOf<DexStringModel>()
-        try {
-            val bytes = dexFile.readBytes()
-            if (bytes.size >= 112) {
-                val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-                val stringCount = bb.getInt(56)
-                val stringIdsOff = bb.getInt(60)
-                val limit = stringCount.coerceAtMost(10000)
-                for (i in 0 until limit) {
-                    val tableEntryOff = stringIdsOff + i * 4
-                    if (tableEntryOff < 0 || tableEntryOff + 4 > bytes.size) break
-                    val off = bb.getInt(tableEntryOff)
-                    if (off in 0 until bytes.size) {
-                        var pos = off
-                        var ulebCount = 0
-                        while (pos < bytes.size && (bytes[pos].toInt() and 0x80) != 0 && ulebCount < 5) {
-                            pos++
-                            ulebCount++
+        runCatching {
+            val section = dexBacked.stringSection
+            for (i in 0 until section.size) {
+                val value = runCatching { section[i] }.getOrNull() ?: continue
+                if (value.isNotEmpty()) {
+                    stringModels.add(DexStringModel(i, value, sourceDexName))
+                }
+            }
+        }
+
+        return DexParsedData(classModels, stringModels, membersByClass)
+    }
+
+    fun parseDexClasses(dexFile: File): Pair<List<DexClassModel>, List<DexStringModel>> =
+        parseDexFull(dexFile).let { it.classes to it.strings }
+
+    fun deleteClasses(dexFile: File, descriptorsToDelete: Set<String>): Int {
+        if (descriptorsToDelete.isEmpty()) return 0
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        val kept = dexBacked.classes.filterNot { it.type in descriptorsToDelete }
+        val removed = dexBacked.classes.size - kept.size
+        if (removed == 0) return 0
+        val merged = ImmutableDexFile(dexBacked.opcodes, kept)
+        val temp = File(dexFile.parentFile, "${dexFile.name}.tmp")
+        DexFileFactory.writeDexFile(temp.absolutePath, merged)
+        if (!temp.exists() || temp.length() == 0L) {
+            temp.delete()
+            throw java.io.IOException("Error writing updated DEX file")
+        }
+        if (!temp.renameTo(dexFile)) {
+            temp.copyTo(dexFile, overwrite = true)
+            temp.delete()
+        }
+        return removed
+    }
+
+    fun findStringUsages(
+        dexFile: File,
+        query: String,
+        exactMatch: Boolean,
+        sourceDexName: String = dexFile.name,
+        limit: Int = 500
+    ): List<DexSearchHit> {
+        if (query.isEmpty()) return emptyList()
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        val hits = mutableListOf<DexSearchHit>()
+        fun matches(value: String): Boolean =
+            if (exactMatch) value == query else value.contains(query, ignoreCase = true)
+
+        for (cls in dexBacked.classes) {
+            val desc = cls.type
+            val simple = getSimpleClassName(desc)
+            val pkg = getPackageName(desc)
+            for (field in cls.fields) {
+                val v = (field.initialValue as? StringEncodedValue)?.value ?: continue
+                if (matches(v)) {
+                    hits += DexSearchHit(
+                        sourceDexName = sourceDexName,
+                        classDescriptor = desc,
+                        simpleName = simple,
+                        packageName = pkg,
+                        memberName = field.name,
+                        isField = true,
+                        snippet = "\"${v.take(120)}\""
+                    )
+                    if (hits.size >= limit) return hits
+                }
+            }
+            for (method in cls.methods) {
+                val instructions = method.implementation?.instructions ?: continue
+                for (insn in instructions) {
+                    val ref = (insn as? ReferenceInstruction)?.reference as? StringReference ?: continue
+                    val v = ref.string
+                    if (matches(v)) {
+                        hits += DexSearchHit(
+                            sourceDexName = sourceDexName,
+                            classDescriptor = desc,
+                            simpleName = simple,
+                            packageName = pkg,
+                            memberName = method.name,
+                            isField = false,
+                            snippet = "\"${v.take(120)}\""
+                        )
+                        if (hits.size >= limit) return hits
+                        break
+                    }
+                }
+            }
+        }
+        return hits
+    }
+
+    fun searchCodeAndMembers(
+        dexFile: File,
+        query: String,
+        sourceDexName: String = dexFile.name,
+        limit: Int = 500
+    ): List<DexSearchHit> {
+        val q = query.trim()
+        if (q.isEmpty()) return emptyList()
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        val hits = mutableListOf<DexSearchHit>()
+        val seen = HashSet<String>()
+
+        fun addHit(
+            desc: String,
+            simple: String,
+            pkg: String,
+            memberName: String?,
+            isField: Boolean,
+            snippet: String
+        ): Boolean {
+            val key = "$desc|$isField|${memberName.orEmpty()}"
+            if (seen.add(key)) {
+                hits += DexSearchHit(
+                    sourceDexName = sourceDexName,
+                    classDescriptor = desc,
+                    simpleName = simple,
+                    packageName = pkg,
+                    memberName = memberName,
+                    isField = isField,
+                    snippet = snippet
+                )
+            }
+            return hits.size >= limit
+        }
+
+        for (cls in dexBacked.classes) {
+            val desc = cls.type
+            val simple = getSimpleClassName(desc)
+            val pkg = getPackageName(desc)
+            if (desc.contains(q, ignoreCase = true) ||
+                simple.contains(q, ignoreCase = true) ||
+                pkg.contains(q, ignoreCase = true)
+            ) {
+                if (addHit(desc, simple, pkg, null, false, desc)) return hits
+            }
+            for (field in cls.fields) {
+                val initVal = (field.initialValue as? StringEncodedValue)?.value
+                when {
+                    field.name.contains(q, ignoreCase = true) -> {
+                        if (addHit(desc, simple, pkg, field.name, true, "${field.name}: ${formatType(field.type)}")) {
+                            return hits
                         }
-                        pos++
-                        val sb = StringBuilder()
-                        while (pos < bytes.size && bytes[pos].toInt() != 0 && sb.length < 500) {
-                            val c = bytes[pos].toInt().toChar()
-                            if (c in ' '..'~' || c == '\n' || c == '\t') {
-                                sb.append(c)
-                            }
-                            pos++
-                        }
-                        if (sb.isNotEmpty()) {
-                            stringModels.add(DexStringModel(i, sb.toString()))
+                    }
+                    initVal != null && initVal.contains(q, ignoreCase = true) -> {
+                        if (addHit(desc, simple, pkg, field.name, true, "${field.name} = \"${initVal.take(100)}\"")) {
+                            return hits
                         }
                     }
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
+            for (method in cls.methods) {
+                if (method.name.contains(q, ignoreCase = true)) {
+                    if (addHit(desc, simple, pkg, method.name, false, "${method.name}(...)")) return hits
+                }
+                val instructions = method.implementation?.instructions ?: continue
+                for (insn in instructions) {
+                    val ref = (insn as? ReferenceInstruction)?.reference ?: continue
+                    val snippet = when (ref) {
+                        is StringReference ->
+                            if (ref.string.contains(q, ignoreCase = true)) "\"${ref.string.take(120)}\"" else null
+                        is MethodReference ->
+                            if (ref.definingClass.contains(q, ignoreCase = true) ||
+                                ref.name.contains(q, ignoreCase = true)
+                            ) {
+                                "${ref.definingClass}->${ref.name}"
+                            } else {
+                                null
+                            }
+                        is FieldReference ->
+                            if (ref.definingClass.contains(q, ignoreCase = true) ||
+                                ref.name.contains(q, ignoreCase = true)
+                            ) {
+                                "${ref.definingClass}->${ref.name}"
+                            } else {
+                                null
+                            }
+                        else -> null
+                    }
+                    if (snippet != null) {
+                        if (addHit(desc, simple, pkg, method.name, false, snippet)) return hits
+                        break
+                    }
+                }
+            }
         }
+        return hits
+    }
 
-        return Pair(classModels, stringModels)
+    fun replaceString(dexFile: File, oldValue: String, newValue: String, workDir: File): Int {
+        if (oldValue == newValue) return 0
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        val matching = dexBacked.classes.filter { cls ->
+            cls.fields.any { (it.initialValue as? StringEncodedValue)?.value == oldValue } ||
+                cls.methods.any { m ->
+                    m.implementation?.instructions?.any { insn ->
+                        val ref = (insn as? ReferenceInstruction)?.reference as? StringReference
+                        ref?.string == oldValue
+                    } == true
+                }
+        }
+        if (matching.isEmpty()) return 0
+
+        val oldEscaped = "\"${escapeSmaliString(oldValue, escapeNonAscii = true)}\""
+        val oldRawEscaped = "\"${escapeSmaliString(oldValue, escapeNonAscii = false)}\""
+        val newEscaped = "\"${escapeSmaliString(newValue, escapeNonAscii = true)}\""
+
+        val modifiedSmali = LinkedHashMap<String, String>()
+        for (cls in matching) {
+            val smali = disassembleClassDef(cls)
+            val replaced = if (smali.contains(oldEscaped)) {
+                smali.replace(oldEscaped, newEscaped)
+            } else if (oldRawEscaped != oldEscaped && smali.contains(oldRawEscaped)) {
+                smali.replace(oldRawEscaped, newEscaped)
+            } else {
+                smali
+            }
+            if (replaced != smali) {
+                modifiedSmali[cls.type] = replaced
+            }
+        }
+        if (modifiedSmali.isEmpty()) return 0
+
+        workDir.mkdirs()
+        val assembled = assembleClasses(modifiedSmali, workDir)
+        if (assembled.isNotEmpty()) {
+            writeWithReplacedClasses(dexBacked, assembled, dexFile)
+        }
+        return assembled.size
+    }
+
+    private fun escapeSmaliString(value: String, escapeNonAscii: Boolean): String {
+        val sb = StringBuilder(value.length)
+        for (ch in value) {
+            when (ch) {
+                '\\' -> sb.append("\\\\")
+                '"' -> sb.append("\\\"")
+                '\n' -> sb.append("\\n")
+                '\r' -> sb.append("\\r")
+                '\t' -> sb.append("\\t")
+                '\b' -> sb.append("\\b")
+                '\u000c' -> sb.append("\\f")
+                else -> {
+                    val code = ch.code
+                    if (code < 0x20 || (escapeNonAscii && code >= 0x7f)) {
+                        sb.append("\\u%04x".format(code))
+                    } else {
+                        sb.append(ch)
+                    }
+                }
+            }
+        }
+        return sb.toString()
     }
 
     fun disassembleClass(dexFile: File, classDescriptor: String): String {
@@ -317,7 +573,7 @@ object DexEngine {
                 ?: return Pair(false, "No class definition found in compiled Smali")
 
             // Load original dex and replace the target class
-            val originalDexBacked: DexBackedDexFile = DexFileFactory.loadDexFile(originalDex, defaultOpcodes)
+            val originalDexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(originalDex)
             val updatedClasses = mutableSetOf<ClassDef>()
             var replaced = false
 
@@ -336,7 +592,7 @@ object DexEngine {
 
             val mergedDex = object : DexFile {
                 override fun getClasses(): Set<ClassDef> = updatedClasses
-                override fun getOpcodes(): Opcodes = defaultOpcodes
+                override fun getOpcodes(): Opcodes = originalDexBacked.opcodes
             }
 
             val tempTarget = File(originalDex.parentFile, "${originalDex.name}.tmp")

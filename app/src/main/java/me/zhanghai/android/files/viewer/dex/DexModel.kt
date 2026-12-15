@@ -22,7 +22,8 @@ data class DexClassModel(
     val isAbstract: Boolean,
     val methodCount: Int,
     val fieldCount: Int,
-    val sourceFile: String?
+    val sourceFile: String?,
+    val sourceDexName: String = ""
 ) : Parcelable {
     val badgeLetter: String
         get() = when {
@@ -66,7 +67,24 @@ data class DexFieldModel(
 
 data class DexStringModel(
     val index: Int,
-    var value: String
+    var value: String,
+    val sourceDexName: String = ""
+)
+
+data class DexParsedData(
+    val classes: List<DexClassModel>,
+    val strings: List<DexStringModel>,
+    val membersByClass: Map<String, List<String>>
+)
+
+data class DexSearchHit(
+    val sourceDexName: String,
+    val classDescriptor: String,
+    val simpleName: String,
+    val packageName: String,
+    val memberName: String?,
+    val isField: Boolean,
+    val snippet: String
 )
 
 fun formatType(descriptor: String): String {

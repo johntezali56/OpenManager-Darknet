@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -25,26 +26,48 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import java8.nio.file.Path
+import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.databinding.ActivityDexEditorBinding
 import me.zhanghai.android.files.databinding.ItemDexClassBinding
 import me.zhanghai.android.files.databinding.ItemDexStringBinding
-import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.filelist.ApkSignerHelper
+import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
+import me.zhanghai.android.files.provider.archive.archiveFile
+import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
+import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.util.copyText
 import me.zhanghai.android.files.util.extraPath
+import me.zhanghai.android.files.util.extraPathList
 import java.io.File
+import java.io.FileInputStream
 
 class DexEditorActivity : AppActivity() {
 
+    private data class LoadedDex(
+        val originalPath: Path,
+        val displayName: String,
+        val localFile: File,
+        var lastModified: Long,
+        var dirty: Boolean = false
+    )
+
     private lateinit var binding: ActivityDexEditorBinding
-    private lateinit var path: Path
-    private var localDexFile: File? = null
-    private var lastDexModified: Long = 0L
+    private val initialPaths = mutableListOf<Path>()
+    private val dexEntries = mutableListOf<LoadedDex>()
+    private val membersByClass = HashMap<String, List<String>>()
+    private val matchedMemberByClass = HashMap<String, String>()
+    private var filterJob: Job? = null
 
     private val allClasses = mutableListOf<DexClassModel>()
     private val displayedClasses = mutableListOf<ClassRow>()
@@ -62,9 +85,15 @@ class DexEditorActivity : AppActivity() {
     private val showAsTree: Boolean
         get() = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_TREE, true)
 
-    private val upPackageCallback = object : androidx.activity.OnBackPressedCallback(false) {
+    private val upPackageCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             openPackage(packageTree.parentShown(currentPackage))
+        }
+    }
+
+    private val dirtyBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            promptUnsavedAndExit()
         }
     }
 
@@ -77,9 +106,8 @@ class DexEditorActivity : AppActivity() {
 
     override fun onResume() {
         super.onResume()
-        val dex = localDexFile
-        if (dex != null && dex.exists() && dex.lastModified() > lastDexModified && lastDexModified != 0L) {
-            loadDex()
+        if (dexEntries.any { it.localFile.exists() && it.localFile.lastModified() > it.lastModified && it.lastModified != 0L }) {
+            loadDex(reusePrepared = true)
         }
     }
 
@@ -92,23 +120,30 @@ class DexEditorActivity : AppActivity() {
         binding.rvClasses.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
         binding.rvStrings.applyEdgeToEdgeInsets(applyBottom = true, applyHorizontal = true)
 
-        path = intent.extraPath ?: run {
+        val pathsFromIntent = intent.extraPathList.takeIf { it.isNotEmpty() } ?: listOfNotNull(intent.extraPath)
+        if (pathsFromIntent.isEmpty()) {
             finish()
             return
         }
+        initialPaths.clear()
+        initialPaths.addAll(pathsFromIntent)
 
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         // After the up option: it can put the layout's untinted (white) arrow back.
         binding.toolbar.tintNavigationIconLikeActions()
-        binding.toolbar.setNavigationOnClickListener { finish() }
-        binding.toolbar.title = path.fileName.toString()
+        binding.toolbar.setNavigationOnClickListener { handleExitAttempt() }
+        binding.toolbar.title = if (initialPaths.size == 1) {
+            initialPaths.first().fileName.toString()
+        } else {
+            getString(R.string.om_dex_multi_title_format, initialPaths.size)
+        }
 
         activeTab = intent.getIntExtra(EXTRA_INITIAL_TAB, 0)
 
         setupTabs()
         setupRecyclerViews()
-        loadDex()
+        loadDex(reusePrepared = false)
     }
 
     private fun setupTabs() {
@@ -148,36 +183,96 @@ class DexEditorActivity : AppActivity() {
             displayedClasses,
             onClick = { classModel -> openSmaliInCodeEditor(classModel) },
             onLongClick = { classModel -> showClassActionDialog(classModel) },
-            onFolder = { pkg -> openPackage(pkg) }
+            onFolder = { pkg -> openPackage(pkg) },
+            onFolderLongClick = { folder -> showPackageActionDialog(folder) }
         )
+        onBackPressedDispatcher.addCallback(this, dirtyBackCallback)
         onBackPressedDispatcher.addCallback(this, upPackageCallback)
         binding.rvClasses.layoutManager = LinearLayoutManager(this)
         binding.rvClasses.adapter = classAdapter
 
         stringAdapter = StringsAdapter(displayedStrings) { stringModel ->
-            showEditStringDialog(stringModel)
+            showStringActionDialog(stringModel)
         }
         binding.rvStrings.layoutManager = LinearLayoutManager(this)
         binding.rvStrings.adapter = stringAdapter
     }
 
-    private fun loadDex() {
+    private fun entryFor(sourceDexName: String): LoadedDex? =
+        dexEntries.firstOrNull { it.displayName == sourceDexName } ?: dexEntries.firstOrNull()
+
+    private fun hasUnsavedChanges(): Boolean =
+        dexEntries.any { it.dirty && !it.originalPath.isLinuxPath }
+
+    private fun updateDirtyBackState() {
+        dirtyBackCallback.isEnabled = hasUnsavedChanges()
+    }
+
+    private fun handleExitAttempt() {
+        if (hasUnsavedChanges()) {
+            promptUnsavedAndExit()
+        } else {
+            finish()
+        }
+    }
+
+    private fun promptUnsavedAndExit() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_dex_unsaved_title)
+            .setMessage(R.string.om_dex_unsaved_message)
+            .setPositiveButton(R.string.save) { _, _ -> saveDex(finishAfter = true) }
+            .setNeutralButton(R.string.discard) { _, _ -> finish() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun loadDex(reusePrepared: Boolean = false) {
         binding.progressBar.visibility = View.VISIBLE
         binding.tvEmpty.visibility = View.GONE
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val prepared = DexEngine.prepareLocalDexFile(this@DexEditorActivity, path)
-                localDexFile = prepared
+                val entriesToLoad = if (reusePrepared && dexEntries.isNotEmpty()) {
+                    dexEntries.toList()
+                } else {
+                    initialPaths.map { p ->
+                        val prepared = DexEngine.prepareLocalDexFile(this@DexEditorActivity, p)
+                        LoadedDex(
+                            originalPath = p,
+                            displayName = p.fileName.toString(),
+                            localFile = prepared,
+                            lastModified = prepared.lastModified(),
+                            dirty = false
+                        )
+                    }
+                }
 
-                val (classes, strings) = DexEngine.parseDexClasses(prepared)
+                val mergedClasses = mutableListOf<DexClassModel>()
+                val mergedStrings = mutableListOf<DexStringModel>()
+                val mergedMembers = HashMap<String, List<String>>()
+
+                for (entry in entriesToLoad) {
+                    val parsed = DexEngine.parseDexFull(entry.localFile, entry.displayName)
+                    entry.lastModified = entry.localFile.lastModified()
+                    mergedClasses += parsed.classes
+                    mergedStrings += parsed.strings
+                    for ((desc, members) in parsed.membersByClass) {
+                        mergedMembers["${entry.displayName}|$desc"] = members
+                    }
+                }
+                mergedClasses.sortBy { "${it.packageName}.${it.simpleName}".lowercase() }
 
                 withContext(Dispatchers.Main) {
-                    lastDexModified = prepared.lastModified()
+                    if (!isUiAlive) return@withContext
+                    if (!reusePrepared || dexEntries.isEmpty()) {
+                        dexEntries.clear()
+                        dexEntries.addAll(entriesToLoad)
+                    }
                     allClasses.clear()
-                    allClasses.addAll(classes)
+                    allClasses.addAll(mergedClasses)
+                    membersByClass.clear()
+                    membersByClass.putAll(mergedMembers)
                     packageTree = DexPackageTree(allClasses) { it.packageName }
-                    // A reload (after editing a class) stays in the same folder when it still exists.
                     if (currentPackage.isNotEmpty() && packageTree.classes(currentPackage).isEmpty() &&
                         packageTree.folders(currentPackage).isEmpty()
                     ) {
@@ -185,19 +280,21 @@ class DexEditorActivity : AppActivity() {
                     }
 
                     allStrings.clear()
-                    allStrings.addAll(strings)
+                    allStrings.addAll(mergedStrings)
 
-                    binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.dex_tab_classes)} (${classes.size})"
-                    binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.dex_tab_strings)} (${strings.size})"
-                    binding.toolbar.subtitle = getString(R.string.om_dex_subtitle_format, classes.size, strings.size)
+                    binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.dex_tab_classes)} (${mergedClasses.size})"
+                    binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.dex_tab_strings)} (${mergedStrings.size})"
+                    binding.toolbar.subtitle = getString(R.string.om_dex_subtitle_format, mergedClasses.size, mergedStrings.size)
 
                     binding.progressBar.visibility = View.GONE
+                    updateDirtyBackState()
                     filterContent()
-                    android.util.Log.i("OMDex", "Loaded classes=${classes.size} strings=${strings.size} rows=${displayedClasses.size}")
+                    android.util.Log.i("OMDex", "Loaded classes=${mergedClasses.size} strings=${mergedStrings.size} dexCount=${entriesToLoad.size}")
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
+                    if (!isUiAlive) return@withContext
                     binding.progressBar.visibility = View.GONE
                     Toast.makeText(this@DexEditorActivity, getString(R.string.om_dex_load_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
                 }
@@ -206,10 +303,12 @@ class DexEditorActivity : AppActivity() {
     }
 
     private fun filterContent() {
+        filterJob?.cancel()
         val q = searchQuery.trim().lowercase()
 
         if (activeTab == 0) {
             displayedClasses.clear()
+            matchedMemberByClass.clear()
             if (q.isEmpty() && showAsTree) {
                 // Folders first, then the classes of this package, like a file list.
                 if (currentPackage.isNotEmpty()) displayedClasses.add(ClassRow.Up)
@@ -219,13 +318,20 @@ class DexEditorActivity : AppActivity() {
             } else if (q.isEmpty()) {
                 allClasses.mapTo(displayedClasses) { ClassRow.Class(it) }
             } else {
-                // A search looks through every package.
+                // Search looks through every package, descriptor AND method/field names.
                 for (cls in allClasses) {
-                    if (cls.simpleName.lowercase().contains(q) ||
+                    val directMatch = cls.simpleName.lowercase().contains(q) ||
                         cls.packageName.lowercase().contains(q) ||
                         cls.descriptor.lowercase().contains(q)
-                    ) {
+                    if (directMatch) {
                         displayedClasses.add(ClassRow.Class(cls))
+                    } else {
+                        val key = "${cls.sourceDexName}|${cls.descriptor}"
+                        val matchedMember = membersByClass[key]?.firstOrNull { it.contains(q, ignoreCase = true) }
+                        if (matchedMember != null) {
+                            matchedMemberByClass[key] = matchedMember
+                            displayedClasses.add(ClassRow.Class(cls))
+                        }
                     }
                 }
             }
@@ -234,18 +340,31 @@ class DexEditorActivity : AppActivity() {
             classAdapter.notifyDataSetChanged()
             binding.tvEmpty.visibility = if (displayedClasses.isEmpty()) View.VISIBLE else View.GONE
         } else {
-            displayedStrings.clear()
-            if (q.isEmpty()) {
-                displayedStrings.addAll(allStrings)
-            } else {
-                for (str in allStrings) {
-                    if (str.value.lowercase().contains(q)) {
-                        displayedStrings.add(str)
+            upPackageCallback.isEnabled = false
+            updatePackageSubtitle()
+            filterJob = lifecycleScope.launch {
+                if (q.isNotEmpty()) delay(120)
+                val filtered = withContext(Dispatchers.Default) {
+                    if (q.isEmpty()) {
+                        allStrings.take(MAX_DISPLAYED_STRINGS)
+                    } else {
+                        val out = ArrayList<DexStringModel>()
+                        for (str in allStrings) {
+                            if (!isActive) break
+                            if (str.value.lowercase().contains(q)) {
+                                out.add(str)
+                                if (out.size >= MAX_DISPLAYED_STRINGS) break
+                            }
+                        }
+                        out
                     }
                 }
+                if (!isActive || !isUiAlive) return@launch
+                displayedStrings.clear()
+                displayedStrings.addAll(filtered)
+                stringAdapter.notifyDataSetChanged()
+                binding.tvEmpty.visibility = if (displayedStrings.isEmpty()) View.VISIBLE else View.GONE
             }
-            stringAdapter.notifyDataSetChanged()
-            binding.tvEmpty.visibility = if (displayedStrings.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
@@ -266,10 +385,10 @@ class DexEditorActivity : AppActivity() {
     }
 
     private fun openClassEditor(classModel: DexClassModel, initialTab: Int = 0) {
-        val dex = localDexFile ?: return
+        val entry = entryFor(classModel.sourceDexName) ?: return
         val intent = Intent(this, DexClassEditorActivity::class.java).apply {
-            extraPath = path
-            putExtra(DexClassEditorActivity.EXTRA_DEX_PATH, dex.absolutePath)
+            extraPath = entry.originalPath
+            putExtra(DexClassEditorActivity.EXTRA_DEX_PATH, entry.localFile.absolutePath)
             putExtra(DexClassEditorActivity.EXTRA_CLASS_DESCRIPTOR, classModel.descriptor)
             putExtra(DexClassEditorActivity.EXTRA_CLASS_NAME, classModel.simpleName)
             putExtra(DexClassEditorActivity.EXTRA_PACKAGE_NAME, classModel.packageName)
@@ -280,11 +399,11 @@ class DexEditorActivity : AppActivity() {
 
     /** A tap on a class: its smali in the full code editor; saving there compiles it (MT Manager). */
     private fun openSmaliInCodeEditor(classModel: DexClassModel) {
-        val dex = localDexFile ?: return
+        val entry = entryFor(classModel.sourceDexName) ?: return
         binding.progressBar.visibility = View.VISIBLE
         lifecycleScope.launch {
             val file = withContext(Dispatchers.IO) {
-                runCatching { DexSmaliEditing.prepare(this@DexEditorActivity, dex, classModel.descriptor, path) }
+                runCatching { DexSmaliEditing.prepare(this@DexEditorActivity, entry.localFile, classModel.descriptor, entry.originalPath) }
             }
             binding.progressBar.visibility = View.GONE
             file.onSuccess { startActivity(DexSmaliEditing.editorIntent(this@DexEditorActivity, it)) }
@@ -294,35 +413,166 @@ class DexEditorActivity : AppActivity() {
         }
     }
 
+    private fun showPackageActionDialog(folder: DexPackageTree.Folder) {
+        val options = arrayOf(
+            getString(R.string.om_dex_delete_package_format, folder.classCount),
+            getString(R.string.om_dex_copy_name)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(folder.fullName)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        val descriptors = DexEngine.descriptorsInPackage(allClasses, folder.fullName)
+                        if (descriptors.isEmpty()) return@setItems
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.om_dex_delete_package_title)
+                            .setMessage(getString(R.string.om_dex_delete_package_confirm, folder.fullName, descriptors.size))
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                deleteClassDescriptors(descriptors)
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
+                    1 -> clipboardManager.copyText(folder.fullName, this)
+                }
+            }
+            .show()
+    }
+
     private fun showClassActionDialog(classModel: DexClassModel) {
         val options = arrayOf(
             getString(R.string.dex_tab_smali),
             getString(R.string.dex_tab_java),
             getString(R.string.dex_tab_methods),
             getString(R.string.dex_tab_fields),
-            getString(R.string.dex_tab_class_details)
+            getString(R.string.dex_tab_class_details),
+            getString(R.string.om_dex_copy_name),
+            getString(R.string.om_dex_delete_class)
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(classModel.simpleName)
             .setItems(options) { _, which ->
-                if (which == 0) {
-                    openSmaliInCodeEditor(classModel)
-                    return@setItems
+                when (which) {
+                    0 -> openSmaliInCodeEditor(classModel)
+                    1 -> openClassEditor(classModel, 4)
+                    2 -> openClassEditor(classModel, 1)
+                    3 -> openClassEditor(classModel, 2)
+                    4 -> openClassEditor(classModel, 3)
+                    5 -> {
+                        val fullName = if (classModel.packageName.isNotEmpty()) {
+                            "${classModel.packageName}.${classModel.simpleName}"
+                        } else {
+                            classModel.simpleName
+                        }
+                        clipboardManager.copyText(fullName, this)
+                    }
+                    6 -> {
+                        MaterialAlertDialogBuilder(this)
+                            .setTitle(R.string.om_dex_delete_class)
+                            .setMessage(getString(R.string.om_dex_delete_class_confirm, classModel.simpleName))
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                deleteClassDescriptors(
+                                    setOf(classModel.descriptor),
+                                    onlyDexName = classModel.sourceDexName.takeIf { it.isNotEmpty() }
+                                )
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
                 }
-                val targetTab = when (which) {
-                    0 -> 0 // Smali
-                    1 -> 4 // Java
-                    2 -> 1 // Methods
-                    3 -> 2 // Fields
-                    4 -> 3 // Details
-                    else -> 0
-                }
-                openClassEditor(classModel, targetTab)
             }
             .show()
     }
 
-    private fun showEditStringDialog(stringModel: DexStringModel) {
+    private fun deleteClassDescriptors(descriptors: Set<String>, onlyDexName: String? = null) {
+        if (descriptors.isEmpty()) return
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                var totalRemoved = 0
+                for (entry in dexEntries) {
+                    if (onlyDexName != null && entry.displayName != onlyDexName) continue
+                    val removed = DexEngine.deleteClasses(entry.localFile, descriptors)
+                    if (removed > 0) {
+                        totalRemoved += removed
+                        entry.lastModified = entry.localFile.lastModified()
+                        if (!entry.originalPath.isLinuxPath) {
+                            entry.dirty = true
+                        }
+                    }
+                }
+                totalRemoved
+            }
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                result.onSuccess { removed ->
+                    val needsSave = hasUnsavedChanges()
+                    val msgRes = if (needsSave) {
+                        R.string.om_dex_deleted_classes_need_save_format
+                    } else {
+                        R.string.om_dex_deleted_classes_format
+                    }
+                    Toast.makeText(this@DexEditorActivity, getString(msgRes, removed), Toast.LENGTH_LONG).show()
+                    loadDex(reusePrepared = true)
+                }.onFailure { e ->
+                    e.printStackTrace()
+                    Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showStringActionDialog(stringModel: DexStringModel) {
+        val options = arrayOf(
+            getString(R.string.om_dex_find_usages),
+            getString(R.string.om_dex_replace_string),
+            getString(R.string.copy)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.om_dex_edit_string_title, stringModel.index))
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showStringUsages(stringModel)
+                    1 -> showReplaceStringDialog(stringModel)
+                    2 -> clipboardManager.copyText(stringModel.value, this)
+                }
+            }
+            .show()
+    }
+
+    private fun showStringUsages(stringModel: DexStringModel) {
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val hits = runCatching {
+                val collected = mutableListOf<DexSearchHit>()
+                for (entry in dexEntries) {
+                    collected += DexEngine.findStringUsages(
+                        entry.localFile,
+                        stringModel.value,
+                        exactMatch = true,
+                        sourceDexName = entry.displayName,
+                        limit = 400 - collected.size
+                    )
+                    if (collected.size >= 400) break
+                }
+                collected
+            }.getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                if (hits.isEmpty()) {
+                    Toast.makeText(this@DexEditorActivity, R.string.om_dex_no_results, Toast.LENGTH_SHORT).show()
+                } else {
+                    val label = stringModel.value.take(40)
+                    showSearchHitsDialog(getString(R.string.om_dex_search_results_format, label, hits.size), hits)
+                }
+            }
+        }
+    }
+
+    private fun showReplaceStringDialog(stringModel: DexStringModel) {
         val editText = EditText(this).apply {
             setText(stringModel.value)
             setSelection(stringModel.value.length)
@@ -334,13 +584,149 @@ class DexEditorActivity : AppActivity() {
             .setTitle(getString(R.string.om_dex_edit_string_title, stringModel.index))
             .setView(editText)
             .setPositiveButton(R.string.save) { _, _ ->
-                val newValue = editText.text.toString()
-                stringModel.value = newValue
-                stringAdapter.notifyDataSetChanged()
-                Toast.makeText(this, R.string.om_dex_string_changed, Toast.LENGTH_SHORT).show()
+                val oldVal = stringModel.value
+                val newVal = editText.text.toString()
+                if (oldVal == newVal) return@setPositiveButton
+                val targetEntry = entryFor(stringModel.sourceDexName) ?: return@setPositiveButton
+                binding.progressBar.visibility = View.VISIBLE
+                lifecycleScope.launch(Dispatchers.IO) {
+                    val workDir = File(cacheDir, "dex_str_${System.currentTimeMillis()}")
+                    val result = runCatching {
+                        val count = DexEngine.replaceString(targetEntry.localFile, oldVal, newVal, workDir)
+                        if (count > 0) {
+                            targetEntry.lastModified = targetEntry.localFile.lastModified()
+                            if (!targetEntry.originalPath.isLinuxPath) {
+                                targetEntry.dirty = true
+                            }
+                        }
+                        count
+                    }.also { workDir.deleteRecursively() }
+                    withContext(Dispatchers.Main) {
+                        if (!isUiAlive) return@withContext
+                        binding.progressBar.visibility = View.GONE
+                        result.onSuccess { count ->
+                            if (count > 0) {
+                                Toast.makeText(
+                                    this@DexEditorActivity,
+                                    getString(R.string.om_dex_string_replaced_format, count),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                loadDex(reusePrepared = true)
+                            } else {
+                                Toast.makeText(this@DexEditorActivity, R.string.om_dex_string_not_referenced, Toast.LENGTH_LONG).show()
+                            }
+                        }.onFailure { e ->
+                            e.printStackTrace()
+                            Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun openDeepSearchDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.om_dex_deep_search_hint)
+            setText(searchQuery)
+            setSelection(text.length)
+            setPadding(40, 30, 40, 30)
+            isSingleLine = true
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_dex_deep_search)
+            .setView(input)
+            .setPositiveButton(R.string.search) { _, _ ->
+                val q = input.text?.toString()?.trim().orEmpty()
+                if (q.isNotEmpty()) runDeepSearch(q)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun runDeepSearch(query: String) {
+        binding.progressBar.visibility = View.VISIBLE
+        Toast.makeText(this, R.string.om_dex_searching, Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch(Dispatchers.IO) {
+            val hits = runCatching {
+                val collected = mutableListOf<DexSearchHit>()
+                for (entry in dexEntries) {
+                    collected += DexEngine.searchCodeAndMembers(
+                        entry.localFile,
+                        query,
+                        sourceDexName = entry.displayName,
+                        limit = 400 - collected.size
+                    )
+                    if (collected.size >= 400) break
+                }
+                collected
+            }.getOrDefault(emptyList())
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                if (hits.isEmpty()) {
+                    Toast.makeText(this@DexEditorActivity, R.string.om_dex_no_results, Toast.LENGTH_SHORT).show()
+                } else {
+                    showSearchHitsDialog(getString(R.string.om_dex_search_results_format, query, hits.size), hits)
+                }
+            }
+        }
+    }
+
+    private fun showSearchHitsDialog(title: String, hits: List<DexSearchHit>) {
+        val labels = hits.map { hit ->
+            val header = buildString {
+                append(hit.simpleName)
+                if (!hit.memberName.isNullOrEmpty()) append('.').append(hit.memberName)
+                if (dexEntries.size > 1 && hit.sourceDexName.isNotEmpty()) {
+                    append(" [").append(hit.sourceDexName).append(']')
+                }
+            }
+            "$header\n${hit.snippet}"
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(labels) { _, which ->
+                openHitInSmaliEditor(hits[which])
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun openHitInSmaliEditor(hit: DexSearchHit) {
+        val entry = entryFor(hit.sourceDexName) ?: return
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch {
+            val prepared = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = DexSmaliEditing.prepare(
+                        this@DexEditorActivity,
+                        entry.localFile,
+                        hit.classDescriptor,
+                        entry.originalPath
+                    )
+                    val line = if (!hit.memberName.isNullOrEmpty()) {
+                        val smali = file.readText()
+                        if (hit.isField) {
+                            DexSmaliEditing.fieldLine(smali, hit.memberName)
+                        } else {
+                            DexSmaliEditing.methodLine(smali, hit.memberName)
+                        }
+                    } else {
+                        0
+                    }
+                    file to line
+                }
+            }
+            if (!isUiAlive) return@launch
+            binding.progressBar.visibility = View.GONE
+            prepared.onSuccess { (file, line) ->
+                startActivity(DexSmaliEditing.editorIntent(this@DexEditorActivity, file, line))
+            }.onFailure { e ->
+                Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -370,7 +756,11 @@ class DexEditorActivity : AppActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                finish()
+                handleExitAttempt()
+                return true
+            }
+            R.id.action_dex_deep_search -> {
+                openDeepSearchDialog()
                 return true
             }
             R.id.action_save -> {
@@ -394,7 +784,8 @@ class DexEditorActivity : AppActivity() {
     }
 
     private fun exportAllJavaSources() {
-        val dex = localDexFile ?: return
+        val primaryEntry = dexEntries.firstOrNull() ?: return
+        val dex = primaryEntry.localFile
         if (!dex.exists()) {
             Toast.makeText(this, R.string.om_dex_not_exists, Toast.LENGTH_SHORT).show()
             return
@@ -404,8 +795,12 @@ class DexEditorActivity : AppActivity() {
             .setTitle(R.string.dex_export_java_sources)
             .setMessage(getString(R.string.om_dex_export_confirm_format, allClasses.size))
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                val baseName = path.fileName.toString().removeSuffix(".dex").removeSuffix(".apk")
-                val parentDir = if (path.isLinuxPath) path.toFile().parentFile ?: cacheDir else cacheDir
+                val baseName = primaryEntry.displayName.removeSuffix(".dex").removeSuffix(".apk")
+                val parentDir = if (primaryEntry.originalPath.isLinuxPath) {
+                    primaryEntry.originalPath.toFile().parentFile ?: cacheDir
+                } else {
+                    cacheDir
+                }
                 val outZip = File(parentDir, "${baseName}_java_sources.zip")
 
                 binding.progressBar.visibility = View.VISIBLE
@@ -449,43 +844,92 @@ class DexEditorActivity : AppActivity() {
             .show()
     }
 
-    private fun saveDex() {
-        val dex = localDexFile ?: run {
+    private fun saveDex(finishAfter: Boolean = false) {
+        if (dexEntries.isEmpty()) {
             Toast.makeText(this, R.string.om_dex_no_file_loaded, Toast.LENGTH_SHORT).show()
             return
         }
-        if (!dex.exists()) {
+        val toWrite = dexEntries.filter { !it.originalPath.isLinuxPath && (it.dirty || !hasUnsavedChanges()) }
+        if (toWrite.isEmpty()) {
+            Toast.makeText(this, R.string.dex_save_success, Toast.LENGTH_SHORT).show()
+            if (finishAfter) finish()
+            return
+        }
+        if (toWrite.any { !it.localFile.exists() }) {
             Toast.makeText(this, R.string.om_dex_not_exists, Toast.LENGTH_SHORT).show()
             return
         }
-        if (!path.isLinuxPath) {
-            binding.progressBar.visibility = View.VISIBLE
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    val bytes = dex.readBytes()
-                    FileJobService.write(path, bytes, this@DexEditorActivity) { success ->
-                        binding.progressBar.visibility = View.GONE
-                        if (success) {
-                            Toast.makeText(this@DexEditorActivity, R.string.dex_save_success, Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(this@DexEditorActivity, R.string.om_dex_write_dest_error, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    withContext(Dispatchers.Main) {
-                        binding.progressBar.visibility = View.GONE
-                        Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val outcome = runCatching {
+                var apkResult: ArchiveWriteBack.AddResult? = null
+                val archiveGroups = LinkedHashMap<File, MutableList<LoadedDex>>()
+                val otherEntries = mutableListOf<LoadedDex>()
+                for (entry in toWrite) {
+                    if (ArchiveWriteBack.isSupported(entry.originalPath)) {
+                        val archive = entry.originalPath.archiveFile.toFile()
+                        archiveGroups.getOrPut(archive) { mutableListOf() }.add(entry)
+                    } else {
+                        otherEntries += entry
                     }
                 }
+                for (group in archiveGroups.values) {
+                    val res = ArchiveWriteBack.writeFiles(
+                        this@DexEditorActivity,
+                        group.map { it.originalPath to it.localFile }
+                    )
+                    if (res.isApk) apkResult = res
+                    group.forEach { it.dirty = false }
+                }
+                for (entry in otherEntries) {
+                    FileInputStream(entry.localFile).use { input ->
+                        entry.originalPath.newOutputStream().use { output -> input.copyTo(output) }
+                    }
+                    entry.dirty = false
+                }
+                apkResult
             }
-        } else {
-            Toast.makeText(this, R.string.dex_save_success, Toast.LENGTH_SHORT).show()
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                updateDirtyBackState()
+                outcome.onSuccess { apkResult ->
+                    if (apkResult != null) {
+                        offerToSignApk(apkResult, finishAfter)
+                    } else {
+                        Toast.makeText(this@DexEditorActivity, R.string.dex_save_success, Toast.LENGTH_SHORT).show()
+                        if (finishAfter) finish()
+                    }
+                }.onFailure { e ->
+                    e.printStackTrace()
+                    Toast.makeText(this@DexEditorActivity, getString(R.string.om_error_format, e.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+            }
         }
+    }
+
+    private fun offerToSignApk(written: ArchiveWriteBack.AddResult, finishAfter: Boolean) {
+        if (!isUiAlive) return
+        val summary = if (written.names.size == 1) {
+            written.names.first()
+        } else {
+            getString(R.string.om_dex_multi_title_format, written.names.size)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_archive_saved_apk_title)
+            .setMessage(getString(R.string.om_archive_saved_apk_message, summary, written.archive.name))
+            .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                ApkSignerHelper.signApk(this, Paths.get(written.archive.absolutePath))
+            }
+            .setNegativeButton(R.string.close) { _, _ ->
+                if (finishAfter) finish()
+            }
+            .show()
     }
 
     companion object {
         const val EXTRA_INITIAL_TAB = "extra_initial_tab"
+        private const val MAX_DISPLAYED_STRINGS = 10_000
         private const val PREFS = "om_dex_editor"
         private const val KEY_TREE = "packages_as_folders"
     }
@@ -494,7 +938,8 @@ class DexEditorActivity : AppActivity() {
         private val items: List<ClassRow>,
         private val onClick: (DexClassModel) -> Unit,
         private val onLongClick: (DexClassModel) -> Unit,
-        private val onFolder: (String) -> Unit
+        private val onFolder: (String) -> Unit,
+        private val onFolderLongClick: (DexPackageTree.Folder) -> Unit
     ) : RecyclerView.Adapter<ClassesAdapter.ViewHolder>() {
 
         inner class ViewHolder(val binding: ItemDexClassBinding) : RecyclerView.ViewHolder(binding.root)
@@ -531,18 +976,27 @@ class DexEditorActivity : AppActivity() {
                     tvAccessFlags.text = ""
                     tvClassDetails.text = getString(R.string.om_dex_folder_classes_format, row.folder.classCount)
                     root.setOnClickListener { onFolder(row.folder.fullName) }
-                    root.setOnLongClickListener(null)
+                    root.setOnLongClickListener {
+                        onFolderLongClick(row.folder)
+                        true
+                    }
                 }
                 is ClassRow.Class -> with(holder.binding) {
                     val item = row.model
                     badge(holder, item.badgeLetter, item.badgeColor)
                     tvClassName.text = item.simpleName
                     tvClassPackage.text = if (item.packageName.isNotEmpty()) item.packageName else "<default package>"
-                    tvAccessFlags.text = item.accessFlagsString
+                    tvAccessFlags.text = if (dexEntries.size > 1 && item.sourceDexName.isNotEmpty()) {
+                        "${item.sourceDexName}  •  ${item.accessFlagsString}"
+                    } else {
+                        item.accessFlagsString
+                    }
 
                     val superName = formatType(item.superclass)
                     val superStr = if (superName.isNotEmpty() && superName != "java.lang.Object") "extends $superName  •  " else ""
-                    tvClassDetails.text = getString(R.string.om_dex_class_details_format, superStr, item.methodCount, item.fieldCount)
+                    val matched = matchedMemberByClass["${item.sourceDexName}|${item.descriptor}"]
+                    val baseDetails = getString(R.string.om_dex_class_details_format, superStr, item.methodCount, item.fieldCount)
+                    tvClassDetails.text = if (matched != null) "$baseDetails  •  ↳ $matched" else baseDetails
 
                     root.setOnClickListener { onClick(item) }
                     root.setOnLongClickListener {
