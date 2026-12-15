@@ -43,6 +43,26 @@ private val supportedArchiveMimeTypes = mutableListOf(
 val MimeType.isImage: Boolean
     get() = icon == MimeTypeIcon.IMAGE
 
+private val nonViewableImageMimeTypes = setOf(
+    "image/vnd.djvu",
+    "image/x-djvu",
+    "image/vnd.adobe.photoshop",
+    "image/x-photoshop",
+    "application/vnd.oasis.opendocument.graphics",
+    "application/vnd.oasis.opendocument.graphics-template",
+    "application/vnd.oasis.opendocument.image",
+    "application/vnd.stardivision.draw",
+    "application/vnd.sun.xml.draw",
+    "application/vnd.sun.xml.draw.template",
+    "application/vnd.visio"
+).map { it.asMimeType() }.toSet()
+
+val MimeType.isViewableImage: Boolean
+    get() = isImage && this !in nonViewableImageMimeTypes
+
+val MimeType.isEbook: Boolean
+    get() = icon == MimeTypeIcon.EBOOK
+
 val MimeType.isAudio: Boolean
     get() = icon == MimeTypeIcon.AUDIO || value.startsWith("audio/")
 

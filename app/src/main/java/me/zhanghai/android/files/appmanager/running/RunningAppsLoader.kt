@@ -291,6 +291,21 @@ object RunningAppsLoader {
                 val psOutput = readPsLines()
                 parsePsOutput(psOutput, installedMap, uidPackageMap, processMap, pm)
             } catch (_: Throwable) {}
+            if (!wantsDumpsys && processMap.size <= 1) {
+                try {
+                    val output = when {
+                        isRootGranted() -> rootOut("dumpsys activity processes")
+                        isShizukuReady() -> {
+                            val res = ShizukuShell.exec("dumpsys activity processes")
+                            if (res.isSuccess && res.out.isNotEmpty()) res.out.lines() else emptyList()
+                        }
+                        else -> emptyList()
+                    }
+                    if (output.isNotEmpty()) {
+                        parseDumpsysOutput(output, installedMap, processMap, pm)
+                    }
+                } catch (_: Throwable) {}
+            }
         }
 
         // 3. Tier 3: ActivityManager.getRunningAppProcesses()
@@ -530,23 +545,32 @@ object RunningAppsLoader {
             .thenBy { it.label.lowercase() })
     }
 
+    internal val PS_CMD_CANDIDATES = listOf(
+        "/system/bin/ps -A -o PID,PPID,USER,RSS,STAT,NAME,ARGS 2>/dev/null",
+        "/system/bin/ps -A -o PID,PPID,USER,RSS,STAT,NAME 2>/dev/null",
+        "ps -A -o PID,PPID,USER,RSS,STAT,NAME,ARGS 2>/dev/null",
+        "ps -A 2>/dev/null",
+        "ps 2>/dev/null"
+    )
+
     private fun readPsLines(): List<String> {
-        val withArgsCmd = "ps -A -o PID,PPID,USER,RSS,STAT,NAME,ARGS"
-        val basicCmd = "ps -A -o PID,PPID,USER,RSS,STAT,NAME"
         return when {
             isRootGranted() -> {
-                val out = rootOut(withArgsCmd)
-                if (out.size > 1) out else rootOut(basicCmd)
+                for (cmd in PS_CMD_CANDIDATES) {
+                    val out = rootOut(cmd).filter { it.isNotBlank() }
+                    if (out.size > 1) return out
+                }
+                emptyList()
             }
             isShizukuReady() -> {
-                val res = ShizukuShell.exec(withArgsCmd)
-                if (res.isSuccess && res.out.isNotEmpty()) {
-                    val lines = res.out.lines()
-                    if (lines.size > 1) lines else emptyList()
-                } else {
-                    val fallback = ShizukuShell.exec(basicCmd)
-                    if (fallback.isSuccess) fallback.out.lines() else emptyList()
+                for (cmd in PS_CMD_CANDIDATES) {
+                    val res = ShizukuShell.exec(cmd)
+                    if (res.isSuccess && res.out.isNotEmpty()) {
+                        val lines = res.out.lines().filter { it.isNotBlank() }
+                        if (lines.size > 1) return lines
+                    }
                 }
+                emptyList()
             }
             else -> {
                 try {
@@ -555,8 +579,12 @@ object RunningAppsLoader {
                     if (lines.size > 1) lines else Runtime.getRuntime().exec(arrayOf("ps", "-A"))
                         .inputStream.bufferedReader().use { it.readLines() }
                 } catch (_: Throwable) {
-                    val p = Runtime.getRuntime().exec(arrayOf("ps", "-A"))
-                    p.inputStream.bufferedReader().use { it.readLines() }
+                    try {
+                        val p = Runtime.getRuntime().exec(arrayOf("ps", "-A"))
+                        p.inputStream.bufferedReader().use { it.readLines() }
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
                 }
             }
         }
@@ -1127,16 +1155,30 @@ object RunningAppsLoader {
         return 0L
     }
 
+    private val rootReadExecutor = java.util.concurrent.Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "OMRootRead").apply { isDaemon = true }
+    }
+
     /**
      * Output of a read-only root command, or nothing after [ROOT_READ_TIMEOUT_MS]: a stuck `su`
      * must not freeze the screen's refresh (it keeps the last list instead).
+     *
+     * Note: with libsu 5.2.2, `Shell.cmd(...).enqueue()` hits a NullPointerException in
+     * `PendingJob` (it overrides `exec()` and `submit()` to bind MainShell, not `enqueue()`).
+     * Running `Shell.cmd(cmd).exec()` inside [rootReadExecutor] with a bounded `future.get(...)`
+     * avoids the libsu bug while preserving the timeout guard.
      */
-    private fun rootOut(cmd: String): List<String> =
-        try {
-            Shell.cmd(cmd).enqueue().get(ROOT_READ_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS).out
+    private fun rootOut(cmd: String): List<String> {
+        val future = rootReadExecutor.submit<List<String>> {
+            Shell.cmd(cmd).exec().out
+        }
+        return try {
+            future.get(ROOT_READ_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (_: Throwable) {
+            future.cancel(true)
             emptyList()
         }
+    }
 
     /** The name/cmdline test of [detectExecutableType] for scripts (no file reads). */
     private fun isShellScriptByName(processName: String, cmdline: String, isApp: Boolean): Boolean {

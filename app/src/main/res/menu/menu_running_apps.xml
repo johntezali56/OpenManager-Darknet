@@ -13,6 +13,12 @@
         app:showAsAction="always|collapseActionView" />
 
     <item
+        android:id="@+id/action_close_background"
+        android:icon="@drawable/ic_cleaning_services_control_normal_24dp"
+        android:title="@string/om_bg_close_all"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_sort"
         android:icon="@drawable/sort_icon_control_normal_24dp"
         android:title="@string/om_menu_sort"
@@ -22,11 +28,6 @@
         android:id="@+id/action_refresh"
         android:icon="@drawable/reset_icon_white_24dp"
         android:title="@string/refresh"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_close_background"
-        android:title="@string/om_bg_close_all"
         app:showAsAction="never" />
 
     <item

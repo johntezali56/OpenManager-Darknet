@@ -787,6 +787,13 @@
     <string name="archive_viewer_title">Archive viewer</string>
     <string name="image_viewer_title">Image viewer</string>
     <string name="image_viewer_subtitle_format">%1$,d/%2$,d</string>
+    <string name="image_viewer_select">Select</string>
+    <string name="image_viewer_unselect">Deselect</string>
+    <string name="image_viewer_select_all">Select all</string>
+    <string name="image_viewer_clear_selection">Clear selection</string>
+    <string name="image_viewer_selected_count_format">%1$,d selected</string>
+    <string name="image_viewer_subtitle_selected_format">%1$,d/%2$,d · %3$,d selected</string>
+    <string name="image_viewer_delete_multiple_message_format">Delete %1$,d selected images?</string>
     <string name="image_viewer_delete_message_format" translatable="false">@string/file_delete_message_file_format</string>
     <string name="save_as_title">Save as</string>
     <string name="save_as_error">Error while saving file</string>

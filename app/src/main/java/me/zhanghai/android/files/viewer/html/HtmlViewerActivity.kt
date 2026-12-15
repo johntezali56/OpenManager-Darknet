@@ -472,6 +472,11 @@ class HtmlViewerActivity : AppActivity() {
         searchCount.text = ""
     }
 
+    private fun isMhtml(path: Path): Boolean {
+        val ext = path.fileName?.toString()?.substringAfterLast('.', "")?.lowercase() ?: ""
+        return ext in MHTML_EXTENSIONS
+    }
+
     private fun load(path: Path) {
         val preview = unsavedPreviewPath
         if (preview != null) {
@@ -485,6 +490,26 @@ class HtmlViewerActivity : AppActivity() {
                     return@launch
                 }
                 webView.loadDataWithBaseURL(baseDirUri, html, "text/html", "UTF-8", null)
+            }
+            return
+        }
+        if (isMhtml(path)) {
+            lifecycleScope.launch {
+                val doc = withContext(Dispatchers.IO) {
+                    runCatching {
+                        path.newInputStream().use { input ->
+                            val bytes = input.readNBytesCompat(MAX_REMOTE_BYTES)
+                            MhtmlParser.parse(bytes)
+                        }
+                    }.getOrNull()
+                }
+                if (doc == null) {
+                    showToast(R.string.om_html_open_failed)
+                    finish()
+                    return@launch
+                }
+                doc.title?.takeIf { it.isNotBlank() }?.let { toolbar.subtitle = it }
+                webView.loadDataWithBaseURL(doc.baseUrl, doc.html, "text/html", "UTF-8", null)
             }
             return
         }
@@ -542,7 +567,7 @@ class HtmlViewerActivity : AppActivity() {
         val path = path ?: return super.onOptionsItemSelected(item)
         return when (item.itemId) {
             MENU_RELOAD -> {
-                if (unsavedPreviewPath != null) load(path) else webView.reload()
+                if (unsavedPreviewPath != null || isMhtml(path)) load(path) else webView.reload()
                 true
             }
             MENU_SEARCH -> {
@@ -558,7 +583,8 @@ class HtmlViewerActivity : AppActivity() {
                 true
             }
             MENU_BROWSER -> {
-                val intent = path.fileProviderUri.createViewIntent("text/html".asMimeType())
+                val mime = if (isMhtml(path)) "multipart/related" else "text/html"
+                val intent = path.fileProviderUri.createViewIntent(mime.asMimeType())
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .withChooser()
                 startActivitySafe(intent)
@@ -588,7 +614,8 @@ class HtmlViewerActivity : AppActivity() {
         private const val EXTRA_UNSAVED_PREVIEW_PATH = "me.zhanghai.android.files.extra.HTML_UNSAVED_PREVIEW_PATH"
         private const val EXTRA_BASE_DIR_URI = "me.zhanghai.android.files.extra.HTML_BASE_DIR_URI"
 
-        val EXTENSIONS = setOf("html", "htm", "xhtml", "shtml")
+        val MHTML_EXTENSIONS = setOf("mht", "mhtm", "mhtml")
+        val EXTENSIONS = setOf("html", "htm", "xhtml", "shtml", "mht", "mhtm", "mhtml")
 
         fun start(context: Context, path: Path) {
             context.startActivity(Intent(context, HtmlViewerActivity::class.java).apply { extraPath = path })

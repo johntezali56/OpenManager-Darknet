@@ -10,6 +10,26 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_select"
+        android:icon="@drawable/ic_check_box_outline_blank_control_normal_24dp"
+        android:orderInCategory="50"
+        android:title="@string/image_viewer_select"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/action_select_all"
+        android:orderInCategory="80"
+        android:title="@string/image_viewer_select_all"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_clear_selection"
+        android:orderInCategory="85"
+        android:title="@string/image_viewer_clear_selection"
+        app:showAsAction="never"
+        android:visible="false" />
+
+    <item
         android:id="@+id/action_delete"
         android:orderInCategory="100"
         android:title="@string/delete"

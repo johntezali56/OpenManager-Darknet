@@ -264,7 +264,7 @@ class DocxViewerActivity : AppActivity() {
                     if (path.isLinuxPath && !path.isArchivePath) {
                         resolvedFile = path.toFile()
                     } else {
-                        val temp = File(cacheDir, "docx_view_${System.currentTimeMillis()}.docx")
+                        val temp = File(cacheDir, "docx_view_${System.currentTimeMillis()}.${safeTempExtension(fileName)}")
                         path.newInputStream().use { input ->
                             FileOutputStream(temp).use { output ->
                                 input.copyTo(output)
@@ -281,7 +281,7 @@ class DocxViewerActivity : AppActivity() {
                         resolvedFile = uri.path?.let { File(it) }
                     } else {
                         val cr = contentResolver
-                        val temp = File(cacheDir, "docx_view_${System.currentTimeMillis()}.docx")
+                        val temp = File(cacheDir, "docx_view_${System.currentTimeMillis()}.${safeTempExtension(fileName)}")
                         cr.openInputStream(uri)?.use { input ->
                             FileOutputStream(temp).use { output ->
                                 input.copyTo(output)
@@ -566,7 +566,7 @@ class DocxViewerActivity : AppActivity() {
         val doc = currentDocument ?: return
         val meta = doc.metadata
 
-        val formatStr = if (meta.isLegacyDoc) {
+        val formatStr = meta.formatLabel ?: if (meta.isLegacyDoc) {
             getString(R.string.docx_info_format_doc)
         } else {
             getString(R.string.docx_info_format_docx)
@@ -622,11 +622,32 @@ class DocxViewerActivity : AppActivity() {
             .show()
     }
 
+    private fun safeTempExtension(name: String): String {
+        val lower = name.lowercase()
+        if (lower.endsWith(".fb2.zip")) return "fb2.zip"
+        val ext = lower.substringAfterLast('.', "")
+            .filter { it in 'a'..'z' || it in '0'..'9' }
+        return ext.ifEmpty { "docx" }
+    }
+
+    private fun resolvedMimeType(): String {
+        val lower = fileName.lowercase()
+        return when {
+            lower.endsWith(".epub") -> "application/epub+zip"
+            lower.endsWith(".fb2") -> "application/x-fictionbook+xml"
+            lower.endsWith(".fb2.zip") -> "application/zip"
+            lower.endsWith(".rtf") -> "application/rtf"
+            lower.endsWith(".doc") || lower.endsWith(".dot") -> "application/msword"
+            else -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+    }
+
     private fun shareDocument() {
+        val mimeStr = resolvedMimeType()
         val path = currentPath
         if (path != null) {
             try {
-                val mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document".asMimeType()
+                val mime = mimeStr.asMimeType()
                 val intent = path.fileProviderUri.createSendStreamIntent(mime)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 startActivitySafe(intent)
@@ -640,7 +661,7 @@ class DocxViewerActivity : AppActivity() {
             try {
                 val uri = Paths.get(file.absolutePath).fileProviderUri
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    type = mimeStr
                     putExtra(Intent.EXTRA_STREAM, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -653,10 +674,11 @@ class DocxViewerActivity : AppActivity() {
     }
 
     private fun openExternal() {
+        val mimeStr = resolvedMimeType()
         val path = currentPath
         if (path != null) {
             try {
-                val mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document".asMimeType()
+                val mime = mimeStr.asMimeType()
                 val intent = path.fileProviderUri.createViewIntent(mime)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     .withChooser()
@@ -671,7 +693,7 @@ class DocxViewerActivity : AppActivity() {
             try {
                 val uri = Paths.get(file.absolutePath).fileProviderUri
                 val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                    setDataAndType(uri, mimeStr)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivitySafe(Intent.createChooser(intent, getString(R.string.file_item_action_open_with)))

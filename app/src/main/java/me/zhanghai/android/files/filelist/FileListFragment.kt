@@ -91,6 +91,7 @@ import me.zhanghai.android.files.file.isDex
 import me.zhanghai.android.files.file.isArsc
 import me.zhanghai.android.files.file.isSharedLibrary
 import me.zhanghai.android.files.file.isImage
+import me.zhanghai.android.files.file.isViewableImage
 import me.zhanghai.android.files.file.isPdf
 import me.zhanghai.android.files.file.isDocx
 import me.zhanghai.android.files.provider.common.newInputStream
@@ -249,6 +250,28 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         if (!stillInstalled && isAdded) {
             installApk(apkFile)
+        }
+    }
+
+    private val imageViewerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK || !isAdded) {
+            return@registerForActivityResult
+        }
+        val selectedPaths = result.data?.extraPathList.orEmpty().toHashSet()
+        if (selectedPaths.isEmpty()) {
+            return@registerForActivityResult
+        }
+        val matchingItems = fileItemSetOf()
+        for (index in 0..<adapter.itemCount) {
+            val item = adapter.getItem(index)
+            if (item.path in selectedPaths) {
+                matchingItems.add(item)
+            }
+        }
+        if (matchingItems.isNotEmpty()) {
+            viewModel.selectFiles(matchingItems, true)
         }
     }
 
@@ -3216,6 +3239,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             me.zhanghai.android.files.fileproperties.PayloadInfoDialog.show(this, file.path)
             return
         }
+        // Compressed FictionBook (.fb2.zip) opens directly in the e-book reader instead of
+        // browsing the inner ZIP directory.
+        if (fileName.endsWith(".fb2.zip", ignoreCase = true)) {
+            DocxViewerActivity.start(requireContext(), file.path)
+            return
+        }
         if (file.isListable) {
             navigateTo(file.listablePath)
             return
@@ -3240,6 +3269,24 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             fileName.endsWith(".rtf", true)
         if (isWordOrRtf) {
             DocxViewerActivity.start(requireContext(), file.path)
+            return
+        }
+        val isBuiltinEbook = fileExtension in setOf("epub", "fb2") ||
+            file.mimeType.value.equals("application/epub+zip", true) ||
+            file.mimeType.value.equals("application/x-fictionbook+xml", true)
+        if (isBuiltinEbook) {
+            DocxViewerActivity.start(requireContext(), file.path)
+            return
+        }
+        val isExternalEbook = fileExtension in setOf("djvu", "djv", "chm", "mobi", "azw", "azw3") ||
+            file.mimeType.value.lowercase() in setOf(
+                "image/vnd.djvu",
+                "image/x-djvu",
+                "application/vnd.ms-htmlhelp",
+                "application/x-chm"
+            )
+        if (isExternalEbook) {
+            openExternalOrFallback(file)
             return
         }
         // Web pages open rendered (the source is one tap away in the viewer's menu, and
@@ -3310,16 +3357,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             ElfInfoDialogFragment.show(file.path, childFragmentManager)
             return
         }
-        if (file.mimeType.isImage && !file.path.isArchivePath) {
+        if (file.mimeType.isViewableImage && !file.path.isArchivePath) {
             // Straight to the built-in viewer, with the folder's images to swipe through.
             val intent = Intent(requireContext(), ImageViewerActivity::class.java).apply {
                 extraPath = file.path
                 maybeAddImageViewerActivityExtras(this, file.path, file.mimeType)
             }
-            startActivitySafe(intent)
+            try {
+                imageViewerLauncher.launch(intent)
+            } catch (_: Exception) {
+                startActivitySafe(intent)
+            }
             return
         }
-        if (file.mimeType.isImage) {
+        if (file.mimeType.isViewableImage) {
             openFileWithIntent(file, false)
             return
         }
@@ -3370,10 +3421,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             "ttf", "otf", "woff", "woff2", "ttc", "eot",
             "apk", "apks", "xapk", "jar", "zip", "rar", "7z", "tar", "gz", "xz",
             "dex", "so", "dll", "exe", "bin", "dat", "o", "a",
-            "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico",
+            "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "psd",
             "mp3", "ogg", "wav", "flac", "m4a", "aac",
             "mp4", "mkv", "avi", "mov", "flv", "webm",
-            "pdf", "db", "sqlite", "arsc"
+            "pdf", "db", "sqlite", "arsc",
+            "epub", "fb2", "djvu", "djv", "chm", "mobi", "azw", "azw3", "cbr", "cbz",
+            "doc", "docx", "dot", "dotx", "rtf", "mht", "mhtm", "mhtml"
         )
         if (ext in binaryExtensions) {
             return false
@@ -3543,8 +3596,27 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
     }
 
+    private fun openExternalOrFallback(file: FileItem) {
+        val path = file.path
+        val mimeType = file.mimeType
+        if (path.isArchivePath) {
+            FileJobService.open(path, mimeType, true, requireContext())
+            return
+        }
+        val intent = path.fileProviderUri.createViewIntent(mimeType)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val hasExternalHandler = requireContext().packageManager
+            .queryIntentActivities(intent, 0)
+            .any { it.activityInfo?.packageName != requireContext().packageName }
+        if (hasExternalHandler) {
+            startActivitySafe(intent.withChooser())
+        } else {
+            OpenFileAsDialogFragment.show(path, childFragmentManager)
+        }
+    }
+
     private fun maybeAddImageViewerActivityExtras(intent: Intent, path: Path, mimeType: MimeType) {
-        if (!mimeType.isImage) {
+        if (!mimeType.isViewableImage) {
             return
         }
         var paths = mutableListOf<Path>()
@@ -3552,7 +3624,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         for (index in 0..<adapter.itemCount) {
             val file = adapter.getItem(index)
             val filePath = file.path
-            if (file.mimeType.isImage || filePath == path) {
+            if (file.mimeType.isViewableImage || filePath == path) {
                 paths.add(filePath)
             }
         }

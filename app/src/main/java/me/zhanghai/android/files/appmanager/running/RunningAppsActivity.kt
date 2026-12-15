@@ -196,6 +196,7 @@ class RunningAppsActivity : AppActivity() {
         binding.toolbar.setTitleTextColor(palette.textPrimary)
         binding.toolbar.navigationIcon?.mutate()?.setTint(palette.iconTint)
         binding.toolbar.overflowIcon?.mutate()?.setTint(palette.iconTint)
+        tintToolbarMenu(binding.toolbar.menu, palette)
 
         val tabAccent = if (palette.isDark && !palette.isAmoled) {
             Color.parseColor("#00E676")
@@ -1198,14 +1199,40 @@ class RunningAppsActivity : AppActivity() {
                 packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
             }.getOrDefault(pkg)
 
+    private fun tintToolbarMenu(menu: Menu?, palette: OpenManagerPalette) {
+        if (menu == null) return
+        for (i in 0 until menu.size()) {
+            menu.getItem(i)?.icon?.mutate()?.setTint(palette.iconTint)
+        }
+    }
+
     private fun closeBackgroundApps() {
         if (!RunningAppsLoader.hasElevatedAccess()) {
             showElevationChoiceDialog()
             return
         }
-        val candidates = BackgroundControl.closeCandidates(
-            allProcesses.toList(), BackgroundControl.excluded(this), protectedPackages()
-        )
+        val excluded = BackgroundControl.excluded(this)
+        val protectedPkgs = protectedPackages()
+        val currentScope = loadScope()
+        if (currentScope == RunningAppsLoader.Scope.USER || currentScope == RunningAppsLoader.Scope.ALL) {
+            val candidates = BackgroundControl.closeCandidates(allProcesses.toList(), excluded, protectedPkgs)
+            showCloseBackgroundConfirm(candidates)
+            return
+        }
+        // System / SH tabs only hold scoped processes, so query user-app processes asynchronously.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val userProcesses = RunningAppsLoader.loadRunningProcesses(
+                this@RunningAppsActivity, RunningAppsLoader.Scope.USER
+            )
+            val candidates = BackgroundControl.closeCandidates(userProcesses, excluded, protectedPkgs)
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                showCloseBackgroundConfirm(candidates)
+            }
+        }
+    }
+
+    private fun showCloseBackgroundConfirm(candidates: List<String>) {
         if (candidates.isEmpty()) {
             Toast.makeText(this, R.string.om_bg_close_none, Toast.LENGTH_SHORT).show()
             return
@@ -1341,6 +1368,7 @@ class RunningAppsActivity : AppActivity() {
             }
         })
 
+        tintToolbarMenu(menu, currentPalette ?: OpenManagerPalette.from(this))
         return true
     }
 

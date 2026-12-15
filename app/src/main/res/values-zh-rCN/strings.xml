@@ -559,6 +559,13 @@
     <string name="archive_viewer_title">归档文件查看器</string>
     <string name="image_viewer_title">图片查看器</string>
     <string name="image_viewer_subtitle_format">%1$,d/%2$,d</string>
+    <string name="image_viewer_select">选择</string>
+    <string name="image_viewer_unselect">取消选择</string>
+    <string name="image_viewer_select_all">全选</string>
+    <string name="image_viewer_clear_selection">取消全选</string>
+    <string name="image_viewer_selected_count_format">已选 %1$,d 项</string>
+    <string name="image_viewer_subtitle_selected_format">%1$,d/%2$,d · 已选 %3$,d</string>
+    <string name="image_viewer_delete_multiple_message_format">确定删除所选的 %1$,d 张图片吗？</string>
     <string name="save_as_title">另存为</string>
     <string name="save_as_error">保存时发生错误</string>
     <string name="save_as_success_format">已将“%1$s”保存到“%2$s”</string>

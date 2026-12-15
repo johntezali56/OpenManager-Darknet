@@ -27,21 +27,30 @@ class ConfirmDeleteDialogFragment : AppCompatDialogFragment() {
         get() = requireParentFragment() as Listener
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val message = if (args.count > 1) {
+            getString(R.string.image_viewer_delete_multiple_message_format, args.count)
+        } else {
+            getString(R.string.image_viewer_delete_message_format, args.path.fileName)
+        }
         return MaterialAlertDialogBuilder(requireContext(), theme)
-            .setMessage(getString(R.string.image_viewer_delete_message_format, args.path.fileName))
+            .setMessage(message)
             .setPositiveButton(android.R.string.ok) { _, _ -> listener.delete(args.path) }
             .setNegativeButton(android.R.string.cancel, null)
             .create()
     }
 
     companion object {
+        fun show(path: Path, count: Int, fragment: Fragment) {
+            ConfirmDeleteDialogFragment().putArgs(Args(path, count)).show(fragment)
+        }
+
         fun show(path: Path, fragment: Fragment) {
-            ConfirmDeleteDialogFragment().putArgs(Args(path)).show(fragment)
+            show(path, 1, fragment)
         }
     }
 
     @Parcelize
-    class Args(val path: @WriteWith<ParcelableParceler> Path) : ParcelableArgs
+    class Args(val path: @WriteWith<ParcelableParceler> Path, val count: Int = 1) : ParcelableArgs
 
     interface Listener {
         fun delete(path: Path)

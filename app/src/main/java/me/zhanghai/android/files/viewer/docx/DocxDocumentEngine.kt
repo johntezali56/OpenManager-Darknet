@@ -26,7 +26,8 @@ data class DocxMetadata(
     val paragraphCount: Int = 0,
     val tableCount: Int = 0,
     val imageCount: Int = 0,
-    val readingTimeMinutes: Int = 1
+    val readingTimeMinutes: Int = 1,
+    val formatLabel: String? = null
 )
 
 data class DocxDocument(
@@ -55,14 +56,19 @@ object DocxDocumentEngine {
         defaultTheme: DocxReadingTheme = DocxReadingTheme.DAY,
         displayName: String = file.name
     ): Result<DocxDocument> = runCatching {
-        val header = ByteArray(64)
+        val header = ByteArray(512)
         val readCount = FileInputStream(file).use { it.read(header) }.coerceAtLeast(0)
         val prefix = if (readCount == header.size) header else header.copyOf(readCount)
 
         when {
-            isZipArchive(prefix) -> parseDocxFile(file, defaultTheme, displayName)
+            isZipArchive(prefix) -> when (EbookParser.detectZipEbookKind(file, displayName)) {
+                EbookParser.ZipEbookKind.EPUB -> EbookParser.parseEpub(file, defaultTheme, displayName)
+                EbookParser.ZipEbookKind.FB2_ZIP -> EbookParser.parseFb2Zip(file, defaultTheme, displayName)
+                EbookParser.ZipEbookKind.NONE -> parseDocxFile(file, defaultTheme, displayName)
+            }
             isOleCompoundFile(prefix) -> LegacyDocParser.parseOleDoc(file, defaultTheme, displayName)
             LegacyDocParser.isRtfBytes(prefix) -> LegacyDocParser.parseRtf(file, defaultTheme, displayName)
+            EbookParser.isFb2Xml(prefix, displayName) -> EbookParser.parseFb2(file, defaultTheme, displayName)
             LegacyDocParser.isHtmlOrWordXml(prefix) -> LegacyDocParser.parseHtmlOrXmlDoc(file, defaultTheme, displayName)
             else -> parseDocxFile(file, defaultTheme, displayName)
         }

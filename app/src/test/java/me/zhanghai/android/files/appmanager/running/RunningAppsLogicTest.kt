@@ -360,4 +360,43 @@ class RunningAppsLogicTest {
         val mixed = RunningAppsLoader.groupProcessesByApp(listOf(main, main.copy(pid = 11, processName = "com.a:x", memoryIsPss = false)))
         assertFalse(mixed.single().memoryIsPss)
     }
+
+    @Test
+    fun `rootOut never uses libsu PendingJob enqueue and prefers system ps`() {
+        val loader = java.io.File(
+            if (java.io.File("src/main").exists()) "src/main" else "app/src/main",
+            "java/me/zhanghai/android/files/appmanager/running/RunningAppsLoader.kt"
+        ).readText()
+        assertFalse(
+            "libsu PendingJob.enqueue() throws NPE; rootOut must use Shell.cmd(...).exec()",
+            loader.contains(".enqueue()")
+        )
+        assertTrue(
+            "ps candidates should prefer /system/bin/ps first",
+            RunningAppsLoader.PS_CMD_CANDIDATES.first().startsWith("/system/bin/ps")
+        )
+    }
+
+    @Test
+    fun `parsePsOutput handles both Toybox header and BusyBox fallback`() {
+        val toyboxLines = listOf(
+            "PID   PPID USER      RSS  STAT NAME           ARGS",
+            "2100  900  u0_a201  120000 S   com.spotify.music com.spotify.music",
+            "3310  1    root      4096 S    /system/bin/sh /system/bin/sh /data/local/tmp/run.sh"
+        )
+        val toyboxMap = mutableMapOf<Int, RunningAppModel>()
+        RunningAppsLoader.parsePsOutput(toyboxLines, emptyMap(), emptyMap(), toyboxMap, null)
+        assertEquals(2, toyboxMap.size)
+        assertEquals("com.spotify.music", toyboxMap[2100]?.processName)
+        assertTrue(toyboxMap[3310]?.cmdline?.contains("/data/local/tmp/run.sh") == true)
+
+        val busyboxLines = listOf(
+            "  401 root       1234 S    [kworker/u16:2]",
+            " 4512 u0_a199   65536 R    org.telegram.messenger"
+        )
+        val busyboxMap = mutableMapOf<Int, RunningAppModel>()
+        RunningAppsLoader.parsePsOutput(busyboxLines, emptyMap(), emptyMap(), busyboxMap, null)
+        assertEquals(2, busyboxMap.size)
+        assertEquals("org.telegram.messenger", busyboxMap[4512]?.processName)
+    }
 }

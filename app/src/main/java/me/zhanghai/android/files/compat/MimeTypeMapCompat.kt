@@ -195,7 +195,7 @@ private val extensionToMimeTypeMap = mapOf(
     "cellml" to "application/cellml+xml",
     "cer" to "application/pkix-cert",
     "cgm" to "image/cgm",
-    "chm" to "chemical/x-chemdraw",
+    "chm" to "application/vnd.ms-htmlhelp",
     "chrt" to "application/vnd.kde.kchart",
     "cif" to "chemical/x-cif",
     "cii" to "application/vnd.anser-web-certificate-issue-initiation",
@@ -387,6 +387,7 @@ private val extensionToMimeTypeMap = mapOf(
     "f4p" to "audio/mp4",
     "f4v" to "video/mp4",
     "fb" to "application/x-maker",
+    "fb2" to "application/x-fictionbook+xml",
     "fbdoc" to "application/x-maker",
     "fbs" to "image/vnd.fastbidsheet",
     "fcdt" to "application/vnd.adobe.formscentral.fcdt",
@@ -738,6 +739,9 @@ private val extensionToMimeTypeMap = mapOf(
     "mgp" to "application/vnd.osgeo.mapguide.package",
     "mgz" to "application/vnd.proteus.magazine",
     "mhas" to "audio/mhas",
+    "mht" to "multipart/related",
+    "mhtm" to "multipart/related",
+    "mhtml" to "multipart/related",
     "mid" to "audio/sp-midi",
     "mif" to "application/vnd.mif",
     "miz" to "text/mizar",
@@ -1611,6 +1615,9 @@ private val extensionToMimeTypeMap = mapOf(
     "zst" to "application/zstd",
     "~" to "application/x-trash"
 )
+
+internal fun getCustomMimeTypeFromExtension(extension: String): String? =
+    extensionToMimeTypeMap[extension]
 
 fun MimeTypeMap.getMimeTypeFromExtensionCompat(extension: String): String? {
     return extensionToMimeTypeMap[extension] ?: getMimeTypeFromExtension(extension)

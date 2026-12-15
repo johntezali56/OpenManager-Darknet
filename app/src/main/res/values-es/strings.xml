@@ -670,6 +670,13 @@
     <string name="archive_viewer_title">Visor de archivos</string>
     <string name="image_viewer_title">Visor de imágenes</string>
     <string name="image_viewer_subtitle_format">%1$,d/%2$,d</string>
+    <string name="image_viewer_select">Seleccionar</string>
+    <string name="image_viewer_unselect">Deseleccionar</string>
+    <string name="image_viewer_select_all">Seleccionar todo</string>
+    <string name="image_viewer_clear_selection">Limpiar selección</string>
+    <string name="image_viewer_selected_count_format">%1$,d seleccionadas</string>
+    <string name="image_viewer_subtitle_selected_format">%1$,d/%2$,d · %3$,d selec.</string>
+    <string name="image_viewer_delete_multiple_message_format">¿Eliminar %1$,d imágenes seleccionadas?</string>
     <string name="save_as_title">Guardar como</string>
     <string name="save_as_error">Error al guardar el archivo</string>
     <string name="save_as_success_format">“%1$s” se ha guardado en “%2$s”</string>
