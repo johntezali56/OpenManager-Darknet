@@ -207,6 +207,9 @@ open class VideoPlayerActivity : AppActivity() {
     protected open val allowsPictureInPicture: Boolean
         get() = true
 
+    protected open val pauseBlurSpec: PauseBlurProcessor.Spec
+        get() = PauseBlurProcessor.STANDARD_SPEC
+
     private val handler = Handler(Looper.getMainLooper())
 
     private val hideControlsRunnable = Runnable { hideControls() }
@@ -614,14 +617,22 @@ open class VideoPlayerActivity : AppActivity() {
             fitHeight = height
             fitWidth = (height * videoAspect).toInt()
         }
-        for (view in listOf(surfaceView, ivPauseBlur)) {
-            val lp = view.layoutParams as FrameLayout.LayoutParams
-            if (lp.width != fitWidth || lp.height != fitHeight) {
-                lp.width = fitWidth
-                lp.height = fitHeight
-                lp.gravity = android.view.Gravity.CENTER
-                view.layoutParams = lp
-            }
+        val surfaceLp = surfaceView.layoutParams as FrameLayout.LayoutParams
+        if (surfaceLp.width != fitWidth || surfaceLp.height != fitHeight) {
+            surfaceLp.width = fitWidth
+            surfaceLp.height = fitHeight
+            surfaceLp.gravity = android.view.Gravity.CENTER
+            surfaceView.layoutParams = surfaceLp
+        }
+        // Overscan the pause overlay slightly so no subpixel punch-hole seam shows at the edge.
+        val blurW = (fitWidth + 4).coerceAtMost(width)
+        val blurH = (fitHeight + 4).coerceAtMost(height)
+        val blurLp = ivPauseBlur.layoutParams as FrameLayout.LayoutParams
+        if (blurLp.width != blurW || blurLp.height != blurH) {
+            blurLp.width = blurW
+            blurLp.height = blurH
+            blurLp.gravity = android.view.Gravity.CENTER
+            ivPauseBlur.layoutParams = blurLp
         }
     }
 
@@ -1084,9 +1095,9 @@ open class VideoPlayerActivity : AppActivity() {
     }
 
     /**
-     * Privacy while paused: the current frame, captured small (PixelCopy) and drawn blurred over
-     * the video: RenderEffect on Android 12+, the downscale alone (plus a dim) before; a plain
-     * dark veil if the frame cannot be read. Faded in, faded out on play.
+     * Privacy while paused: the current frame is captured at low resolution via PixelCopy,
+     * pre-blurred and dimmed across 3 border-clamped passes (eliminating View RenderEffect
+     * edge shimmer over SurfaceView), and drawn opaque over the paused frame.
      */
     private fun showPauseBlur() {
         val p = player ?: return
@@ -1097,16 +1108,22 @@ open class VideoPlayerActivity : AppActivity() {
         pauseBlurShown = true
         val width = surfaceView.width
         val height = surfaceView.height
-        val strong = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val divisor = if (strong) 8 else 16
+        val spec = pauseBlurSpec
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && width > 0 && height > 0 &&
             surfaceView.holder.surface?.isValid == true && videoAspect > 0f) {
-            val small = Bitmap.createBitmap(
-                (width / divisor).coerceAtLeast(1), (height / divisor).coerceAtLeast(1), Bitmap.Config.ARGB_8888
-            )
+            val (copyW, copyH) = PauseBlurProcessor.captureSize(width, height, spec.maxDimension)
+            val small = Bitmap.createBitmap(copyW, copyH, Bitmap.Config.ARGB_8888)
             try {
                 PixelCopy.request(surfaceView, small, { result ->
-                    revealPauseBlur(if (result == PixelCopy.SUCCESS) small else null)
+                    val processed = if (result == PixelCopy.SUCCESS) {
+                        runCatching {
+                            PauseBlurProcessor.blurBitmapInPlace(small, spec)
+                            small
+                        }.getOrNull()
+                    } else {
+                        null
+                    }
+                    revealPauseBlur(processed)
                 }, handler)
             } catch (e: Exception) {
                 revealPauseBlur(null)
@@ -1119,22 +1136,27 @@ open class VideoPlayerActivity : AppActivity() {
     private fun revealPauseBlur(frame: Bitmap?) {
         if (!pauseBlurShown || isFinishing) return
         val view = ivPauseBlur
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            view.setRenderEffect(null)
+        }
+        view.clearColorFilter()
         if (frame != null) {
-            view.setImageBitmap(frame)
-            view.setBackgroundColor(Color.TRANSPARENT)
-            view.setColorFilter(Color.argb(70, 0, 0, 0), android.graphics.PorterDuff.Mode.SRC_ATOP)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val radius = 18 * resources.displayMetrics.density
-                view.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                    radius, radius, android.graphics.Shader.TileMode.CLAMP
-                ))
+            val drawable = android.graphics.drawable.BitmapDrawable(resources, frame).apply {
+                isFilterBitmap = true
+                @Suppress("DEPRECATION")
+                setDither(true)
             }
+            view.setImageDrawable(drawable)
+            view.setBackgroundColor(Color.TRANSPARENT)
         } else {
             view.setImageDrawable(null)
-            view.setBackgroundColor(Color.argb(200, 0, 0, 0))
+            view.setBackgroundColor(Color.argb(225, 0, 0, 0))
         }
         view.animate().cancel()
-        view.visibility = View.VISIBLE
+        if (view.visibility != View.VISIBLE) {
+            view.alpha = 0f
+            view.visibility = View.VISIBLE
+        }
         view.animate().alpha(1f).setDuration(PAUSE_BLUR_FADE_MS).start()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Pause blur shown frame=${frame != null}")
     }

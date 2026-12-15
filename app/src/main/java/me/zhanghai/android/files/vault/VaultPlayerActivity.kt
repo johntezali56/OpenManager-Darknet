@@ -72,6 +72,9 @@ class VaultPlayerActivity : VideoPlayerActivity() {
     override val allowsPictureInPicture: Boolean
         get() = false
 
+    override val pauseBlurSpec: me.zhanghai.android.files.viewer.video.PauseBlurProcessor.Spec
+        get() = me.zhanghai.android.files.viewer.video.PauseBlurProcessor.VAULT_SPEC
+
     override fun onPlayerCreated(player: ExoPlayer) {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {

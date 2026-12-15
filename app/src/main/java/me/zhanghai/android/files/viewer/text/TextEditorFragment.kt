@@ -2133,12 +2133,23 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     // coloring for this file.
                     val longest = loaded?.longestLine ?: longestLine(newText)
                     val huge = longest > HUGE_LINE_CHARS
-                    if (editor.isBasicDisplayMode != huge) editor.isBasicDisplayMode = huge
+                    val basicDisplay = huge || newText.length > 2 * 1024 * 1024
+                    if (editor.isBasicDisplayMode != basicDisplay) editor.isBasicDisplayMode = basicDisplay
+                    editor.isBlockLineEnabled =
+                        !PerformanceModeManager.isEnabled && !huge && newText.length <= 1_000_000
                     if (huge != hasHugeLine) {
                         hasHugeLine = huge
                         applyLanguage()
                     }
-                    setWordWrap(isWordWrap)
+                    val effectiveWrap = if (longest > AUTO_DISABLE_WRAP_LINE_CHARS) {
+                        if (isWordWrap && this::menuBinding.isInitialized) {
+                            menuBinding.wordWrapItem.isChecked = false
+                        }
+                        false
+                    } else {
+                        isWordWrap
+                    }
+                    setWordWrap(effectiveWrap)
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.d("OMEditor", "longest line=$longest huge=$huge")
                     }
@@ -2890,6 +2901,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         const val LONG_TEXT_CHARS = 100_000
         // Lines over 10 KB (minified JSON/JS): no coloring and sora's basic display mode.
         const val HUGE_LINE_CHARS = 10_000
+        // Single lines longer than this skip word wrap to keep minified 1-4 MB JSON responsive.
+        const val AUTO_DISABLE_WRAP_LINE_CHARS = 64_000
 
         // Items shown on the toolbar itself keep the toolbar's icon color.
         val TOOLBAR_ITEMS = setOf(

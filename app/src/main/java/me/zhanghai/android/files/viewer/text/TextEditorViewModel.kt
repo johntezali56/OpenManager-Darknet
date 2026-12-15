@@ -188,14 +188,16 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         reload()
     }
 
-    /** Opens a file in parts if it is local, readable and over the limit; null otherwise. */
+    /** Opens a file in parts if it is local, readable and over the threshold; null otherwise. */
     private fun readPageIfLarge(file: Path, size: Long, modTime: Long): ByteArray? {
-        if (size <= maxFileSize || !file.isLinuxPath) return null
+        if (!file.isLinuxPath) return null
+        val partSize = TextEditorSettings.getPartSize(me.zhanghai.android.files.app.application)
+        val threshold = autoPageThreshold(partSize, maxFileSize)
+        if (size <= threshold) return null
         val local = file.toFile()
         if (!local.isFile || !local.canRead()) return null
         // A big binary file (NUL bytes at the start) keeps the HEX editor offer instead.
         if (TextFilePages.looksBinary(local)) return null
-        val partSize = TextEditorSettings.getPartSize(me.zhanghai.android.files.app.application)
         val key = Triple(size, modTime, partSize)
         val starts = partStarts?.takeIf { partStartsKey == key } ?: TextFilePages.partStarts(local, partSize).also {
             partStarts = it
@@ -748,6 +750,10 @@ class TextEditorViewModel(file: Path) : ViewModel() {
 
     companion object {
         const val MAX_FILE_SIZE = 20 * 1024 * 1024L
+        const val AUTO_PAGE_THRESHOLD = 2 * 1024 * 1024L
+
+        internal fun autoPageThreshold(partSize: Long, maxLimit: Long = maxFileSize): Long =
+            minOf(maxLimit, maxOf(partSize, AUTO_PAGE_THRESHOLD))
 
         /**
          * What the editor loads at most on this phone: [MAX_FILE_SIZE], or a tenth of the heap when
