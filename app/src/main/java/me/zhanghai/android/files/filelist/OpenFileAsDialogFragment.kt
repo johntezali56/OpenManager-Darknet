@@ -296,10 +296,7 @@ class OpenFileAsDialogFragment : AppCompatDialogFragment() {
 
             // 9. ARSC Functions
             ToolItem("arsc_functions", R.string.open_as_arsc_functions, R.drawable.ic_open_as_arsc) {
-                val intent = Intent(requireContext(), me.zhanghai.android.files.viewer.arsc.ArscEditorActivity::class.java).apply {
-                    extraPath = path
-                }
-                requireContext().startActivity(intent)
+                me.zhanghai.android.files.viewer.arsc.ArscActionDialogFragment.show(path, parentFragmentManager)
                 dismissOrFinishActivity()
             },
 

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_arsc_trans_mode">ARSC Translation Mode</string>
+    <string name="om_arsc_action_translate_desc">Translate strings by language, batch auto-translate, and generate or apply dictionaries</string>
+    <string name="om_arsc_action_editor_desc">Inspect and edit string pool, resource entries, and packages</string>
+    <string name="om_arsc_action_summary_format">%1$d strings · %2$d language configs</string>
+    <string name="om_arsc_action_summary_fallback">Binary resource table · %1$d package(s)</string>
+    <string name="om_arsc_trans_ref_pill">Ref: %1$s ▾</string>
+    <string name="om_arsc_trans_target_pill">Target: %1$s ▾</string>
+    <string name="om_arsc_trans_filter_all">All</string>
+    <string name="om_arsc_trans_filter_untranslated">Untranslated</string>
+    <string name="om_arsc_trans_filter_modified">Modified</string>
+    <string name="om_arsc_trans_switch_add_lang">Switch / add language…</string>
+    <string name="om_arsc_trans_switch_ref_lang">Reference language…</string>
+    <string name="om_arsc_trans_auto_translate">Auto-translate…</string>
+    <string name="om_arsc_trans_apply_dict">Apply dictionary…</string>
+    <string name="om_arsc_trans_generate_dict">Generate dictionary…</string>
+    <string name="om_arsc_trans_filter_technical">Filter technical strings</string>
+    <string name="om_arsc_trans_undo_all">Undo all edits</string>
+    <string name="om_arsc_trans_undo_all_confirm">Discard all unsaved translation edits in the current language?</string>
+    <string name="om_arsc_trans_no_strings">No translatable string configurations were found in this ARSC file.</string>
+    <string name="om_arsc_trans_subtitle_format">%1$s · %2$d/%3$d · %4$d edited</string>
+    <string name="om_arsc_trans_unsaved_switch">Save changes in the current language before switching?</string>
+    <string name="om_arsc_trans_select_target_lang">Target language</string>
+    <string name="om_arsc_trans_select_ref_lang">Reference language</string>
+    <string name="om_arsc_trans_add_new_lang">+ Add new language…</string>
+    <string name="om_arsc_trans_custom_qualifier">Custom qualifier…</string>
+    <string name="om_arsc_trans_custom_qualifier_hint">e.g. fr, zh-rTW, pt-rBR, de</string>
+    <string name="om_arsc_trans_invalid_qualifier">Invalid Android language qualifier: %1$s</string>
+    <string name="om_arsc_trans_lang_added">Switched to new language: %1$s</string>
+    <string name="om_arsc_trans_input_hint">Enter translation…</string>
+    <string name="om_arsc_trans_use_source">Use original</string>
+    <string name="om_arsc_trans_placeholder_warning_format">⚠ Placeholder mismatch (expected: %1$s)</string>
+    <string name="om_arsc_trans_badge_placeholder">⚠ %s</string>
+    <string name="om_arsc_trans_untranslated_placeholder">&lt;untranslated&gt;</string>
+    <string name="om_arsc_trans_engine_google">Google Translate (fast batch)</string>
+    <string name="om_arsc_trans_engine_mymemory">MyMemory (public API)</string>
+    <string name="om_arsc_trans_engine_libre">LibreTranslate (custom URL)</string>
+    <string name="om_arsc_trans_source_lang_hint">Source lang (e.g. auto, en, zh-CN)</string>
+    <string name="om_arsc_trans_target_lang_hint">Target lang (e.g. es, zh-CN, ru)</string>
+    <string name="om_arsc_trans_pick_lang_code">Pick target language code…</string>
+    <string name="om_arsc_trans_api_key_hint">API key (optional)</string>
+    <string name="om_arsc_trans_include_already_translated">Overwrite already translated visible strings</string>
+    <string name="om_arsc_trans_skip_technical">Skip URLs, paths, numbers, and technical keys</string>
+    <string name="om_arsc_trans_start_translate">Translate</string>
+    <string name="om_arsc_trans_nothing_to_translate">No eligible strings to translate with current filters.</string>
+    <string name="om_arsc_trans_progress_running">Translating %1$d / %2$d…</string>
+    <string name="om_arsc_trans_auto_done_format">Auto-translated %1$d string(s) (%2$d skipped/unchanged)</string>
+    <string name="om_arsc_trans_dict_fmt_mt_source">MT dictionary (.txt · Source = Translation)</string>
+    <string name="om_arsc_trans_dict_fmt_key">Resource key (.txt · Key = Translation)</string>
+    <string name="om_arsc_trans_dict_fmt_json">Structured JSON (.json)</string>
+    <string name="om_arsc_trans_dict_only_modified">Only strings edited in this session</string>
+    <string name="om_arsc_trans_dict_folder_format">Folder: %1$s</string>
+    <string name="om_arsc_trans_dict_empty">No translated pairs available for the dictionary.</string>
+    <string name="om_arsc_trans_dict_saved_format">Saved dictionary with %1$d entries:\n%2$s</string>
+    <string name="om_arsc_trans_dict_export_saf">Export via chooser…</string>
+    <string name="om_arsc_trans_dict_saved_saf">Dictionary exported</string>
+    <string name="om_arsc_trans_dict_save_failed">Failed to save dictionary: %1$s</string>
+    <string name="om_arsc_trans_dict_load_failed">Could not read the selected dictionary file.</string>
+    <string name="om_arsc_trans_dict_overwrite">Overwrite existing translations</string>
+    <string name="om_arsc_trans_dict_none_in_folder">No .txt, .mtd, or .json dictionaries found in:\n%1$s</string>
+    <string name="om_arsc_trans_dict_pick_recent">Recent dictionaries:</string>
+    <string name="om_arsc_trans_dict_browse_file">Choose file…</string>
+    <string name="om_arsc_trans_dict_applied_format">Dictionary applied: %1$d matched, %2$d skipped</string>
+</resources>

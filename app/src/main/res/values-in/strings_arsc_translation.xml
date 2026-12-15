@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_arsc_trans_mode">Mode Terjemahan ARSC</string>
+    <string name="om_arsc_action_translate_desc">Terjemahkan string per bahasa, terjemahan otomatis massal, dan kamus</string>
+    <string name="om_arsc_action_editor_desc">Periksa dan edit tabel string, resource, dan paket</string>
+    <string name="om_arsc_action_summary_format">%1$d string · %2$d konfigurasi bahasa</string>
+    <string name="om_arsc_action_summary_fallback">Tabel resource biner · %1$d paket</string>
+    <string name="om_arsc_trans_ref_pill">Ref: %1$s ▾</string>
+    <string name="om_arsc_trans_target_pill">Target: %1$s ▾</string>
+    <string name="om_arsc_trans_filter_all">Semua</string>
+    <string name="om_arsc_trans_filter_untranslated">Belum diterjemahkan</string>
+    <string name="om_arsc_trans_filter_modified">Diubah</string>
+    <string name="om_arsc_trans_switch_add_lang">Ganti / tambah bahasa…</string>
+    <string name="om_arsc_trans_switch_ref_lang">Bahasa referensi…</string>
+    <string name="om_arsc_trans_auto_translate">Terjemahkan otomatis…</string>
+    <string name="om_arsc_trans_apply_dict">Terapkan kamus…</string>
+    <string name="om_arsc_trans_generate_dict">Buat kamus…</string>
+    <string name="om_arsc_trans_filter_technical">Saring string teknis</string>
+    <string name="om_arsc_trans_undo_all">Batalkan semua editan</string>
+    <string name="om_arsc_trans_undo_all_confirm">Buang semua editan terjemahan yang belum disimpan pada bahasa ini?</string>
+    <string name="om_arsc_trans_no_strings">Tidak ditemukan string yang dapat diterjemahkan pada file ARSC ini.</string>
+    <string name="om_arsc_trans_subtitle_format">%1$s · %2$d/%3$d · %4$d diedit</string>
+    <string name="om_arsc_trans_unsaved_switch">Simpan perubahan pada bahasa saat ini sebelum beralih?</string>
+    <string name="om_arsc_trans_select_target_lang">Bahasa target</string>
+    <string name="om_arsc_trans_select_ref_lang">Bahasa referensi</string>
+    <string name="om_arsc_trans_add_new_lang">+ Tambah bahasa baru…</string>
+    <string name="om_arsc_trans_custom_qualifier">Kode bahasa khusus…</string>
+    <string name="om_arsc_trans_custom_qualifier_hint">mis. fr, zh-rTW, pt-rBR, de</string>
+    <string name="om_arsc_trans_invalid_qualifier">Kualifier bahasa Android tidak valid: %1$s</string>
+    <string name="om_arsc_trans_lang_added">Beralih ke bahasa baru: %1$s</string>
+    <string name="om_arsc_trans_input_hint">Masukkan terjemahan…</string>
+    <string name="om_arsc_trans_use_source">Pakai teks asli</string>
+    <string name="om_arsc_trans_placeholder_warning_format">⚠ Placeholder tidak cocok (diharapkan: %1$s)</string>
+    <string name="om_arsc_trans_badge_placeholder">⚠ %s</string>
+    <string name="om_arsc_trans_untranslated_placeholder">&lt;belum diterjemahkan&gt;</string>
+    <string name="om_arsc_trans_engine_google">Google Terjemahan (massal cepat)</string>
+    <string name="om_arsc_trans_engine_mymemory">MyMemory (API publik)</string>
+    <string name="om_arsc_trans_engine_libre">LibreTranslate (URL khusus)</string>
+    <string name="om_arsc_trans_source_lang_hint">Bahasa sumber (auto, en, zh-CN)</string>
+    <string name="om_arsc_trans_target_lang_hint">Bahasa target (id, es, zh-CN)</string>
+    <string name="om_arsc_trans_pick_lang_code">Pilih kode bahasa…</string>
+    <string name="om_arsc_trans_api_key_hint">Kunci API (opsional)</string>
+    <string name="om_arsc_trans_include_already_translated">Timpa string terlihat yang sudah diterjemahkan</string>
+    <string name="om_arsc_trans_skip_technical">Lewati URL, path, angka, dan kunci teknis</string>
+    <string name="om_arsc_trans_start_translate">Terjemahkan</string>
+    <string name="om_arsc_trans_nothing_to_translate">Tidak ada string yang memenuhi syarat pada filter saat ini.</string>
+    <string name="om_arsc_trans_progress_running">Menerjemahkan %1$d / %2$d…</string>
+    <string name="om_arsc_trans_auto_done_format">Berhasil menerjemahkan %1$d string (%2$d dilewati/tetap)</string>
+    <string name="om_arsc_trans_dict_fmt_mt_source">Kamus MT (.txt · Sumber = Terjemahan)</string>
+    <string name="om_arsc_trans_dict_fmt_key">Berdasarkan kunci resource (.txt · Kunci = Terjemahan)</string>
+    <string name="om_arsc_trans_dict_fmt_json">JSON terstruktur (.json)</string>
+    <string name="om_arsc_trans_dict_only_modified">Hanya string yang diedit pada sesi ini</string>
+    <string name="om_arsc_trans_dict_folder_format">Folder: %1$s</string>
+    <string name="om_arsc_trans_dict_empty">Tidak ada pasangan terjemahan untuk membuat kamus.</string>
+    <string name="om_arsc_trans_dict_saved_format">Kamus tersimpan (%1$d entri):\n%2$s</string>
+    <string name="om_arsc_trans_dict_export_saf">Ekspor melalui pemilih…</string>
+    <string name="om_arsc_trans_dict_saved_saf">Kamus diekspor</string>
+    <string name="om_arsc_trans_dict_save_failed">Gagal menyimpan kamus: %1$s</string>
+    <string name="om_arsc_trans_dict_load_failed">Gagal membaca file kamus yang dipilih.</string>
+    <string name="om_arsc_trans_dict_overwrite">Timpa terjemahan yang sudah ada</string>
+    <string name="om_arsc_trans_dict_none_in_folder">Tidak ada kamus .txt, .mtd, atau .json di:\n%1$s</string>
+    <string name="om_arsc_trans_dict_pick_recent">Kamus terbaru:</string>
+    <string name="om_arsc_trans_dict_browse_file">Pilih file…</string>
+    <string name="om_arsc_trans_dict_applied_format">Kamus diterapkan: %1$d cocok, %2$d dilewati</string>
+</resources>

@@ -200,10 +200,7 @@ class ArscInfoDialogFragment : AppCompatDialogFragment() {
             .setTitle(fileName)
             .setMessage(getString(R.string.loading))
             .setNeutralButton(R.string.om_bin_arsc_editor) { _, _ ->
-                val intent = Intent(context, me.zhanghai.android.files.viewer.arsc.ArscEditorActivity::class.java).apply {
-                    extraPath = path
-                }
-                context.startActivity(intent)
+                me.zhanghai.android.files.viewer.arsc.ArscActionDialogFragment.show(path, parentFragmentManager)
             }
             .setNegativeButton(R.string.om_bin_open_as_text) { _, _ ->
                 val intent = Intent(context, TextEditorActivity::class.java).apply {

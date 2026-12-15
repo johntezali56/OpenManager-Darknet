@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_arsc_trans_mode">Режим перевода ARSC</string>
+    <string name="om_arsc_action_translate_desc">Перевод строк по языкам, автоперевод пакетом и словари перевода</string>
+    <string name="om_arsc_action_editor_desc">Просмотр и редактирование строк, ресурсов и пакетов</string>
+    <string name="om_arsc_action_summary_format">строк: %1$d · языковых конфигураций: %2$d</string>
+    <string name="om_arsc_action_summary_fallback">Таблица ресурсов · пакетов: %1$d</string>
+    <string name="om_arsc_trans_ref_pill">Ист: %1$s ▾</string>
+    <string name="om_arsc_trans_target_pill">Цель: %1$s ▾</string>
+    <string name="om_arsc_trans_filter_all">Все</string>
+    <string name="om_arsc_trans_filter_untranslated">Непереведённые</string>
+    <string name="om_arsc_trans_filter_modified">Изменённые</string>
+    <string name="om_arsc_trans_switch_add_lang">Выбрать / добавить язык…</string>
+    <string name="om_arsc_trans_switch_ref_lang">Исходный язык…</string>
+    <string name="om_arsc_trans_auto_translate">Автоперевод…</string>
+    <string name="om_arsc_trans_apply_dict">Применить словарь…</string>
+    <string name="om_arsc_trans_generate_dict">Создать словарь…</string>
+    <string name="om_arsc_trans_filter_technical">Скрыть технические строки</string>
+    <string name="om_arsc_trans_undo_all">Отменить всё</string>
+    <string name="om_arsc_trans_undo_all_confirm">Отменить все несохранённые правки в текущем языке?</string>
+    <string name="om_arsc_trans_no_strings">В этом файле ARSC не найдено переводимых строк.</string>
+    <string name="om_arsc_trans_subtitle_format">%1$s · %2$d/%3$d · изм: %4$d</string>
+    <string name="om_arsc_trans_unsaved_switch">Сохранить изменения в текущем языке перед переключением?</string>
+    <string name="om_arsc_trans_select_target_lang">Целевой язык</string>
+    <string name="om_arsc_trans_select_ref_lang">Исходный язык</string>
+    <string name="om_arsc_trans_add_new_lang">+ Добавить новый язык…</string>
+    <string name="om_arsc_trans_custom_qualifier">Свой квалификатор…</string>
+    <string name="om_arsc_trans_custom_qualifier_hint">напр., fr, zh-rTW, pt-rBR, de</string>
+    <string name="om_arsc_trans_invalid_qualifier">Неверный языковой квалификатор Android: %1$s</string>
+    <string name="om_arsc_trans_lang_added">Выбран новый язык: %1$s</string>
+    <string name="om_arsc_trans_input_hint">Введите перевод…</string>
+    <string name="om_arsc_trans_use_source">Из оригинала</string>
+    <string name="om_arsc_trans_placeholder_warning_format">⚠ Несовпадение подстановок (ожидалось: %1$s)</string>
+    <string name="om_arsc_trans_badge_placeholder">⚠ %s</string>
+    <string name="om_arsc_trans_untranslated_placeholder">&lt;не переведено&gt;</string>
+    <string name="om_arsc_trans_engine_google">Google Translate (быстрый пакет)</string>
+    <string name="om_arsc_trans_engine_mymemory">MyMemory (публичный API)</string>
+    <string name="om_arsc_trans_engine_libre">LibreTranslate (свой URL)</string>
+    <string name="om_arsc_trans_source_lang_hint">Исходный язык (auto, en, zh-CN)</string>
+    <string name="om_arsc_trans_target_lang_hint">Целевой язык (ru, es, zh-CN)</string>
+    <string name="om_arsc_trans_pick_lang_code">Выбрать код языка…</string>
+    <string name="om_arsc_trans_api_key_hint">Ключ API (необязательно)</string>
+    <string name="om_arsc_trans_include_already_translated">Перезаписывать уже переведённые видимые строки</string>
+    <string name="om_arsc_trans_skip_technical">Пропускать URL, пути, числа и ключи</string>
+    <string name="om_arsc_trans_start_translate">Перевести</string>
+    <string name="om_arsc_trans_nothing_to_translate">Нет подходящих строк с текущими фильтрами.</string>
+    <string name="om_arsc_trans_progress_running">Перевод %1$d / %2$d…</string>
+    <string name="om_arsc_trans_auto_done_format">Переведено: %1$d (пропущено/без изменений: %2$d)</string>
+    <string name="om_arsc_trans_dict_fmt_mt_source">Словарь MT (.txt · Исходник = Перевод)</string>
+    <string name="om_arsc_trans_dict_fmt_key">По ключу ресурса (.txt · Ключ = Перевод)</string>
+    <string name="om_arsc_trans_dict_fmt_json">Структурированный JSON (.json)</string>
+    <string name="om_arsc_trans_dict_only_modified">Только изменённые в этом сеансе</string>
+    <string name="om_arsc_trans_dict_folder_format">Папка: %1$s</string>
+    <string name="om_arsc_trans_dict_empty">Нет переведённых пар для создания словаря.</string>
+    <string name="om_arsc_trans_dict_saved_format">Словарь сохранён (%1$d записей):\n%2$s</string>
+    <string name="om_arsc_trans_dict_export_saf">Экспорт через проводник…</string>
+    <string name="om_arsc_trans_dict_saved_saf">Словарь экспортирован</string>
+    <string name="om_arsc_trans_dict_save_failed">Ошибка сохранения словаря: %1$s</string>
+    <string name="om_arsc_trans_dict_load_failed">Не удалось прочитать выбранный файл словаря.</string>
+    <string name="om_arsc_trans_dict_overwrite">Перезаписывать существующие переводы</string>
+    <string name="om_arsc_trans_dict_none_in_folder">Словари .txt, .mtd или .json не найдены в:\n%1$s</string>
+    <string name="om_arsc_trans_dict_pick_recent">Недавние словари:</string>
+    <string name="om_arsc_trans_dict_browse_file">Выбрать файл…</string>
+    <string name="om_arsc_trans_dict_applied_format">Словарь применён: %1$d совп., %2$d пропущено</string>
+</resources>

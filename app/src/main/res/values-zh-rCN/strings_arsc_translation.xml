@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_arsc_trans_mode">ARSC 翻译模式</string>
+    <string name="om_arsc_action_translate_desc">按语言翻译字符串、批量自动翻译以及生成或应用翻译字典</string>
+    <string name="om_arsc_action_editor_desc">查看和编辑字符串池、资源条目和包列表</string>
+    <string name="om_arsc_action_summary_format">%1$d 个字符串 · %2$d 个语言配置</string>
+    <string name="om_arsc_action_summary_fallback">二进制资源表 · %1$d 个包</string>
+    <string name="om_arsc_trans_ref_pill">参考：%1$s ▾</string>
+    <string name="om_arsc_trans_target_pill">目标：%1$s ▾</string>
+    <string name="om_arsc_trans_filter_all">全部</string>
+    <string name="om_arsc_trans_filter_untranslated">未翻译</string>
+    <string name="om_arsc_trans_filter_modified">已修改</string>
+    <string name="om_arsc_trans_switch_add_lang">切换 / 添加语言…</string>
+    <string name="om_arsc_trans_switch_ref_lang">参考语言…</string>
+    <string name="om_arsc_trans_auto_translate">自动翻译…</string>
+    <string name="om_arsc_trans_apply_dict">应用翻译字典…</string>
+    <string name="om_arsc_trans_generate_dict">生成翻译字典…</string>
+    <string name="om_arsc_trans_filter_technical">过滤技术字符串</string>
+    <string name="om_arsc_trans_undo_all">撤销全部修改</string>
+    <string name="om_arsc_trans_undo_all_confirm">放弃当前语言中所有未保存的翻译修改吗？</string>
+    <string name="om_arsc_trans_no_strings">此 ARSC 文件中未找到可翻译的字符串配置。</string>
+    <string name="om_arsc_trans_subtitle_format">%1$s · %2$d/%3$d · 已改 %4$d</string>
+    <string name="om_arsc_trans_unsaved_switch">切换语言前是否保存当前修改？</string>
+    <string name="om_arsc_trans_select_target_lang">目标语言</string>
+    <string name="om_arsc_trans_select_ref_lang">参考语言</string>
+    <string name="om_arsc_trans_add_new_lang">+ 添加新语言…</string>
+    <string name="om_arsc_trans_custom_qualifier">自定义语言代码…</string>
+    <string name="om_arsc_trans_custom_qualifier_hint">如 fr、zh-rTW、pt-rBR、de</string>
+    <string name="om_arsc_trans_invalid_qualifier">无效的 Android 语言限定符：%1$s</string>
+    <string name="om_arsc_trans_lang_added">已切换到新语言：%1$s</string>
+    <string name="om_arsc_trans_input_hint">输入翻译内容…</string>
+    <string name="om_arsc_trans_use_source">填入原文</string>
+    <string name="om_arsc_trans_placeholder_warning_format">⚠ 占位符不匹配（应包含：%1$s）</string>
+    <string name="om_arsc_trans_badge_placeholder">⚠ %s</string>
+    <string name="om_arsc_trans_untranslated_placeholder">&lt;未翻译&gt;</string>
+    <string name="om_arsc_trans_engine_google">Google 翻译（快速批量）</string>
+    <string name="om_arsc_trans_engine_mymemory">MyMemory（公共接口）</string>
+    <string name="om_arsc_trans_engine_libre">LibreTranslate（自定义地址）</string>
+    <string name="om_arsc_trans_source_lang_hint">源语言（如 auto、en、zh-CN）</string>
+    <string name="om_arsc_trans_target_lang_hint">目标语言（如 zh-CN、es、ru）</string>
+    <string name="om_arsc_trans_pick_lang_code">选择目标语言代码…</string>
+    <string name="om_arsc_trans_api_key_hint">API 密钥（可选）</string>
+    <string name="om_arsc_trans_include_already_translated">覆盖当前已翻译的可见条目</string>
+    <string name="om_arsc_trans_skip_technical">跳过网址、路径、数字与键名</string>
+    <string name="om_arsc_trans_start_translate">开始翻译</string>
+    <string name="om_arsc_trans_nothing_to_translate">当前筛选下没有需要翻译的条目。</string>
+    <string name="om_arsc_trans_progress_running">正在翻译 %1$d / %2$d…</string>
+    <string name="om_arsc_trans_auto_done_format">自动翻译完成：%1$d 条成功，%2$d 条跳过或未变</string>
+    <string name="om_arsc_trans_dict_fmt_mt_source">MT 字典（.txt · 原文=译文）</string>
+    <string name="om_arsc_trans_dict_fmt_key">按资源键导出（.txt · 键名=译文）</string>
+    <string name="om_arsc_trans_dict_fmt_json">结构化 JSON（.json）</string>
+    <string name="om_arsc_trans_dict_only_modified">仅导出本次会话修改的字符串</string>
+    <string name="om_arsc_trans_dict_folder_format">目录：%1$s</string>
+    <string name="om_arsc_trans_dict_empty">没有可用于生成字典的已翻译条目。</string>
+    <string name="om_arsc_trans_dict_saved_format">已保存翻译字典（%1$d 条）：\n%2$s</string>
+    <string name="om_arsc_trans_dict_export_saf">选择位置导出…</string>
+    <string name="om_arsc_trans_dict_saved_saf">字典已导出</string>
+    <string name="om_arsc_trans_dict_save_failed">保存字典失败：%1$s</string>
+    <string name="om_arsc_trans_dict_load_failed">无法读取所选字典文件。</string>
+    <string name="om_arsc_trans_dict_overwrite">覆盖已有翻译</string>
+    <string name="om_arsc_trans_dict_none_in_folder">在此目录中未找到 .txt、.mtd 或 .json 字典：\n%1$s</string>
+    <string name="om_arsc_trans_dict_pick_recent">最近的翻译字典：</string>
+    <string name="om_arsc_trans_dict_browse_file">选择文件…</string>
+    <string name="om_arsc_trans_dict_applied_format">字典已应用：匹配 %1$d 条，跳过 %2$d 条</string>
+</resources>

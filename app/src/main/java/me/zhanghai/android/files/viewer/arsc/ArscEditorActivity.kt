@@ -7,6 +7,7 @@ package me.zhanghai.android.files.viewer.arsc
 
 import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
@@ -34,6 +35,8 @@ import me.zhanghai.android.files.databinding.ActivityArscEditorBinding
 import me.zhanghai.android.files.databinding.ItemArscResourceBinding
 import me.zhanghai.android.files.databinding.ItemArscStringBinding
 import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.filelist.ApkSignerHelper
+import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
@@ -337,25 +340,57 @@ class ArscEditorActivity : AppActivity() {
                     return@launch
                 }
 
-                FileJobService.write(path, newBytes, this@ArscEditorActivity) { success ->
+                if (ArchiveWriteBack.isSupported(path)) {
+                    val written = withContext(Dispatchers.IO) {
+                        ArchiveWriteBack.write(this@ArscEditorActivity, path, newBytes)
+                    }
                     if (!isUiAlive) {
-                        onComplete?.invoke(success)
-                        return@write
+                        onComplete?.invoke(true)
+                        return@launch
                     }
                     binding.progressBar.visibility = View.GONE
-                    if (success) {
-                        originalBytes = newBytes
-                        for (item in allStrings) {
-                            // Reset modified status
-                            allStrings[item.index] = ArscStringItem(item.index, item.value, item.value)
+                    originalBytes = newBytes
+                    for (item in allStrings) {
+                        allStrings[item.index] = ArscStringItem(item.index, item.value, item.value)
+                    }
+                    filterContent()
+                    invalidateOptionsMenu()
+                    Toast.makeText(this@ArscEditorActivity, R.string.arsc_save_success, Toast.LENGTH_SHORT).show()
+                    if (written.isApk && onComplete == null) {
+                        MaterialAlertDialogBuilder(this@ArscEditorActivity)
+                            .setTitle(R.string.om_archive_saved_apk_title)
+                            .setMessage(getString(R.string.om_archive_saved_apk_message, written.entryName, written.archive.name))
+                            .setPositiveButton(R.string.om_archive_sign_now) { _, _ ->
+                                ApkSignerHelper.signApk(
+                                    this@ArscEditorActivity,
+                                    java8.nio.file.Paths.get(written.archive.absolutePath)
+                                )
+                            }
+                            .setNegativeButton(R.string.close, null)
+                            .show()
+                    }
+                    onComplete?.invoke(true)
+                } else {
+                    FileJobService.write(path, newBytes, this@ArscEditorActivity) { success ->
+                        if (!isUiAlive) {
+                            onComplete?.invoke(success)
+                            return@write
                         }
-                        filterContent()
-                        invalidateOptionsMenu()
-                        Toast.makeText(this@ArscEditorActivity, R.string.arsc_save_success, Toast.LENGTH_SHORT).show()
-                        onComplete?.invoke(true)
-                    } else {
-                        Toast.makeText(this@ArscEditorActivity, getString(R.string.arsc_save_failed, "I/O error"), Toast.LENGTH_LONG).show()
-                        onComplete?.invoke(false)
+                        binding.progressBar.visibility = View.GONE
+                        if (success) {
+                            originalBytes = newBytes
+                            for (item in allStrings) {
+                                // Reset modified status
+                                allStrings[item.index] = ArscStringItem(item.index, item.value, item.value)
+                            }
+                            filterContent()
+                            invalidateOptionsMenu()
+                            Toast.makeText(this@ArscEditorActivity, R.string.arsc_save_success, Toast.LENGTH_SHORT).show()
+                            onComplete?.invoke(true)
+                        } else {
+                            Toast.makeText(this@ArscEditorActivity, getString(R.string.arsc_save_failed, "I/O error"), Toast.LENGTH_LONG).show()
+                            onComplete?.invoke(false)
+                        }
                     }
                 }
             } catch (e: Exception) {
@@ -403,6 +438,12 @@ class ArscEditorActivity : AppActivity() {
         when (item.itemId) {
             android.R.id.home -> {
                 handleBack()
+                return true
+            }
+            R.id.action_translation_mode -> {
+                startActivity(Intent(this, ArscTranslationActivity::class.java).apply {
+                    extraPath = path
+                })
                 return true
             }
             R.id.action_save -> {

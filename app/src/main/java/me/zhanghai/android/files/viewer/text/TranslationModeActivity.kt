@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Environment
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -37,6 +38,8 @@ import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
+import me.zhanghai.android.files.viewer.arsc.ArscTranslationDictionary
+import me.zhanghai.android.files.viewer.arsc.ArscTranslationDictionary.DictionaryMode
 import java.io.File
 
 /**
@@ -83,6 +86,23 @@ class TranslationModeActivity : AppActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+        }
+    }
+
+    private val pickDictionary = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                }.getOrNull()
+            }
+            if (!isUiAlive) return@launch
+            if (raw == null) {
+                Toast.makeText(this@TranslationModeActivity, R.string.om_arsc_trans_dict_load_failed, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            applyJsonDictionary(raw)
         }
     }
 
@@ -177,7 +197,9 @@ class TranslationModeActivity : AppActivity() {
         val menu = toolbar.menu
         menu.add(Menu.NONE, MENU_REFERENCE, 1, R.string.om_translation_reference)
         menu.add(Menu.NONE, MENU_UNTRANSLATED, 2, R.string.om_translation_untranslated_only).isCheckable = true
-        menu.add(Menu.NONE, MENU_APPLY, 3, R.string.om_translation_apply)
+        menu.add(Menu.NONE, MENU_APPLY_DICT, 3, R.string.om_arsc_trans_apply_dict)
+        menu.add(Menu.NONE, MENU_GENERATE_DICT, 4, R.string.om_arsc_trans_generate_dict)
+        menu.add(Menu.NONE, MENU_APPLY, 5, R.string.om_translation_apply)
         toolbar.overflowIcon?.setTint(palette.iconTint)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -187,6 +209,8 @@ class TranslationModeActivity : AppActivity() {
                     item.isChecked = untranslatedOnly
                     refresh()
                 }
+                MENU_APPLY_DICT -> pickDictionary.launch(arrayOf("text/*", "application/json", "application/octet-stream"))
+                MENU_GENERATE_DICT -> generateJsonDictionary()
                 MENU_APPLY -> applyAndFinish()
             }
             true
@@ -264,6 +288,67 @@ class TranslationModeActivity : AppActivity() {
             .setNegativeButton(android.R.string.cancel, null)
             .show()
         input.requestFocus()
+    }
+
+    private fun applyJsonDictionary(raw: String) {
+        val parsed = runCatching { ArscTranslationDictionary.parse(raw) }.getOrNull()
+        if (parsed == null || parsed.totalEntries == 0) {
+            Toast.makeText(this, R.string.om_arsc_trans_dict_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        var matched = 0
+        for (i in entries.indices) {
+            val candidate = parsed.byKey[entries[i].key] ?: parsed.bySource[source(i)] ?: continue
+            if (candidate != entries[i].value) {
+                changes[i] = candidate
+                matched++
+            }
+        }
+        refresh()
+        Toast.makeText(this, getString(R.string.om_arsc_trans_dict_applied_format, matched, 0), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun generateJsonDictionary() {
+        val pairs = LinkedHashMap<String, String>()
+        for (i in entries.indices) {
+            val cur = current(i)
+            val src = source(i)
+            if (cur.isNotEmpty() && isTranslated(i)) {
+                pairs[src] = cur
+            }
+        }
+        if (pairs.isEmpty()) {
+            Toast.makeText(this, R.string.om_arsc_trans_dict_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val base = intent.getStringExtra(EXTRA_NAME).orEmpty().substringBeforeLast('.', "translation")
+        val suggested = ArscTranslationDictionary.suggestFileName(base, referenceName ?: "ref", "translated", "txt")
+        val content = ArscTranslationDictionary.exportMtText(pairs, DictionaryMode.SOURCE_TO_TARGET, referenceName ?: "ref", base)
+        val dir = runCatching {
+            File(Environment.getExternalStorageDirectory(), "OpenManager/dictionaries").apply { mkdirs() }
+        }.getOrNull()?.takeIf { it.isDirectory && it.canWrite() }
+            ?: File(getExternalFilesDir("dictionaries") ?: cacheDir, "dictionaries").apply { mkdirs() }
+        lifecycleScope.launch {
+            val out = withContext(Dispatchers.IO) {
+                runCatching {
+                    File(dir, suggested).apply { writeText(content, Charsets.UTF_8) }
+                }.getOrNull()
+            }
+            if (!isUiAlive) return@launch
+            if (out != null) {
+                Toast.makeText(
+                    this@TranslationModeActivity,
+                    getString(R.string.om_arsc_trans_dict_saved_format, pairs.size, out.absolutePath),
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                Toast.makeText(
+                    this@TranslationModeActivity,
+                    getString(R.string.om_arsc_trans_dict_save_failed, "I/O"),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun confirmLeave() {
@@ -351,6 +436,8 @@ class TranslationModeActivity : AppActivity() {
         private const val MENU_REFERENCE = 1
         private const val MENU_UNTRANSLATED = 2
         private const val MENU_APPLY = 3
+        private const val MENU_APPLY_DICT = 4
+        private const val MENU_GENERATE_DICT = 5
 
         fun createIntent(context: Context, file: File, name: String): Intent =
             Intent(context, TranslationModeActivity::class.java)

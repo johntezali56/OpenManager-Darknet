@@ -13,6 +13,12 @@
         app:showAsAction="always|collapseActionView" />
 
     <item
+        android:id="@+id/action_translation_mode"
+        android:icon="@drawable/omedit_translate"
+        android:title="@string/om_arsc_trans_mode"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_save"
         android:icon="@drawable/save_icon_control_normal_24dp"
         android:title="@string/save"

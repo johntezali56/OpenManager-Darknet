@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 OpenManager
+  ~ All Rights Reserved.
+  -->
+<resources>
+    <string name="om_arsc_trans_mode">Chế độ dịch ARSC</string>
+    <string name="om_arsc_action_translate_desc">Dịch chuỗi theo ngôn ngữ, dịch tự động hàng loạt và từ điển dịch</string>
+    <string name="om_arsc_action_editor_desc">Xem và chỉnh sửa bảng chuỗi, tài nguyên và gói</string>
+    <string name="om_arsc_action_summary_format">%1$d chuỗi · %2$d cấu hình ngôn ngữ</string>
+    <string name="om_arsc_action_summary_fallback">Bảng tài nguyên nhị phân · %1$d gói</string>
+    <string name="om_arsc_trans_ref_pill">Gốc: %1$s ▾</string>
+    <string name="om_arsc_trans_target_pill">Đích: %1$s ▾</string>
+    <string name="om_arsc_trans_filter_all">Tất cả</string>
+    <string name="om_arsc_trans_filter_untranslated">Chưa dịch</string>
+    <string name="om_arsc_trans_filter_modified">Đã sửa</string>
+    <string name="om_arsc_trans_switch_add_lang">Đổi / thêm ngôn ngữ…</string>
+    <string name="om_arsc_trans_switch_ref_lang">Ngôn ngữ gốc…</string>
+    <string name="om_arsc_trans_auto_translate">Dịch tự động…</string>
+    <string name="om_arsc_trans_apply_dict">Áp dụng từ điển…</string>
+    <string name="om_arsc_trans_generate_dict">Tạo từ điển…</string>
+    <string name="om_arsc_trans_filter_technical">Ẩn chuỗi kỹ thuật</string>
+    <string name="om_arsc_trans_undo_all">Hoàn tác tất cả</string>
+    <string name="om_arsc_trans_undo_all_confirm">Hủy mọi chỉnh sửa chưa lưu ở ngôn ngữ hiện tại?</string>
+    <string name="om_arsc_trans_no_strings">Không tìm thấy chuỗi có thể dịch trong tệp ARSC này.</string>
+    <string name="om_arsc_trans_subtitle_format">%1$s · %2$d/%3$d · %4$d đã sửa</string>
+    <string name="om_arsc_trans_unsaved_switch">Lưu thay đổi ở ngôn ngữ hiện tại trước khi chuyển?</string>
+    <string name="om_arsc_trans_select_target_lang">Ngôn ngữ đích</string>
+    <string name="om_arsc_trans_select_ref_lang">Ngôn ngữ gốc</string>
+    <string name="om_arsc_trans_add_new_lang">+ Thêm ngôn ngữ mới…</string>
+    <string name="om_arsc_trans_custom_qualifier">Mã ngôn ngữ tùy chỉnh…</string>
+    <string name="om_arsc_trans_custom_qualifier_hint">vd: fr, zh-rTW, pt-rBR, de</string>
+    <string name="om_arsc_trans_invalid_qualifier">Mã ngôn ngữ Android không hợp lệ: %1$s</string>
+    <string name="om_arsc_trans_lang_added">Đã chuyển sang ngôn ngữ mới: %1$s</string>
+    <string name="om_arsc_trans_input_hint">Nhập bản dịch…</string>
+    <string name="om_arsc_trans_use_source">Dùng bản gốc</string>
+    <string name="om_arsc_trans_placeholder_warning_format">⚠ Sai khác ký tự giữ chỗ (cần: %1$s)</string>
+    <string name="om_arsc_trans_badge_placeholder">⚠ %s</string>
+    <string name="om_arsc_trans_untranslated_placeholder">&lt;chưa dịch&gt;</string>
+    <string name="om_arsc_trans_engine_google">Google Dịch (lô nhanh)</string>
+    <string name="om_arsc_trans_engine_mymemory">MyMemory (API công khai)</string>
+    <string name="om_arsc_trans_engine_libre">LibreTranslate (URL tùy chỉnh)</string>
+    <string name="om_arsc_trans_source_lang_hint">Ngôn ngữ nguồn (auto, en, zh-CN)</string>
+    <string name="om_arsc_trans_target_lang_hint">Ngôn ngữ đích (vi, es, zh-CN)</string>
+    <string name="om_arsc_trans_pick_lang_code">Chọn mã ngôn ngữ…</string>
+    <string name="om_arsc_trans_api_key_hint">Khóa API (tùy chọn)</string>
+    <string name="om_arsc_trans_include_already_translated">Ghi đè các chuỗi hiển thị đã dịch</string>
+    <string name="om_arsc_trans_skip_technical">Bỏ qua URL, đường dẫn, số và khóa</string>
+    <string name="om_arsc_trans_start_translate">Dịch</string>
+    <string name="om_arsc_trans_nothing_to_translate">Không có chuỗi phù hợp với bộ lọc hiện tại.</string>
+    <string name="om_arsc_trans_progress_running">Đang dịch %1$d / %2$d…</string>
+    <string name="om_arsc_trans_auto_done_format">Đã dịch %1$d chuỗi (bỏ qua/không đổi: %2$d)</string>
+    <string name="om_arsc_trans_dict_fmt_mt_source">Từ điển MT (.txt · Nguồn = Bản dịch)</string>
+    <string name="om_arsc_trans_dict_fmt_key">Theo khóa tài nguyên (.txt · Khóa = Bản dịch)</string>
+    <string name="om_arsc_trans_dict_fmt_json">JSON có cấu trúc (.json)</string>
+    <string name="om_arsc_trans_dict_only_modified">Chỉ xuất chuỗi đã sửa trong phiên này</string>
+    <string name="om_arsc_trans_dict_folder_format">Thư mục: %1$s</string>
+    <string name="om_arsc_trans_dict_empty">Không có cặp đã dịch nào để tạo từ điển.</string>
+    <string name="om_arsc_trans_dict_saved_format">Đã lưu từ điển (%1$d mục):\n%2$s</string>
+    <string name="om_arsc_trans_dict_export_saf">Xuất qua trình chọn…</string>
+    <string name="om_arsc_trans_dict_saved_saf">Đã xuất từ điển</string>
+    <string name="om_arsc_trans_dict_save_failed">Không lưu được từ điển: %1$s</string>
+    <string name="om_arsc_trans_dict_load_failed">Không đọc được tệp từ điển đã chọn.</string>
+    <string name="om_arsc_trans_dict_overwrite">Ghi đè bản dịch hiện có</string>
+    <string name="om_arsc_trans_dict_none_in_folder">Không có từ điển .txt, .mtd hoặc .json trong:\n%1$s</string>
+    <string name="om_arsc_trans_dict_pick_recent">Từ điển gần đây:</string>
+    <string name="om_arsc_trans_dict_browse_file">Chọn tệp…</string>
+    <string name="om_arsc_trans_dict_applied_format">Đã áp dụng từ điển: khớp %1$d, bỏ qua %2$d</string>
+</resources>

@@ -3303,10 +3303,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         if (file.mimeType.isArsc || fileName.endsWith(".arsc", true)) {
-            val intent = Intent(requireContext(), me.zhanghai.android.files.viewer.arsc.ArscEditorActivity::class.java).apply {
-                extraPath = file.path
-            }
-            startActivity(intent)
+            me.zhanghai.android.files.viewer.arsc.ArscActionDialogFragment.show(file.path, childFragmentManager)
             return
         }
         if (file.mimeType.isSharedLibrary || fileName.endsWith(".so", true)) {

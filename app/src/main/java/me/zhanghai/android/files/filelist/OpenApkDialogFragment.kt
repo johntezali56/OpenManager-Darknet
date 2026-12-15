@@ -71,7 +71,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.appmanager.AppDetailsViewerHelper
+import me.zhanghai.android.files.provider.archive.createArchiveRootPath
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.viewer.dex.JadxDecompilerEngine
 
 class OpenApkDialogFragment : AppCompatDialogFragment() {
@@ -388,6 +390,7 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
             optionsList.addAll(listOf(
                 ApkFunctionOption(getString(R.string.om_app_view_components), R.drawable.ic_apps_white_24dp, Color.parseColor("#42A5F5")),
                 ApkFunctionOption(getString(R.string.om_app_view_manifest), R.drawable.document_icon_white_24dp, Color.parseColor("#FFCA28")),
+                ApkFunctionOption(getString(R.string.om_arsc_trans_mode), R.drawable.omedit_translate, Color.parseColor("#29B6F6")),
                 ApkFunctionOption(getString(R.string.om_apk_antisplit), R.drawable.ic_apktool_antisplit, Color.parseColor("#FFB300")),
                 ApkFunctionOption(getString(R.string.om_apk_decompile_jadx), R.drawable.ic_open_as_code, Color.parseColor("#64B5F6")),
                 ApkFunctionOption(getString(R.string.om_apk_decompile_apktool), R.drawable.ic_apktool_decompile, Color.parseColor("#FFA000")),
@@ -482,6 +485,18 @@ class OpenApkDialogFragment : AppCompatDialogFragment() {
                                         file.name
                                     )
                                 }
+                            }
+                        }
+                        getString(R.string.om_arsc_trans_mode) -> {
+                            val hostActivity = activity as? FragmentActivity
+                            dialog.dismissSafely()
+                            if (hostActivity != null) {
+                                val arscPath = file.path.createArchiveRootPath().resolve("resources.arsc")
+                                hostActivity.startActivity(
+                                    Intent(hostActivity, me.zhanghai.android.files.viewer.arsc.ArscTranslationActivity::class.java).apply {
+                                        extraPath = arscPath
+                                    }
+                                )
                             }
                         }
                         getString(R.string.om_apk_antisplit) -> {

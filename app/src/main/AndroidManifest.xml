@@ -531,6 +531,13 @@
             android:theme="@style/Theme.MaterialFiles" />
 
         <activity
+            android:name="me.zhanghai.android.files.viewer.arsc.ArscTranslationActivity"
+            android:exported="false"
+            android:label="@string/om_arsc_trans_mode"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.about.AboutActivity"
             android:exported="false"
             android:label="@string/about_title"
