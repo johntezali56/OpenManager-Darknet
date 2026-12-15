@@ -207,7 +207,7 @@ object LegacyDocParser {
         return if (ccpText > 0 && raw.length > ccpText) raw.substring(0, ccpText) else raw
     }
 
-    private data class CleanedDocContent(
+    internal data class CleanedDocContent(
         val plainText: String,
         val htmlBody: String,
         val paragraphCount: Int,
