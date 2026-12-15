@@ -111,7 +111,7 @@ class EbookAndMhtmlParserTest {
             assertTrue(parsed.htmlContent.contains("Capítulo Uno"))
             assertTrue(parsed.htmlContent.contains("Hola mundo desde EPUB."))
             assertTrue(parsed.htmlContent.contains("data:image/png;base64,"))
-            assertFalse(parsed.htmlContent.contains("<script>"))
+            assertFalse(parsed.htmlContent.contains("alert(1)"))
             assertFalse(parsed.htmlContent.contains("onclick="))
             assertTrue(parsed.plainText.contains("Hola mundo desde EPUB."))
         } finally {

@@ -367,9 +367,14 @@ class RunningAppsLogicTest {
             if (java.io.File("src/main").exists()) "src/main" else "app/src/main",
             "java/me/zhanghai/android/files/appmanager/running/RunningAppsLoader.kt"
         ).readText()
+        val hasCodeEnqueue = loader.lines().any { line ->
+            val trimmed = line.trimStart()
+            !trimmed.startsWith("*") && !trimmed.startsWith("//") && !trimmed.startsWith("/*") &&
+                trimmed.contains(".enqueue(")
+        }
         assertFalse(
             "libsu PendingJob.enqueue() throws NPE; rootOut must use Shell.cmd(...).exec()",
-            loader.contains(".enqueue()")
+            hasCodeEnqueue
         )
         assertTrue(
             "ps candidates should prefer /system/bin/ps first",
