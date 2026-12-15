@@ -38,10 +38,11 @@ object SmartFileOpenEngine {
 
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif", "ico")
     private val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "amr", "mid", "midi", "wma")
-    private val DOCUMENT_EXTENSIONS = setOf("docx", "doc")
+    private val DOCUMENT_EXTENSIONS = setOf("docx", "doc", "dotx", "dot", "rtf")
     private val DOCUMENT_MIME_TYPES = setOf(
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/msword", "application/x-msword", "application/vnd.ms-word"
+        "application/msword", "application/x-msword", "application/vnd.ms-word",
+        "application/rtf", "text/rtf"
     )
     private val TEXT_MIME_TYPES = setOf(
         "application/ecmascript", "application/javascript", "application/json", "application/typescript",

@@ -301,7 +301,7 @@ class DocxViewerActivity : AppActivity() {
                     throw IllegalArgumentException("Could not resolve document file")
                 }
 
-                val parseResult = DocxDocumentEngine.parse(resolvedFile, currentTheme)
+                val parseResult = DocxDocumentEngine.parse(resolvedFile, currentTheme, fileName)
 
                 withContext(Dispatchers.Main) {
                     binding.progressLoading.visibility = View.GONE

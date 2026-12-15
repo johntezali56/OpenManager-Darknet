@@ -3232,6 +3232,16 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         val fileExtension = file.extension.lowercase()
+        val isWordOrRtf = file.mimeType.isDocx ||
+            file.mimeType.value.equals("application/rtf", true) ||
+            file.mimeType.value.equals("text/rtf", true) ||
+            fileExtension in setOf("docx", "doc", "dotx", "dot", "rtf") ||
+            fileName.endsWith(".docx", true) || fileName.endsWith(".doc", true) ||
+            fileName.endsWith(".rtf", true)
+        if (isWordOrRtf) {
+            DocxViewerActivity.start(requireContext(), file.path)
+            return
+        }
         // Web pages open rendered (the source is one tap away in the viewer's menu, and
         // "Open with" still offers the text editor).
         if (fileExtension in me.zhanghai.android.files.viewer.html.HtmlViewerActivity.EXTENSIONS) {
@@ -3301,11 +3311,6 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         }
         if (file.mimeType.isSharedLibrary || fileName.endsWith(".so", true)) {
             ElfInfoDialogFragment.show(file.path, childFragmentManager)
-            return
-        }
-        if (file.mimeType.isDocx || fileExtension == "docx" || fileExtension == "doc" || fileExtension == "dotx" || fileExtension == "dot"
-            || fileName.endsWith(".docx", true) || fileName.endsWith(".doc", true)) {
-            DocxViewerActivity.start(requireContext(), file.path)
             return
         }
         if (file.mimeType.isImage && !file.path.isArchivePath) {

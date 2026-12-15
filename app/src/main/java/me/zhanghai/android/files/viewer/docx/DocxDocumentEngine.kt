@@ -50,17 +50,21 @@ object DocxDocumentEngine {
         0xA1.toByte(), 0xB1.toByte(), 0x1A.toByte(), 0xE1.toByte()
     )
 
-    fun parse(file: File, defaultTheme: DocxReadingTheme = DocxReadingTheme.DAY): Result<DocxDocument> = runCatching {
-        val magic = ByteArray(8)
-        FileInputStream(file).use { it.read(magic) }
+    fun parse(
+        file: File,
+        defaultTheme: DocxReadingTheme = DocxReadingTheme.DAY,
+        displayName: String = file.name
+    ): Result<DocxDocument> = runCatching {
+        val header = ByteArray(64)
+        val readCount = FileInputStream(file).use { it.read(header) }.coerceAtLeast(0)
+        val prefix = if (readCount == header.size) header else header.copyOf(readCount)
 
-        if (isZipArchive(magic)) {
-            parseDocxFile(file, defaultTheme)
-        } else if (isOleCompoundFile(magic)) {
-            parseLegacyDocFile(file, defaultTheme)
-        } else {
-            // Attempt DOCX parser as fallback in case magic was partially displaced
-            parseDocxFile(file, defaultTheme)
+        when {
+            isZipArchive(prefix) -> parseDocxFile(file, defaultTheme, displayName)
+            isOleCompoundFile(prefix) -> LegacyDocParser.parseOleDoc(file, defaultTheme, displayName)
+            LegacyDocParser.isRtfBytes(prefix) -> LegacyDocParser.parseRtf(file, defaultTheme, displayName)
+            LegacyDocParser.isHtmlOrWordXml(prefix) -> LegacyDocParser.parseHtmlOrXmlDoc(file, defaultTheme, displayName)
+            else -> parseDocxFile(file, defaultTheme, displayName)
         }
     }
 
@@ -78,7 +82,11 @@ object DocxDocumentEngine {
         return true
     }
 
-    private fun parseDocxFile(file: File, defaultTheme: DocxReadingTheme): DocxDocument {
+    private fun parseDocxFile(
+        file: File,
+        defaultTheme: DocxReadingTheme,
+        displayName: String = file.name
+    ): DocxDocument {
         val zip = ZipFile(file)
         try {
             val relationships = parseRelationships(zip)
@@ -151,7 +159,7 @@ object DocxDocumentEngine {
             val readingTime = maxOf(1, Math.ceil(words / 200.0).toInt())
 
             val metadata = DocxMetadata(
-                fileName = file.name,
+                fileName = displayName,
                 fileSize = file.length(),
                 filePath = file.absolutePath,
                 isLegacyDoc = false,
@@ -164,7 +172,7 @@ object DocxDocumentEngine {
             )
 
             val fullHtml = buildFullHtml(
-                title = file.name,
+                title = displayName,
                 bodyContent = htmlBuilder.toString(),
                 theme = defaultTheme
             )
@@ -502,75 +510,7 @@ object DocxDocumentEngine {
         return imagesMap
     }
 
-    private fun parseLegacyDocFile(file: File, defaultTheme: DocxReadingTheme): DocxDocument {
-        val data = file.readBytes()
-        val paragraphs = mutableListOf<String>()
-
-        // Scan for 16-bit UTF-16LE characters and CP1252 sequences
-        val current = StringBuilder()
-        var i = 0
-        val n = data.size
-        while (i < n - 1) {
-            val c = (data[i].toInt() and 0xFF) or ((data[i + 1].toInt() and 0xFF) shl 8)
-            if ((c in 32..126) || (c in 160..550) || c == 10 || c == 13 || c == 9) {
-                if (c == 13 || c == 10) {
-                    if (current.length >= 3) {
-                        paragraphs.add(current.toString().trim())
-                    }
-                    current.clear()
-                } else if (c == 9) {
-                    current.append(" ")
-                } else {
-                    current.append(c.toChar())
-                }
-                i += 2
-            } else {
-                if (current.length >= 4) {
-                    paragraphs.add(current.toString().trim())
-                }
-                current.clear()
-                i += 2
-            }
-        }
-        if (current.length >= 4) {
-            paragraphs.add(current.toString().trim())
-        }
-
-        val filteredParagraphs = paragraphs.filter { it.length > 2 && it.any { ch -> ch.isLetter() } }
-        val plainText = filteredParagraphs.joinToString("\n\n")
-
-        val htmlBody = StringBuilder().apply {
-            append("<div class=\"legacy-doc-banner\">")
-            append("<strong>Legacy Word Document (.doc)</strong><br/>")
-            append("This file uses the binary format prior to Word 2007. Extracted text content is shown below.")
-            append("</div>\n")
-            for (p in filteredParagraphs) {
-                append("<p>").append(escapeHtml(p)).append("</p>\n")
-            }
-        }.toString()
-
-        val words = if (plainText.isEmpty()) 0 else plainText.split(Regex("\\s+")).count { it.isNotEmpty() }
-        val chars = plainText.length
-        val readingTime = maxOf(1, Math.ceil(words / 200.0).toInt())
-
-        val metadata = DocxMetadata(
-            fileName = file.name,
-            fileSize = file.length(),
-            filePath = file.absolutePath,
-            isLegacyDoc = true,
-            wordCount = words,
-            charCount = chars,
-            paragraphCount = filteredParagraphs.size,
-            tableCount = 0,
-            imageCount = 0,
-            readingTimeMinutes = readingTime
-        )
-
-        val fullHtml = buildFullHtml(file.name, htmlBody, defaultTheme)
-        return DocxDocument(metadata, fullHtml, plainText)
-    }
-
-    private fun buildFullHtml(title: String, bodyContent: String, theme: DocxReadingTheme): String {
+    internal fun buildFullHtml(title: String, bodyContent: String, theme: DocxReadingTheme): String {
         return """
 <!DOCTYPE html>
 <html class="${theme.cssClass}">
@@ -848,7 +788,16 @@ object DocxDocumentEngine {
         return null
     }
 
-    private fun escapeHtml(text: String): String {
+    internal fun escapeHtmlChar(c: Char): String = when (c) {
+        '&' -> "&amp;"
+        '<' -> "&lt;"
+        '>' -> "&gt;"
+        '"' -> "&quot;"
+        '\'' -> "&#39;"
+        else -> c.toString()
+    }
+
+    internal fun escapeHtml(text: String): String {
         val sb = StringBuilder(text.length)
         for (c in text) {
             when (c) {
