@@ -4058,6 +4058,10 @@
     <string name="about_donate_summary">OpenManager is free and has no ads. If it helps you, you can support its development.</string>
     <string name="about_donate_binance" translatable="false">Binance</string>
     <string name="about_donate_paypal" translatable="false">PayPal</string>
+    <string name="about_donate_crypto" translatable="false">Crypto</string>
+    <string name="about_donate_crypto_title">Donate with Crypto</string>
+    <string name="about_donate_crypto_subtitle">Tap a coin to copy its address</string>
+    <string name="about_donate_crypto_copied_format">%1$s address copied</string>
     <string name="om_text_editor_backup_on_save">Backup on save</string>
     <string name="om_text_editor_backup_on_save_summary">Keep the previous version as name.bak next to the file</string>
     <string name="om_prun_library">A library (.so) that apps load, not a program: it cannot run by itself</string>

@@ -694,6 +694,9 @@
     <string name="about_base_project_note">Berbasis Material Files karya Hai Zhang (GPL-3.0)</string>
     <string name="about_donate_title">Donasi</string>
     <string name="about_donate_summary">OpenManager gratis dan tanpa iklan. Jika bermanfaat bagimu, kamu bisa mendukung pengembangannya.</string>
+    <string name="about_donate_crypto_title">Donasi dengan Crypto</string>
+    <string name="about_donate_crypto_subtitle">Ketuk koin untuk menyalin alamatnya</string>
+    <string name="about_donate_crypto_copied_format">Alamat %1$s disalin</string>
     <string name="om_text_editor_backup_on_save">Cadangkan saat menyimpan</string>
     <string name="om_text_editor_backup_on_save_summary">Simpan versi sebelumnya sebagai nama.bak di samping file</string>
     <string name="om_android_data_no_root_message_format">Android 11 dan yang lebih baru memblokir %1$s untuk aplikasi tanpa root. Shizuku (gratis, tanpa root: dimulai lewat Debugging nirkabel) memberi OpenManager akses penuh, seperti di MT Manager. Di beberapa ponsel izin folder sistem masih berfungsi; di versi Android yang lebih baru hanya menawarkan Download.</string>

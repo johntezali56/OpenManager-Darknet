@@ -599,6 +599,9 @@
     <string name="about_base_project_note">Dựa trên Material Files của Hai Zhang (GPL-3.0)</string>
     <string name="about_donate_title">Ủng hộ</string>
     <string name="about_donate_summary">OpenManager miễn phí và không có quảng cáo. Nếu thấy hữu ích, bạn có thể ủng hộ việc phát triển.</string>
+    <string name="about_donate_crypto_title">Ủng hộ bằng Crypto</string>
+    <string name="about_donate_crypto_subtitle">Chạm vào đồng tiền để sao chép địa chỉ</string>
+    <string name="about_donate_crypto_copied_format">Đã sao chép địa chỉ %1$s</string>
     <string name="om_text_editor_backup_on_save">Sao lưu khi lưu</string>
     <string name="om_text_editor_backup_on_save_summary">Giữ phiên bản trước dưới dạng tên.bak cạnh tệp</string>
     <string name="om_android_data_no_root_message_format">Android 11 trở lên chặn %1$s với ứng dụng không có root. Shizuku (miễn phí, không cần root: khởi động qua Gỡ lỗi không dây) cho OpenManager toàn quyền truy cập, như MT Manager. Trên một số điện thoại, quyền thư mục của hệ thống vẫn hoạt động; ở các bản Android mới nó chỉ đưa ra Download.</string>

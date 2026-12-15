@@ -697,6 +697,9 @@
     <string name="about_base_project_note">基于 Hai Zhang 的 Material Files（GPL-3.0）</string>
     <string name="about_donate_title">捐赠</string>
     <string name="about_donate_summary">OpenManager 免费且无广告。如果它对你有帮助，欢迎支持它的开发。</string>
+    <string name="about_donate_crypto_title">通过 Crypto 捐赠</string>
+    <string name="about_donate_crypto_subtitle">点击币种即可复制地址</string>
+    <string name="about_donate_crypto_copied_format">已复制 %1$s 地址</string>
     <string name="om_text_editor_backup_on_save">保存时备份</string>
     <string name="om_text_editor_backup_on_save_summary">在文件旁将上一版本保存为 文件名.bak</string>
     <string name="om_android_data_no_root_message_format">Android 11 及更高版本禁止无 root 的应用访问 %1$s。Shizuku（免费、无需 root，通过无线调试启动）可让 OpenManager 完全访问，与 MT 管理器相同。部分手机仍可使用系统文件夹授权；较新的 Android 版本只会提供 Download。</string>

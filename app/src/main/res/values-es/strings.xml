@@ -3952,6 +3952,9 @@
     <string name="about_base_project_note">Basado en Material Files de Hai Zhang (GPL-3.0)</string>
     <string name="about_donate_title">Donaciones</string>
     <string name="about_donate_summary">OpenManager es gratis y no tiene anuncios. Si te resulta útil, puedes apoyar su desarrollo.</string>
+    <string name="about_donate_crypto_title">Donar con Crypto</string>
+    <string name="about_donate_crypto_subtitle">Toca una moneda para copiar la dirección</string>
+    <string name="about_donate_crypto_copied_format">Dirección de %1$s copiada</string>
     <string name="om_text_editor_backup_on_save">Copia de seguridad al guardar</string>
     <string name="om_text_editor_backup_on_save_summary">Guarda la versión anterior como nombre.bak junto al archivo</string>
     <string name="om_prun_library">Es una biblioteca (.so) que cargan las apps, no un programa: no se puede ejecutar sola</string>

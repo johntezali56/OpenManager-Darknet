@@ -515,7 +515,7 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Card 3: donations, yNotes style (a yellow Binance and a blue PayPal button). Only
+                <!-- Card 3: donations, yNotes style (Binance, PayPal, and round Crypto icon). Only
                      fixed colors and AppCompat attributes: with Material 3 off (Ultra RAM) the theme
                      has none of the M3 color roles, and a missing one crashed the inflation. -->
                 <com.google.android.material.card.MaterialCardView
@@ -581,6 +581,7 @@
                             android:layout_marginTop="4dp"
                             android:paddingStart="?android:listPreferredItemPaddingStart"
                             android:paddingEnd="?android:listPreferredItemPaddingEnd"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal">
 
                             <LinearLayout
@@ -588,7 +589,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="48dp"
                                 android:layout_weight="1"
-                                android:layout_marginEnd="6dp"
+                                android:layout_marginEnd="4dp"
                                 android:background="@drawable/donate_binance_button_background"
                                 android:clickable="true"
                                 android:contentDescription="@string/about_donate_binance"
@@ -605,7 +606,7 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
+                                    android:layout_marginStart="6dp"
                                     android:maxLines="1"
                                     android:text="@string/about_donate_binance"
                                     android:textColor="#FF000000"
@@ -618,7 +619,8 @@
                                 android:layout_width="0dp"
                                 android:layout_height="48dp"
                                 android:layout_weight="1"
-                                android:layout_marginStart="6dp"
+                                android:layout_marginStart="4dp"
+                                android:layout_marginEnd="8dp"
                                 android:background="@drawable/donate_paypal_button_background"
                                 android:clickable="true"
                                 android:contentDescription="@string/about_donate_paypal"
@@ -635,13 +637,30 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
+                                    android:layout_marginStart="6dp"
                                     android:maxLines="1"
                                     android:text="@string/about_donate_paypal"
                                     android:textColor="#FFFFFFFF"
                                     android:textSize="14sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
+
+                            <FrameLayout
+                                android:id="@+id/donateCryptoButton"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/donate_crypto_button_background"
+                                android:clickable="true"
+                                android:contentDescription="@string/about_donate_crypto"
+                                android:focusable="true">
+
+                                <ImageView
+                                    android:layout_width="24dp"
+                                    android:layout_height="24dp"
+                                    android:layout_gravity="center"
+                                    android:importantForAccessibility="no"
+                                    android:src="@drawable/donate_crypto_icon_24dp" />
+                            </FrameLayout>
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

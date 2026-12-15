@@ -791,6 +791,9 @@
     <string name="about_base_project_note">Основано на Material Files от Hai Zhang (GPL-3.0)</string>
     <string name="about_donate_title">Пожертвования</string>
     <string name="about_donate_summary">OpenManager бесплатен и без рекламы. Если он вам полезен, вы можете поддержать его разработку.</string>
+    <string name="about_donate_crypto_title">Поддержать в Crypto</string>
+    <string name="about_donate_crypto_subtitle">Нажмите на монету, чтобы скопировать адрес</string>
+    <string name="about_donate_crypto_copied_format">Адрес %1$s скопирован</string>
     <string name="om_text_editor_backup_on_save">Резервная копия при сохранении</string>
     <string name="om_text_editor_backup_on_save_summary">Сохранять прежнюю версию рядом с файлом как имя.bak</string>
     <string name="om_android_data_no_root_message_format">Android 11 и новее закрывают %1$s для приложений без root. Shizuku (бесплатно, без root: запускается через отладку по Wi-Fi) даёт OpenManager полный доступ, как в MT Manager. На некоторых телефонах системный доступ к папке ещё работает; в новых версиях Android он предлагает только Download.</string>
