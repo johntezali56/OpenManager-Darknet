@@ -284,7 +284,7 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
         for (target in targets) {
             try {
                 target.delete()
-                deletedPaths += target
+                deletedPaths.add(target)
             } catch (e: IOException) {
                 e.printStackTrace()
                 showToast(e.toString())
@@ -292,7 +292,7 @@ class ImageViewerFragment : Fragment(), ConfirmDeleteDialogFragment.Listener {
         }
         if (deletedPaths.isEmpty()) return
         val deletedUris = deletedPaths.mapTo(HashSet()) { it.toUri().toString() }
-        paths.removeAll { it.toUri().toString() in deletedUris }
+        paths.removeAll(deletedPaths)
         removedUris += deletedUris
         selectedUris.removeAll(deletedUris)
         updateActivityResult()
