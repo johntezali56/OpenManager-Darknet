@@ -232,7 +232,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Folder kuning dan lembar putih, gaya Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Folder datar kuning matte, file pada satu lembar dengan lencana kecil</string>
     <string name="settings_file_icon_style_opt_5_desc">Folder datar dengan warna wallpaper Anda (Android 12+), file pada satu lembar</string>
-    <string name="settings_file_icon_style_opt_6_desc">Lembar berwarna dengan piktogram putih, folder biru dua warna (vektor, tajam di ukuran apa pun)</string>
+    <string name="settings_file_icon_style_opt_6_desc">Lembaran file terperinci dan folder hitam abu-abu berlapis dengan emblem kategori (vektor, tajam di ukuran apa pun)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Klasik (bawaan)</item>
         <item>3D</item>
@@ -254,7 +254,7 @@
     <string name="settings_ui_icon_style_opt_0_desc">Lencana bulat, seperti biasa</string>
     <string name="settings_ui_icon_style_opt_1_desc">Ikon 3D penuh warna dengan volume dan kilau</string>
     <string name="settings_ui_icon_style_opt_2_desc">Ikon garis bulat dengan isian lembut</string>
-    <string name="settings_ui_icon_style_opt_3_desc">Lencana biasa dengan sudut sedikit membulat dan gradasi lembut</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Ikon duotone terperinci tanpa latar belakang atau kotak 3D palsu</string>
     <string name="settings_ui_icon_style_opt_4_desc">Ikon garis bersih dengan warna aksen (Lucide, garis 2 dp)</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Klasik (bawaan)</item>

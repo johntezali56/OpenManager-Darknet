@@ -495,12 +495,7 @@ class TerminalActivity : AppActivity() {
 
         btnStopSession?.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            if (remoteProfile != null) {
-                // VPS: the button closes the connection and the screen, no signal menu.
-                closeRemoteSession()
-            } else {
-                showStopSignalMenu(it)
-            }
+            closeCurrentSession()
         }
 
         btnScriptAudit?.setOnClickListener {
@@ -933,7 +928,7 @@ class TerminalActivity : AppActivity() {
                 lastIsTermex = isTermex
                 lastIsRunning = isRunning
                 lastExitStatus = exitStatus
-                btnStopSession?.isVisible = isRunning
+                btnStopSession?.isVisible = true
                 renderSessionBadge()
                 if (cwd != null) {
                     updateCwdDisplay(cwd)
@@ -1647,9 +1642,10 @@ class TerminalActivity : AppActivity() {
     private fun applyToolbarMode() {
         val remote = remoteProfile != null
         btnCopyScreen?.isVisible = false
+        btnStopSession?.isVisible = true
         btnStopSession?.setImageResource(if (remote) R.drawable.close_icon_white_24dp else R.drawable.ic_terminal_stop_24dp)
         btnStopSession?.imageTintList = ColorStateList.valueOf(lastChromeColors[2])
-        btnStopSession?.contentDescription = getString(if (remote) R.string.om_conn_disconnect else R.string.om_term_stop_signal)
+        btnStopSession?.contentDescription = getString(if (remote) R.string.om_conn_disconnect else R.string.om_term_close_this_session)
         btnScriptAudit?.setImageResource(if (remote) R.drawable.lock_icon_white_24dp else R.drawable.shield_icon_white_24dp)
         btnScriptAudit?.contentDescription = getString(if (remote) R.string.om_conn_title else R.string.script_audit_title)
     }
@@ -1712,36 +1708,6 @@ class TerminalActivity : AppActivity() {
         // Bracketed paste would insert it without running; type it like the user would.
         session.write(command + "\r")
         terminalView.requestFocus()
-    }
-
-    private fun showStopSignalMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.apply {
-            add(Menu.NONE, 1, 1, R.string.om_term_send_sigint)
-            add(Menu.NONE, 2, 2, R.string.om_term_force_kill)
-        }
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    terminalSession?.write("\u0003")
-                    true
-                }
-                2 -> {
-                    ScriptExecutionManager.terminateShell(this)
-                    updateHudState(
-                        isRoot = ScriptExecutionManager.isRoot,
-                        isTermex = ScriptExecutionManager.isTermex,
-                        isRunning = false,
-                        exitStatus = 137
-                    )
-                    toolbar.subtitle = getString(R.string.om_term_finished_code_format, 137)
-                    Toast.makeText(this, R.string.om_term_process_terminated, Toast.LENGTH_SHORT).show()
-                    true
-                }
-                else -> false
-            }
-        }
-        popup.show()
     }
 
     private fun showSessionQuickMenu(anchor: View) {

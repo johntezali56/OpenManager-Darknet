@@ -649,6 +649,7 @@
     <string name="about_author_github_title">Ikuti di GitHub</string>
     <string name="om_editor_font">Font</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">Gaya MT (Roboto)</string>
     <string name="om_editor_font_system_mono">Monospace sistem</string>
     <string name="om_editor_font_sans">Sans serif</string>
     <string name="om_editor_font_serif">Serif</string>

@@ -3121,37 +3121,33 @@ class FileListActivity : AppActivity() {
             }
             icon.setImageResource(res)
             if (UiIconStyles.usesClassicGlyphs(style)) {
-                // Classic: the round badge; Simple: a rounded square (applyPaletteToDrawerTree
-                // paints either in the palette's badge color).
-                frame.setTag(R.id.tag_ui_icon_bg, if (style == UiIconStyles.SIMPLE) TAG_SIMPLE_BADGE else false)
+                // Classic: round badge tinted by palette.
+                frame.setTag(R.id.tag_ui_icon_bg, false)
                 frame.setBackgroundResource(R.drawable.drawer_icon_circle)
-                if (style == UiIconStyles.SIMPLE) drawn++
                 icon.layoutParams = icon.layoutParams.apply {
                     width = icon.getTag(R.id.tag_ui_icon_size) as Int
                     height = width
                 }
                 ImageViewCompat.setImageTintList(icon, icon.getTag(R.id.tag_ui_icon_tint) as ColorStateList)
-                // The palette's badge color and icon roles, as applyDrawerPalette set them.
                 applyPaletteToDrawerTree(frame, palette)
             } else {
-                // The icon fills the badge's place; it has its own colors.
+                // The icon fills the badge's place without a tile; it keeps its own colors (except Linear).
                 frame.setTag(R.id.tag_ui_icon_bg, true)
                 ViewCompat.setBackgroundTintList(frame, null)
                 frame.background = null
+                val iconDp = when {
+                    UiIconStyles.isTintedLineStyle(style) -> 26
+                    style == UiIconStyles.SIMPLE -> 30
+                    else -> 32
+                }
                 icon.layoutParams = icon.layoutParams.apply {
-                    width = (32 * density).toInt()
+                    width = (iconDp * density).toInt()
                     height = width
                 }
-                ImageViewCompat.setImageTintList(icon, null)
-                if (UiIconStyles.isTintedLineStyle(style)) {
-                    // Linear: Lucide strokes in the accent color, a little smaller than the
-                    // full-color styles so the 2 dp line keeps its weight.
-                    icon.layoutParams = icon.layoutParams.apply {
-                        width = (26 * density).toInt()
-                        height = width
-                    }
-                    ImageViewCompat.setImageTintList(icon, ColorStateList.valueOf(palette.accentColor))
-                }
+                ImageViewCompat.setImageTintList(
+                    icon,
+                    if (UiIconStyles.isTintedLineStyle(style)) ColorStateList.valueOf(palette.accentColor) else null
+                )
                 drawn++
             }
         }
@@ -3206,14 +3202,7 @@ class FileListActivity : AppActivity() {
         } else if (view is android.widget.FrameLayout && view.background != null &&
             id != R.id.layoutDrawerHeader
         ) {
-            if (view.getTag(R.id.tag_ui_icon_bg) == TAG_SIMPLE_BADGE) {
-                // The Simple app icon style: a rounded square with a soft gradient (a tint would
-                // flatten it), built in the badge color.
-                ViewCompat.setBackgroundTintList(view, null)
-                view.background = UiIconStyles.simpleBadge(this, palette.drawerCircleBg)
-            } else {
-                ViewCompat.setBackgroundTintList(view, ColorStateList.valueOf(palette.drawerCircleBg))
-            }
+            ViewCompat.setBackgroundTintList(view, ColorStateList.valueOf(palette.drawerCircleBg))
         } else if (view is TextView) {
             var role = view.getTag(R.id.tag_palette_role) as? String
             if (role == null) {
@@ -4410,8 +4399,6 @@ class FileListActivity : AppActivity() {
         )
 
         /** Side bar rows whose icon sits in a badge (the app icon style restyles it). */
-        /** tag_ui_icon_bg of a side bar badge in the Simple app icon style. */
-        private const val TAG_SIMPLE_BADGE = "simple"
         private val DRAWER_ICON_ROWS = intArrayOf(
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads, R.id.drawerItemAndroidData,
             R.id.drawerItemAddStorage, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,

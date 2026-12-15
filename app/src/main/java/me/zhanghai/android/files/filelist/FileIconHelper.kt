@@ -50,7 +50,31 @@ object FileIconHelper {
     }
 
     /** The icon in the chosen style (Settings > Appearance > Folder and file icons). */
-    fun getIconRes(file: FileItem): Int = FileIconStyles.styled(classicIconRes(file))
+    fun getIconRes(file: FileItem): Int {
+        val style = FileIconStyles.current
+        if (style == FileIconStyles.DUOTONE) {
+            if (file.isParentDirectoryItem) return R.drawable.fileduo_parent_directory_icon
+            if (file.attributes.isDirectory) return FileIconStyles.duotoneFolderIcon(file.name)
+            val name = file.name
+            val dotIndex = name.lastIndexOf('.')
+            if (dotIndex > 0 && dotIndex < name.length - 1) {
+                val ext = name.substring(dotIndex + 1).lowercase(Locale.ROOT)
+                FileIconStyles.duotoneExtensionIcon(ext)?.let { return it }
+            }
+            return FileIconStyles.styled(classicIconRes(file), style)
+        }
+        return FileIconStyles.styled(classicIconRes(file), style)
+    }
+
+    /** Folder thumbnail icon for grid views in the chosen style. */
+    fun getDirectoryThumbnailRes(file: FileItem): Int {
+        val style = FileIconStyles.current
+        return if (style == FileIconStyles.DUOTONE) {
+            FileIconStyles.duotoneFolderIcon(file.name)
+        } else {
+            FileIconStyles.styled(R.drawable.file_directory_thumbnail, style)
+        }
+    }
 
     fun classicIconRes(file: FileItem): Int {
         if (file.isParentDirectoryItem) {

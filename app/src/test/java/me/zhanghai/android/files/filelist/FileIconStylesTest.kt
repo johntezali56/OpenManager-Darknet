@@ -108,16 +108,25 @@ class FileIconStylesTest {
     }
 
     /**
-     * 3.5.8: the Duotone pack is vector only (sharp at every density, nothing to build from raster
-     * sources for F-Droid), and its app icon is a launcher alias with an adaptive icon.
+     * 3.6.2: the Duotone pack is vector only (sharp at every density), uses classic black/grey
+     * folders + expanded extension/folder coverage, and its launcher icon follows the monochrome palette.
      */
     @Test
     fun duotoneIsAllVectorWithItsOwnLauncherIcon() {
         val res = res()
         val duo = File(res, "drawable").listFiles { f -> f.name.startsWith("fileduo_") }!!
-        assertEquals(30, duo.size)
+        assertEquals(59, duo.size)
         for (file in duo) assertTrue(file.name, file.readText().contains("<vector"))
         assertTrue(res.walkTopDown().none { it.name.startsWith("fileduo_") && !it.name.endsWith(".xml") })
+        val folderXml = File(res, "drawable/fileduo_directory_icon.xml").readText()
+        assertFalse("Duotone folder must not use old blue colors", folderXml.contains("#4F92E8") || folderXml.contains("#2F6FC4"))
+        assertTrue(folderXml.contains("@color/om_icon_duo_folder_front"))
+        assertTrue(folderXml.contains("@color/om_icon_duo_folder_bg"))
+        assertEquals(R.drawable.fileduo_json_icon, FileIconStyles.duotoneExtensionIcon("json"))
+        assertEquals(R.drawable.fileduo_exe_icon, FileIconStyles.duotoneExtensionIcon("EXE"))
+        assertEquals(R.drawable.fileduo_kt_icon, FileIconStyles.duotoneExtensionIcon("kt"))
+        assertEquals(R.drawable.fileduo_folder_download_icon, FileIconStyles.duotoneFolderIcon("Download"))
+        assertEquals(R.drawable.fileduo_directory_icon, FileIconStyles.duotoneFolderIcon("Projects"))
         assertTrue(File(res, "mipmap-anydpi-v26/launcher_icon_duo.xml").readText().contains("<monochrome"))
         assertTrue(File(res, "mipmap/launcher_icon_duo.xml").readText().contains("<vector"))
         val manifest = File(res.parentFile, "AndroidManifest.xml").readText()

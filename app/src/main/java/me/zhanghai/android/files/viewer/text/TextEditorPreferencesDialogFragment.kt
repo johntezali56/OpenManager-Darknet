@@ -243,6 +243,7 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
 
     private fun fontName(context: Context, font: String): String = context.getString(
         when (font) {
+            TextEditorSettings.FONT_MT -> R.string.om_editor_font_mt
             TextEditorSettings.FONT_SYSTEM_MONO -> R.string.om_editor_font_system_mono
             TextEditorSettings.FONT_SANS -> R.string.om_editor_font_sans
             TextEditorSettings.FONT_SERIF -> R.string.om_editor_font_serif

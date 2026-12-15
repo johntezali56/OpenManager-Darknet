@@ -118,7 +118,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private var isSearchWholeWord = false
     private var isProgrammaticSearchUpdate = false
     private var suppressSearchPersistence = false
-    private var isReplaceRowExpanded = false
+    private var isReplaceRowExpanded = true
+    private var userCollapsedReplace = false
 
     // Display options
     private var isWordWrap = true
@@ -399,14 +400,23 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     /** The font and line spacing chosen in Preferences. */
     private fun applyFont(ctx: Context) {
-        editor.typefaceText = editorTypeface()
+        val selectedFont = TextEditorSettings.getFont(ctx)
+        editor.typefaceText = editorTypeface(ctx, selectedFont)
         editor.typefaceLineNumber = editor.typefaceText
-        editor.setLineSpacing(2f, TextEditorSettings.getLineSpacing(ctx))
+        val extraLineAdd = if (selectedFont == TextEditorSettings.FONT_MT) 0f else 2f
+        editor.setLineSpacing(extraLineAdd, TextEditorSettings.getLineSpacing(ctx))
     }
 
-    private fun editorTypeface(): Typeface {
-        val ctx = requireContext()
-        return when (TextEditorSettings.getFont(ctx)) {
+    private fun editorTypeface(
+        ctx: Context = requireContext(),
+        font: String = TextEditorSettings.getFont(ctx)
+    ): Typeface {
+        return when (font) {
+            TextEditorSettings.FONT_MT -> try {
+                Typeface.createFromAsset(ctx.assets, "RobotoMT.ttf")
+            } catch (e: Exception) {
+                Typeface.DEFAULT
+            }
             TextEditorSettings.FONT_SYSTEM_MONO -> Typeface.MONOSPACE
             TextEditorSettings.FONT_SANS -> Typeface.SANS_SERIF
             TextEditorSettings.FONT_SERIF -> Typeface.SERIF
@@ -1270,7 +1280,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         }
 
         applySearchPanelTheme(currentTheme)
-        setReplaceRowExpanded(false)
+        setReplaceRowExpanded(true)
 
         binding.searchCloseBtn.setOnClickListener {
             closeSearchPanel()
@@ -1285,7 +1295,12 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     private fun setReplaceRowExpanded(expanded: Boolean) {
-        isReplaceRowExpanded = expanded && !isReadOnly
+        userCollapsedReplace = !expanded
+        updateReplaceRowVisibility()
+    }
+
+    private fun updateReplaceRowVisibility() {
+        isReplaceRowExpanded = !isReadOnly && !userCollapsedReplace
         binding.replaceToggleBtn.isVisible = !isReadOnly
         binding.replaceRow.isVisible = isReplaceRowExpanded
         binding.replaceToggleBtn.rotation = if (isReplaceRowExpanded) 180f else 0f
@@ -1340,7 +1355,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (!binding.searchEdit.text.isNullOrEmpty()) {
             binding.searchEdit.selectAll()
         }
-        setReplaceRowExpanded(isReplaceRowExpanded)
+        updateReplaceRowVisibility()
         applySearchPanelTheme(currentTheme)
         binding.searchPanel.visibility = View.VISIBLE
         applyBottomBarInsets()
@@ -1422,22 +1437,36 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     private fun replaceCurrentMatch() {
         if (isReadOnly) return
         val searcher = editor.searcher
-        if (!searcher.hasQuery() || searcher.matchedPositionCount <= 0) return
+        if (!searcher.hasQuery() || searcher.matchedPositionCount <= 0) {
+            showToast(getString(R.string.text_editor_no_text_found))
+            return
+        }
         if (!searcher.isMatchedPositionSelected) {
             searcher.gotoNext()
+            updateSearchCount()
             return
         }
         searcher.replaceCurrentMatch(binding.replaceEdit.text.toString())
+        updateSearchCount()
     }
 
     private fun replaceAllMatches() {
         if (isReadOnly) return
         val searcher = editor.searcher
-        if (!searcher.hasQuery()) return
+        if (!searcher.hasQuery()) {
+            showToast(getString(R.string.text_editor_no_text_found))
+            return
+        }
         val count = searcher.matchedPositionCount
-        if (count <= 0) return
+        if (count <= 0) {
+            showToast(getString(R.string.text_editor_no_text_found))
+            return
+        }
         searcher.replaceAll(binding.replaceEdit.text.toString()) {
-            if (isAdded) showToast(getString(R.string.text_editor_replaced_count, count))
+            if (isAdded) {
+                updateSearchCount()
+                showToast(getString(R.string.text_editor_replaced_count, count))
+            }
         }
     }
 
@@ -1691,7 +1720,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         editor.isEditable = !readOnly
         binding.symbolBar.visibility = if (readOnly || !TextEditorSettings.isShowSymbolBar(requireContext())) View.GONE else View.VISIBLE
         if (this::binding.isInitialized) {
-            setReplaceRowExpanded(isReplaceRowExpanded)
+            updateReplaceRowVisibility()
         }
         applyBottomBarInsets()
         updateEditModeIcon()

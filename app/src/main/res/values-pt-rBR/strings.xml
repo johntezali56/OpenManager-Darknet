@@ -715,6 +715,7 @@
     <string name="about_author_github_title">Seguir no GitHub</string>
     <string name="om_editor_font">Fonte</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">Estilo MT (Roboto)</string>
     <string name="om_editor_font_system_mono">Monoespaçada do sistema</string>
     <string name="om_editor_font_sans">Sem serifa</string>
     <string name="om_editor_font_serif">Serifada</string>

@@ -1054,7 +1054,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Manila folders and white sheets, Windows 11 style</string>
     <string name="settings_file_icon_style_opt_4_desc">Flat matte amber folders, files on one sheet with a small badge</string>
     <string name="settings_file_icon_style_opt_5_desc">Flat folders in your wallpaper colors (Android 12+), files on one sheet</string>
-    <string name="settings_file_icon_style_opt_6_desc">Colored sheets with a white pictogram, two-tone blue folders (vector, sharp at any size)</string>
+    <string name="settings_file_icon_style_opt_6_desc">Crafted folded sheets with badges, black-and-grey layered folders with category emblems (vector, sharp at any size)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Classic (default)</item>
         <item>3D</item>
@@ -1076,7 +1076,7 @@
     <string name="settings_ui_icon_style_opt_0_desc">Round badges, as always</string>
     <string name="settings_ui_icon_style_opt_1_desc">Full-color 3D icons with depth and shine</string>
     <string name="settings_ui_icon_style_opt_2_desc">Rounded outline icons with a soft fill</string>
-    <string name="settings_ui_icon_style_opt_3_desc">The usual badges with slightly rounded corners and a soft gradient</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Background-free crafted duotone objects without tiles or fake-3D boxes</string>
     <string name="settings_ui_icon_style_opt_4_desc">Clean line icons in the accent color (Lucide, 2 dp strokes)</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Classic (default)</item>
@@ -4011,6 +4011,7 @@
     <string name="om_text_editor_close_file">Close %1$s</string>
     <string name="om_editor_font">Font</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">MT Style (Roboto)</string>
     <string name="om_editor_font_system_mono">System monospace</string>
     <string name="om_editor_font_sans">Sans serif</string>
     <string name="om_editor_font_serif">Serif</string>

@@ -746,6 +746,7 @@
     <string name="about_author_github_title">Подписаться на GitHub</string>
     <string name="om_editor_font">Шрифт</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">Стиль MT (Roboto)</string>
     <string name="om_editor_font_system_mono">Системный моноширинный</string>
     <string name="om_editor_font_sans">Без засечек</string>
     <string name="om_editor_font_serif">С засечками</string>

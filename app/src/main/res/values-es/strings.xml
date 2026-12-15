@@ -949,7 +949,7 @@
     <string name="settings_file_icon_style_opt_3_desc">Carpetas amarillas y hojas blancas, al estilo de Windows 11</string>
     <string name="settings_file_icon_style_opt_4_desc">Carpetas planas en ámbar mate y archivos en una misma hoja con un badge discreto</string>
     <string name="settings_file_icon_style_opt_5_desc">Carpetas planas con los colores del fondo de pantalla (Android 12+) y archivos en una misma hoja</string>
-    <string name="settings_file_icon_style_opt_6_desc">Hojas de color con pictograma blanco, carpetas azules en dos tonos (vectorial, nítido a cualquier tamaño)</string>
+    <string name="settings_file_icon_style_opt_6_desc">Hojas detalladas por tipo de archivo y carpetas en negro y gris con detalles e insignias (vectorial, nítido a cualquier tamaño)</string>
     <string-array name="settings_file_icon_style_entries">
         <item>Clásico (por defecto)</item>
         <item>3D</item>
@@ -971,7 +971,7 @@
     <string name="settings_ui_icon_style_opt_0_desc">Insignias redondas, como siempre</string>
     <string name="settings_ui_icon_style_opt_1_desc">Iconos 3D a todo color, con volumen y brillo</string>
     <string name="settings_ui_icon_style_opt_2_desc">Iconos de contorno redondeado con relleno suave</string>
-    <string name="settings_ui_icon_style_opt_3_desc">Las insignias de siempre con esquinas un poco redondeadas y degradado suave</string>
+    <string name="settings_ui_icon_style_opt_3_desc">Iconos duotone trabajados sin fondo ni bloques pseudo-3D</string>
     <string name="settings_ui_icon_style_opt_4_desc">Iconos de línea limpios en el color de acento (Lucide, trazo de 2 dp)</string>
     <string-array name="settings_ui_icon_style_entries">
         <item>Clásico (por defecto)</item>
@@ -3907,6 +3907,7 @@
     <string name="om_text_editor_close_file">Cerrar %1$s</string>
     <string name="om_editor_font">Tipo de letra</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">Estilo MT (Roboto)</string>
     <string name="om_editor_font_system_mono">Monoespaciada del sistema</string>
     <string name="om_editor_font_sans">Sans serif</string>
     <string name="om_editor_font_serif">Serif</string>

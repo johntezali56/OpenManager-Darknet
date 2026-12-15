@@ -652,6 +652,7 @@
     <string name="about_author_github_title">在 GitHub 上关注</string>
     <string name="om_editor_font">字体</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">MT 风格（Roboto）</string>
     <string name="om_editor_font_system_mono">系统等宽字体</string>
     <string name="om_editor_font_sans">无衬线</string>
     <string name="om_editor_font_serif">衬线</string>

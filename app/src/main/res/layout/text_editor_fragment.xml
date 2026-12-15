@@ -329,7 +329,7 @@
                             android:contentDescription="@string/close" />
                     </LinearLayout>
 
-                    <!-- Row 2: Replace Input + Actions (collapsible) -->
+                    <!-- Row 2: Replace Input + Actions (visible when editable; collapsible) -->
                     <LinearLayout
                         android:id="@+id/replaceRow"
                         android:layout_width="match_parent"
@@ -337,7 +337,7 @@
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
                         android:layout_marginTop="5dp"
-                        android:visibility="gone"
+                        android:visibility="visible"
                         tools:visibility="visible">
 
                         <View

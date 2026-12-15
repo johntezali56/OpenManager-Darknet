@@ -308,11 +308,12 @@ object TextEditorSettings {
     // Font, line spacing and colors (MT Manager's editor appearance settings).
 
     const val FONT_MONO = "mono"
+    const val FONT_MT = "mt"
     const val FONT_SYSTEM_MONO = "system_mono"
     const val FONT_SANS = "sans"
     const val FONT_SERIF = "serif"
     const val FONT_CUSTOM = "custom"
-    val FONTS = listOf(FONT_MONO, FONT_SYSTEM_MONO, FONT_SANS, FONT_SERIF, FONT_CUSTOM)
+    val FONTS = listOf(FONT_MONO, FONT_MT, FONT_SYSTEM_MONO, FONT_SANS, FONT_SERIF, FONT_CUSTOM)
 
     private const val PREF_FONT = "text_editor_font"
     private const val PREF_LINE_SPACING = "text_editor_line_spacing"

@@ -43,11 +43,11 @@
                     android:layout_width="36dp"
                     android:layout_height="36dp"
                     android:layout_marginEnd="2dp"
-                    android:visibility="gone"
+                    android:visibility="visible"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_terminal_stop_24dp"
                     app:tint="#F85149"
-                    android:contentDescription="@string/om_term_stop_signal" />
+                    android:contentDescription="@string/om_term_close_this_session" />
 
                 <ImageButton
                     android:id="@+id/btnScriptAudit"

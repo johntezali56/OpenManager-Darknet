@@ -34,7 +34,7 @@ class UiIconStylesTest {
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
             R.id.drawerItemConnections, R.id.drawerItemRecycleBin
         )
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.LINEAR)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR)) {
             val icons = rows.map { UiIconStyles.drawerIcon(it, style) }
             assertTrue("a row has no icon in style $style", icons.all { it != null })
             assertEquals("two rows share an icon in style $style", icons.size, icons.toSet().size)
@@ -42,9 +42,10 @@ class UiIconStylesTest {
         for (row in rows) {
             assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.CLASSIC), UiIconStyles.drawerIcon(row, UiIconStyles.THREE_D))
             assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.THREE_D), UiIconStyles.drawerIcon(row, UiIconStyles.MODERN))
+            assertNotEquals(UiIconStyles.drawerIcon(row, UiIconStyles.CLASSIC), UiIconStyles.drawerIcon(row, UiIconStyles.SIMPLE))
         }
         val buttons = intArrayOf(R.id.btnBottomBack, R.id.btnBottomForward, R.id.btnBottomAdd, R.id.btnBottomSwap, R.id.btnBottomHome)
-        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.LINEAR)) {
+        for (style in listOf(UiIconStyles.THREE_D, UiIconStyles.MODERN, UiIconStyles.SIMPLE, UiIconStyles.LINEAR)) {
             val icons = buttons.map { UiIconStyles.barIcon(it, style) }
             assertTrue(icons.all { it != null })
             assertEquals(icons.size, icons.toSet().size)
@@ -53,13 +54,22 @@ class UiIconStylesTest {
     }
 
     @Test
-    fun simpleKeepsTheClassicGlyphsAndOnlyChangesTheBadge() {
-        assertTrue(UiIconStyles.usesClassicGlyphs(UiIconStyles.SIMPLE))
-        assertFalse(UiIconStyles.usesClassicGlyphs(UiIconStyles.THREE_D))
-        assertEquals(UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.CLASSIC),
-            UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.SIMPLE))
-        assertEquals(UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.CLASSIC),
-            UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.SIMPLE))
+    fun simpleUsesBackgroundFreeDuotoneIcons() {
+        assertFalse(UiIconStyles.usesClassicGlyphs(UiIconStyles.SIMPLE))
+        assertEquals(R.drawable.uisimple_terminal, UiIconStyles.drawerIcon(R.id.drawerItemTerminal, UiIconStyles.SIMPLE))
+        assertEquals(R.drawable.uisimple_bar_home, UiIconStyles.barIcon(R.id.btnBottomHome, UiIconStyles.SIMPLE))
+        val res = File("src/main/res").takeIf { it.isDirectory } ?: File("app/src/main/res")
+        val drawn = File(res, "drawable").listFiles { f -> f.name.startsWith("uisimple_") && f.name.endsWith(".xml") }!!
+        assertEquals(17, drawn.size)
+        assertFalse(File(res, "drawable/ui_style_simple.xml").exists())
+        assertFalse(File(res, "drawable-v24/ui_style_simple.xml").exists())
+        for (file in drawn) {
+            val text = file.readText()
+            assertFalse("${file.name} must not have gradient/aapt:attr", text.contains("aapt:attr") || text.contains("<gradient"))
+            for (path in Regex("pathData=\"([^\"]*)\"").findAll(text)) {
+                assertTrue("${file.name}: bad path ${path.groupValues[1]}", Regex("^[MmLlHhVvCcSsQqTtAaZz0-9.,\\- ]+$").matches(path.groupValues[1]))
+            }
+        }
     }
 
     @Test

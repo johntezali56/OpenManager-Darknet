@@ -6,7 +6,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group>
-        <path android:fillColor="#1B4FA3" android:pathData="M0,0 H108 V108 H0 Z" />
-        <path android:fillColor="#2C6BCB" android:pathData="M0,0 H108 L0,108 Z" />
+        <path android:fillColor="#181B22" android:pathData="M0,0 H108 V108 H0 Z" />
+        <path android:fillColor="#272C36" android:pathData="M0,0 H108 L0,108 Z" />
     </group>
 </vector>

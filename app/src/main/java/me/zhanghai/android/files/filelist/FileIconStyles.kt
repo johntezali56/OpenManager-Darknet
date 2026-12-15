@@ -98,6 +98,51 @@ object FileIconStyles {
         return row[style]
     }
 
+    /** Extension-specific Duotone drawables for richer file-type variety beyond the 30 base icons. */
+    private val DUOTONE_EXTENSIONS: Map<String, Int> = HashMap<String, Int>(64).apply {
+        fun mapAll(resId: Int, vararg exts: String) {
+            for (ext in exts) put(ext, resId)
+        }
+        mapAll(R.drawable.fileduo_json_icon, "json", "json5", "jsonl")
+        mapAll(R.drawable.fileduo_html_icon, "html", "htm", "xhtml", "mhtml")
+        mapAll(R.drawable.fileduo_css_icon, "css", "scss", "less")
+        mapAll(R.drawable.fileduo_js_icon, "js", "mjs", "cjs", "ts", "tsx", "jsx")
+        mapAll(R.drawable.fileduo_py_icon, "py", "pyw")
+        mapAll(R.drawable.fileduo_kt_icon, "kt", "kts")
+        mapAll(R.drawable.fileduo_java_icon, "java", "jar", "class")
+        mapAll(R.drawable.fileduo_cpp_icon, "c", "cpp", "cc", "cxx", "h", "hpp", "go")
+        mapAll(R.drawable.fileduo_rust_icon, "rs")
+        mapAll(R.drawable.fileduo_smali_icon, "smali", "jasm")
+        mapAll(R.drawable.fileduo_md_icon, "md", "markdown", "rst")
+        mapAll(R.drawable.fileduo_config_icon, "ini", "conf", "cfg", "prop", "properties", "toml", "yaml", "yml", "env")
+        mapAll(R.drawable.fileduo_log_icon, "log", "trace", "crash")
+        mapAll(R.drawable.fileduo_exe_icon, "exe", "dll", "msi", "sys", "bat", "cmd")
+        mapAll(R.drawable.fileduo_iso_icon, "iso", "img", "bin", "rom", "raw", "vhd")
+        mapAll(R.drawable.fileduo_sql_icon, "sql")
+        mapAll(R.drawable.fileduo_svg_icon, "svg", "psd", "ai", "eps")
+        mapAll(R.drawable.fileduo_key_icon, "key", "pub", "ppk", "gpg", "asc", "jks", "keystore")
+        mapAll(R.drawable.fileduo_dict_icon, "mdx", "mdd")
+        mapAll(R.drawable.fileduo_backup_icon, "bak", "backup", "old", "tmp", "ab")
+        mapAll(R.drawable.fileduo_7z_icon, "7z")
+        mapAll(R.drawable.fileduo_rar_icon, "rar")
+        mapAll(R.drawable.fileduo_tar_icon, "tar", "gz", "tgz", "bz2", "xz", "zst")
+    }
+
+    @DrawableRes
+    fun duotoneExtensionIcon(extension: String): Int? =
+        DUOTONE_EXTENSIONS[extension.lowercase(java.util.Locale.ROOT)]
+
+    @DrawableRes
+    fun duotoneFolderIcon(folderName: String): Int = when (folderName.lowercase(java.util.Locale.ROOT)) {
+        "download", "downloads" -> R.drawable.fileduo_folder_download_icon
+        "music", "audiobooks", "ringtones", "alarms", "notifications", "podcasts" -> R.drawable.fileduo_folder_music_icon
+        "movies", "videos" -> R.drawable.fileduo_folder_video_icon
+        "pictures", "dcim", "screenshots" -> R.drawable.fileduo_folder_image_icon
+        "documents" -> R.drawable.fileduo_folder_document_icon
+        "android" -> R.drawable.fileduo_folder_android_icon
+        else -> R.drawable.fileduo_directory_icon
+    }
+
     /** Every classic icon the styles redraw (tests). */
     val classicIcons: List<Int> get() = TABLE.map { it[0] }
 }

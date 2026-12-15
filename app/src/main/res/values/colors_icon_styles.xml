@@ -11,4 +11,24 @@
     <color name="om_icon_you_folder">#F2B33D</color>
     <color name="om_icon_you_folder_back">#D39218</color>
     <color name="om_icon_you_folder_glyph">#7A4E00</color>
+    <!-- Duotone pack (3.6.2): classic black/grey crafted folders & rich layered sheets. -->
+    <color name="om_icon_duo_folder_bg">#E5E9F0</color>
+    <color name="om_icon_duo_folder_border">#CBD3DF</color>
+    <color name="om_icon_duo_folder_back">#4B5563</color>
+    <color name="om_icon_duo_folder_sheet">#FFFFFF</color>
+    <color name="om_icon_duo_folder_front">#262B33</color>
+    <color name="om_icon_duo_folder_edge">#3E4652</color>
+    <color name="om_icon_duo_folder_detail">#64748B</color>
+    <color name="om_icon_duo_folder_glyph">#F1F5F9</color>
+    <color name="om_icon_duo_file_bg">#ECEFF4</color>
+    <color name="om_icon_duo_file_border">#CFD6E1</color>
+    <color name="om_icon_duo_sheet_bg">#FFFFFF</color>
+    <color name="om_icon_duo_sheet_edge">#D5DCE6</color>
+    <!-- Simple app icon style (3.6.2): background-free duotone objects & bars. -->
+    <color name="om_ui_simple_primary">#2B313C</color>
+    <color name="om_ui_simple_secondary">#64748B</color>
+    <color name="om_ui_simple_surface">#E2E8F0</color>
+    <color name="om_ui_simple_detail">#FFFFFF</color>
+    <color name="om_ui_simple_bar_fg">#262B33</color>
+    <color name="om_ui_simple_bar_muted">#94A3B8</color>
 </resources>

@@ -554,6 +554,7 @@
     </string-array>
     <string name="om_editor_font">Phông chữ</string>
     <string name="om_editor_font_mono">OpenManager Mono</string>
+    <string name="om_editor_font_mt">Kiểu MT (Roboto)</string>
     <string name="om_editor_font_system_mono">Phông đơn cách hệ thống</string>
     <string name="om_editor_font_sans">Sans serif</string>
     <string name="om_editor_font_serif">Serif</string>

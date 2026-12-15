@@ -888,7 +888,7 @@ class FileListAdapter(
         holder.directoryThumbnailImage?.let { folder ->
             folder.isVisible = isDirectory
             // The grid's big folder in the chosen icon style.
-            val folderRes = FileIconStyles.styled(R.drawable.file_directory_thumbnail)
+            val folderRes = FileIconHelper.getDirectoryThumbnailRes(file)
             if (isDirectory && holder.boundDirectoryThumbnailRes != folderRes) {
                 holder.boundDirectoryThumbnailRes = folderRes
                 folder.setImageResource(folderRes)

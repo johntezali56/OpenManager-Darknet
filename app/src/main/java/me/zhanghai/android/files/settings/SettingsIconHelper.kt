@@ -385,7 +385,7 @@ object SettingsIconHelper {
                     subtitle = context.getString(R.string.settings_file_icon_style_opt_5_desc), preserveOriginalColors = true
                 ),
                 ChoiceOptionSpec(
-                    R.drawable.fileduo_directory_icon, COLOR_BLUE,
+                    R.drawable.fileduo_directory_icon, COLOR_SLATE,
                     subtitle = context.getString(R.string.settings_file_icon_style_opt_6_desc), preserveOriginalColors = true
                 )
             )
@@ -403,7 +403,7 @@ object SettingsIconHelper {
                     subtitle = context.getString(R.string.settings_ui_icon_style_opt_2_desc), preserveOriginalColors = true
                 ),
                 ChoiceOptionSpec(
-                    R.drawable.ui_style_simple, COLOR_SLATE,
+                    R.drawable.uisimple_terminal, COLOR_SLATE,
                     subtitle = context.getString(R.string.settings_ui_icon_style_opt_3_desc), preserveOriginalColors = true
                 ),
                 ChoiceOptionSpec(
