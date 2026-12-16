@@ -20,9 +20,12 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.text.format.Formatter
 import android.util.TypedValue
+import android.view.Choreographer
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebResourceRequest
@@ -61,7 +64,10 @@ import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.mediumAnimTime
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.withChooser
+import me.zhanghai.android.files.viewer.tts.ReadAloudPlayer
+import me.zhanghai.android.files.viewer.tts.ReadAloudText
 import me.zhanghai.android.systemuihelper.SystemUiHelper
+import org.json.JSONTokener
 import java.io.File
 import java.io.FileOutputStream
 
@@ -85,6 +91,22 @@ class DocxViewerActivity : AppActivity() {
 
     private var isSearchOpen: Boolean = false
 
+    // Reading aloud (ag14378883133075338): the document's paragraphs as the page shows them.
+    private var readAloud: ReadAloudPlayer? = null
+    private var readAloudPlaying = false
+    private var readAloudParagraph = 0
+    private var readAloudCount = 0
+    private var readAloudLanguage: String? = null
+
+    // Auto-scroll (a869): the page moves down by itself; stops at the end.
+    private var autoScrollRunning = false
+    private var autoScrollLevel = DEFAULT_AUTO_SCROLL_LEVEL
+    private var autoScrollLastFrame = 0L
+    private var autoScrollCarry = 0f
+    private var autoScrollHeldUntil = 0L
+    private var autoScrollTouching = false
+    private var bottomInset = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -106,6 +128,8 @@ class DocxViewerActivity : AppActivity() {
         loadPreferences()
         setupWebView()
         setupSearchBar()
+        setupReadAloudBar()
+        setupAutoScrollBar()
 
         currentPath = intent.extraPath
         externalUri = intent.data
@@ -147,7 +171,9 @@ class DocxViewerActivity : AppActivity() {
             val bottomInset = navBars.bottom
 
             binding.appBarLayout.setPadding(leftInset, topInset, rightInset, 0)
-            binding.webView.setPadding(leftInset, 0, rightInset, bottomInset)
+            binding.bottomBars.setPadding(leftInset, 0, rightInset, 0)
+            this.bottomInset = bottomInset
+            updateBottomInsets()
             insets
         }
     }
@@ -161,6 +187,8 @@ class DocxViewerActivity : AppActivity() {
             DocxReadingTheme.DAY
         }
         currentTextZoom = sp.getInt(KEY_TEXT_ZOOM, 100).coerceIn(60, 250)
+        autoScrollLevel = sp.getInt(KEY_AUTO_SCROLL_LEVEL, DEFAULT_AUTO_SCROLL_LEVEL)
+            .coerceIn(1, AUTO_SCROLL_DP_PER_SECOND.size)
     }
 
     private fun setupWebView() {
@@ -335,6 +363,7 @@ class DocxViewerActivity : AppActivity() {
         binding.rootView.setBackgroundColor(currentTheme.backgroundColor)
         binding.webView.setBackgroundColor(currentTheme.backgroundColor)
         binding.webView.visibility = View.VISIBLE
+        readAloudLanguage = ReadAloudText.languageTag(doc.plainText.take(LANGUAGE_SAMPLE_CHARS))
 
         binding.webView.loadDataWithBaseURL(
             "file:///android_asset/",
@@ -359,6 +388,7 @@ class DocxViewerActivity : AppActivity() {
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         updateMenuThemeIcon(menu.findItem(R.id.action_theme))
+        menu.findItem(R.id.action_auto_scroll)?.isChecked = binding.autoScrollBar.visibility == View.VISIBLE
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -386,6 +416,14 @@ class DocxViewerActivity : AppActivity() {
             }
             R.id.action_copy_text -> {
                 copyFullText()
+                return true
+            }
+            R.id.action_read_aloud -> {
+                startReadAloud()
+                return true
+            }
+            R.id.action_auto_scroll -> {
+                if (binding.autoScrollBar.visibility == View.VISIBLE) closeAutoScroll() else openAutoScroll()
                 return true
             }
             R.id.action_print -> {
@@ -704,7 +742,286 @@ class DocxViewerActivity : AppActivity() {
         }
     }
 
+    // --- Reading aloud ---
+
+    private fun setupReadAloudBar() {
+        val bar = binding.readAloudBar
+        bar.readAloudPlayPause.setOnClickListener { toggleReadAloud() }
+        bar.readAloudPrevious.setOnClickListener { moveReadAloud(-1) }
+        bar.readAloudNext.setOnClickListener { moveReadAloud(1) }
+        bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(ReadAloudPlayer.savedRate(this))
+        bar.readAloudSpeed.setOnClickListener {
+            val player = readAloud ?: return@setOnClickListener
+            val rate = ReadAloudPlayer.nextRate(player.rate)
+            player.changeRate(rate)
+            ReadAloudPlayer.save(this, rate, player.enginePackage)
+            bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(rate)
+        }
+        bar.readAloudEngine.setOnClickListener { showEngineDialog() }
+        bar.readAloudClose.setOnClickListener { closeReadAloud() }
+    }
+
+    private fun startReadAloud() {
+        if (currentDocument == null) return
+        closeAutoScroll()
+        if (binding.readAloudBar.root.visibility == View.VISIBLE) {
+            if (!readAloudPlaying) toggleReadAloud()
+            return
+        }
+        binding.readAloudBar.root.visibility = View.VISIBLE
+        updateBottomInsets()
+        if (readAloud == null) {
+            readAloud = ReadAloudPlayer(
+                this, ReadAloudPlayer.savedEngine(this), ReadAloudPlayer.savedRate(this), readAloudCallback
+            )
+        }
+        binding.webView.evaluateJavascript(READ_ALOUD_JS) { countJson ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            readAloudCount = countJson?.toIntOrNull() ?: 0
+            if (readAloudCount <= 0) {
+                Toast.makeText(this, R.string.docx_error_empty, Toast.LENGTH_SHORT).show()
+                closeReadAloud()
+                return@evaluateJavascript
+            }
+            // From the first paragraph on screen.
+            binding.webView.evaluateJavascript("window.__omTts.first()") { firstJson ->
+                if (isFinishing || isDestroyed) return@evaluateJavascript
+                readAloudPlaying = true
+                updateReadAloudUi()
+                speakParagraph(firstJson?.toIntOrNull() ?: 0)
+            }
+        }
+    }
+
+    private val readAloudCallback = object : ReadAloudPlayer.Callback {
+        override fun onReadAloudReady() {
+            if (readAloudPlaying) readAloud?.resume()
+        }
+
+        override fun onReadAloudUnavailable() {
+            Toast.makeText(this@DocxViewerActivity, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
+            readAloudPlaying = false
+            updateReadAloudUi()
+        }
+
+        override fun onReadAloudUnitDone(unit: Int) {
+            if (readAloudPlaying && unit == readAloudParagraph) speakParagraph(unit + 1)
+        }
+    }
+
+    /** Highlights paragraph [index], brings it on screen and, while playing, speaks it. */
+    private fun speakParagraph(index: Int) {
+        if (index >= readAloudCount) {
+            readAloudPlaying = false
+            readAloud?.stop()
+            updateReadAloudUi()
+            Toast.makeText(this, R.string.om_tts_finished, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val target = index.coerceAtLeast(0)
+        readAloudParagraph = target
+        updateReadAloudUi()
+        binding.webView.evaluateJavascript("window.__omTts.go($target)") { textJson ->
+            if (isFinishing || isDestroyed || target != readAloudParagraph) return@evaluateJavascript
+            val text = parseJsString(textJson)
+            val player = readAloud ?: return@evaluateJavascript
+            if (!readAloudPlaying) {
+                player.stop()
+                return@evaluateJavascript
+            }
+            player.speak(target, ReadAloudText.chunks(text), 0, readAloudLanguage)
+        }
+    }
+
+    private fun toggleReadAloud() {
+        val player = readAloud ?: return
+        if (readAloudPlaying) {
+            readAloudPlaying = false
+            player.pause()
+        } else {
+            readAloudPlaying = true
+            if (player.unit == readAloudParagraph) player.resume() else speakParagraph(readAloudParagraph)
+        }
+        updateReadAloudUi()
+    }
+
+    private fun moveReadAloud(delta: Int) {
+        if (readAloudCount <= 0) return
+        val target = (readAloudParagraph + delta).coerceIn(0, readAloudCount - 1)
+        if (!readAloudPlaying) readAloud?.stop()
+        speakParagraph(target)
+    }
+
+    private fun closeReadAloud() {
+        readAloudPlaying = false
+        readAloud?.stop()
+        binding.readAloudBar.root.visibility = View.GONE
+        updateBottomInsets()
+        binding.webView.evaluateJavascript("window.__omTts && window.__omTts.clear()", null)
+    }
+
+    private fun updateReadAloudUi() {
+        val bar = binding.readAloudBar
+        bar.readAloudPlayPause.setImageResource(
+            if (readAloudPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp
+        )
+        bar.readAloudPlayPause.contentDescription = getString(
+            if (readAloudPlaying) R.string.om_video_pip_pause else R.string.om_video_pip_play
+        )
+        bar.readAloudStatus.text = if (readAloudCount > 0) {
+            getString(R.string.om_tts_paragraph_format, readAloudParagraph + 1, readAloudCount)
+        } else {
+            ""
+        }
+    }
+
+    private fun showEngineDialog() {
+        val player = readAloud ?: return
+        val engines = player.engines()
+        if (engines.isEmpty()) {
+            Toast.makeText(this, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
+            return
+        }
+        val current = player.currentEngine()
+        val checked = engines.indexOfFirst { it.first == current }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_tts_engine)
+            .setSingleChoiceItems(engines.map { it.second }.toTypedArray(), checked) { dialog, which ->
+                val pkg = engines[which].first
+                player.changeEngine(pkg)
+                ReadAloudPlayer.save(this, player.rate, pkg)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun parseJsString(json: String?): String =
+        runCatching { JSONTokener(json ?: "null").nextValue() as? String }.getOrNull().orEmpty()
+
+    // --- Auto-scroll ---
+
+    private fun setupAutoScrollBar() {
+        binding.autoScrollSlower.setOnClickListener { changeAutoScrollLevel(-1) }
+        binding.autoScrollFaster.setOnClickListener { changeAutoScrollLevel(1) }
+        binding.autoScrollPlayPause.setOnClickListener {
+            if (autoScrollRunning) stopAutoScroll() else startAutoScroll()
+        }
+        binding.autoScrollClose.setOnClickListener { closeAutoScroll() }
+        updateAutoScrollUi()
+        // A finger on the page holds the scrolling; it goes on a moment after letting go (a fling).
+        binding.webView.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> autoScrollTouching = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    autoScrollTouching = false
+                    autoScrollHeldUntil = System.nanoTime() + AUTO_SCROLL_HOLD_NANOS
+                }
+            }
+            false
+        }
+    }
+
+    private fun openAutoScroll() {
+        if (currentDocument == null) return
+        if (binding.readAloudBar.root.visibility == View.VISIBLE) closeReadAloud()
+        binding.autoScrollBar.visibility = View.VISIBLE
+        updateBottomInsets()
+        startAutoScroll()
+        invalidateOptionsMenu()
+    }
+
+    private fun closeAutoScroll() {
+        if (binding.autoScrollBar.visibility != View.VISIBLE) return
+        stopAutoScroll()
+        binding.autoScrollBar.visibility = View.GONE
+        updateBottomInsets()
+        invalidateOptionsMenu()
+    }
+
+    private fun startAutoScroll() {
+        if (autoScrollRunning) return
+        autoScrollRunning = true
+        autoScrollLastFrame = 0L
+        autoScrollCarry = 0f
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        Choreographer.getInstance().postFrameCallback(autoScrollFrame)
+        updateAutoScrollUi()
+    }
+
+    private fun stopAutoScroll() {
+        autoScrollRunning = false
+        Choreographer.getInstance().removeFrameCallback(autoScrollFrame)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        updateAutoScrollUi()
+    }
+
+    private val autoScrollFrame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!autoScrollRunning) return
+            val last = autoScrollLastFrame
+            autoScrollLastFrame = frameTimeNanos
+            val held = autoScrollTouching || System.nanoTime() < autoScrollHeldUntil
+            if (last != 0L && !held) {
+                val webView = binding.webView
+                if (!webView.canScrollVertically(1)) {
+                    stopAutoScroll()
+                    Toast.makeText(this@DocxViewerActivity, R.string.om_docx_auto_scroll_end, Toast.LENGTH_SHORT)
+                        .show()
+                    return
+                }
+                val seconds = ((frameTimeNanos - last) / 1_000_000_000f).coerceAtMost(0.1f)
+                autoScrollCarry += AUTO_SCROLL_DP_PER_SECOND[autoScrollLevel - 1] *
+                    resources.displayMetrics.density * seconds
+                val pixels = autoScrollCarry.toInt()
+                if (pixels > 0) {
+                    autoScrollCarry -= pixels
+                    webView.scrollBy(0, pixels)
+                }
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun changeAutoScrollLevel(delta: Int) {
+        autoScrollLevel = (autoScrollLevel + delta).coerceIn(1, AUTO_SCROLL_DP_PER_SECOND.size)
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_AUTO_SCROLL_LEVEL, autoScrollLevel)
+            .apply()
+        updateAutoScrollUi()
+    }
+
+    private fun updateAutoScrollUi() {
+        binding.autoScrollSpeed.text = autoScrollLevel.toString()
+        binding.autoScrollSpeed.contentDescription =
+            getString(R.string.om_docx_auto_scroll_speed_format, autoScrollLevel)
+        binding.autoScrollSlower.isEnabled = autoScrollLevel > 1
+        binding.autoScrollSlower.alpha = if (autoScrollLevel > 1) 1f else 0.4f
+        binding.autoScrollFaster.isEnabled = autoScrollLevel < AUTO_SCROLL_DP_PER_SECOND.size
+        binding.autoScrollFaster.alpha = if (autoScrollLevel < AUTO_SCROLL_DP_PER_SECOND.size) 1f else 0.4f
+        binding.autoScrollPlayPause.setImageResource(
+            if (autoScrollRunning) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp
+        )
+        binding.autoScrollPlayPause.contentDescription = getString(
+            if (autoScrollRunning) R.string.om_video_pip_pause else R.string.om_video_pip_play
+        )
+    }
+
+    /** The navigation bar's space goes under the bottom bar when one shows, else under the page. */
+    private fun updateBottomInsets() {
+        val barShown = binding.autoScrollBar.visibility == View.VISIBLE ||
+            binding.readAloudBar.root.visibility == View.VISIBLE
+        val bars = binding.bottomBars
+        bars.setPadding(bars.paddingLeft, 0, bars.paddingRight, if (barShown) bottomInset else 0)
+        val web = binding.webView
+        web.setPadding(bars.paddingLeft, 0, bars.paddingRight, if (barShown) 0 else bottomInset)
+    }
+
     override fun onDestroy() {
+        readAloud?.shutdown()
+        readAloud = null
+        autoScrollRunning = false
+        Choreographer.getInstance().removeFrameCallback(autoScrollFrame)
         binding.webView.apply {
             stopLoading()
             (parent as? ViewGroup)?.removeView(this)
@@ -720,6 +1037,85 @@ class DocxViewerActivity : AppActivity() {
         private const val PREFS_NAME = "docx_viewer_prefs"
         private const val KEY_THEME = "reading_theme"
         private const val KEY_TEXT_ZOOM = "text_zoom"
+        private const val KEY_AUTO_SCROLL_LEVEL = "auto_scroll_level"
+
+        private const val LANGUAGE_SAMPLE_CHARS = 20_000
+
+        /** Auto-scroll speeds (dp per second) for levels 1 to 10. */
+        private val AUTO_SCROLL_DP_PER_SECOND = floatArrayOf(8f, 14f, 20f, 28f, 38f, 50f, 65f, 85f, 110f, 140f)
+        private const val DEFAULT_AUTO_SCROLL_LEVEL = 3
+        private const val AUTO_SCROLL_HOLD_NANOS = 1_200_000_000L
+
+        /**
+         * Splits the page into the paragraphs read aloud: text grouped by its nearest block
+         * (paragraph, heading, list item, table cell…), in page order. `go(i)` highlights one,
+         * scrolls it into view and returns its text.
+         */
+        private val READ_ALOUD_JS = """
+(function () {
+  if (window.__omTts) return window.__omTts.list.length;
+  var BLOCK = /^(P|H[1-6]|LI|BLOCKQUOTE|TD|TH|PRE|DT|DD|FIGCAPTION|CAPTION|DIV|SECTION|ARTICLE|BODY|HEADER|FOOTER|ASIDE|TABLE|UL|OL|DL)$/;
+  var WORD = /[0-9A-Za-z\u00C0-\u1FFF\u2070-\u2FFF\u3040-\uFFEF]/;
+  var root = document.querySelector('.doc-paper') || document.body;
+  var style = document.createElement('style');
+  style.textContent = '.om-tts-active{background-color:rgba(124,108,242,.22)!important;border-radius:6px;' +
+    'box-shadow:0 0 0 4px rgba(124,108,242,.22);}';
+  document.head.appendChild(style);
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: function (n) {
+      var name = n.nodeName;
+      return (name === 'SCRIPT' || name === 'STYLE' || name === 'NOSCRIPT')
+        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  var list = [], last = null, node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === 1) {
+      if (node.nodeName === 'BR' && last) last.t += ' ';
+      continue;
+    }
+    var v = node.nodeValue;
+    if (!v) continue;
+    var el = node.parentNode;
+    while (el && el !== root && !BLOCK.test(el.nodeName)) el = el.parentNode;
+    if (!el) el = root;
+    if (last && last.e === el) { last.t += v; continue; }
+    if (!/\S/.test(v)) continue;
+    last = { e: el, t: v };
+    list.push(last);
+  }
+  list = list.filter(function (x) {
+    x.t = x.t.replace(/\s+/g, ' ').trim();
+    return WORD.test(x.t);
+  });
+  var tts = { list: list, cur: -1 };
+  tts.clear = function () {
+    if (tts.cur >= 0 && tts.list[tts.cur]) tts.list[tts.cur].e.classList.remove('om-tts-active');
+    tts.cur = -1;
+  };
+  tts.first = function () {
+    for (var i = 0; i < tts.list.length; i++) {
+      if (tts.list[i].e.getBoundingClientRect().bottom > 0) return i;
+    }
+    return 0;
+  };
+  tts.go = function (i) {
+    var item = tts.list[i];
+    if (!item) return null;
+    tts.clear();
+    tts.cur = i;
+    item.e.classList.add('om-tts-active');
+    var r = item.e.getBoundingClientRect(), h = window.innerHeight;
+    if (r.top < h * 0.08 || r.bottom > h * 0.85) {
+      var top = r.height > h * 0.6 ? r.top - h * 0.08 : r.top - h * 0.3;
+      window.scrollTo({ top: window.pageYOffset + top, behavior: 'smooth' });
+    }
+    return item.t;
+  };
+  window.__omTts = tts;
+  return list.length;
+})();
+""".trimIndent()
 
         fun start(context: Context, path: Path) {
             val intent = Intent(context, DocxViewerActivity::class.java).apply {

@@ -30,6 +30,17 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_read_aloud"
+        android:title="@string/om_tts_read_aloud"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_auto_scroll"
+        android:checkable="true"
+        android:title="@string/om_docx_auto_scroll"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_print"
         android:icon="@drawable/ic_print_24dp"
         android:title="@string/docx_menu_print"

@@ -92,4 +92,12 @@
             android:layout_marginTop="16dp"
             android:text="@string/file_item_action_open_with" />
     </LinearLayout>
+
+    <include
+        android:id="@+id/readAloudBar"
+        layout="@layout/read_aloud_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:visibility="gone" />
 </FrameLayout>

@@ -28,6 +28,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_read_aloud"
+        android:orderInCategory="25"
+        android:title="@string/om_tts_read_aloud"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_view_mode"
         android:orderInCategory="30"
         android:title="@string/pdf_menu_view_mode"

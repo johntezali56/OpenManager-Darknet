@@ -44,6 +44,7 @@ import com.google.android.material.textfield.TextInputEditText
 import java8.nio.file.Path
 import java8.nio.file.Paths
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
@@ -63,6 +64,8 @@ import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.mediumAnimTime
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.withChooser
+import me.zhanghai.android.files.viewer.tts.ReadAloudPlayer
+import me.zhanghai.android.files.viewer.tts.ReadAloudText
 import me.zhanghai.android.systemuihelper.SystemUiHelper
 import java.io.File
 import java.io.FileOutputStream
@@ -95,6 +98,15 @@ class PdfViewerActivity : AppActivity() {
     private val badgeHandler = Handler(Looper.getMainLooper())
     private var hideBadgeRunnable: Runnable? = null
 
+    // Reading aloud page by page (a868): the text PdfTextExtractor finds on each page.
+    private var readAloud: ReadAloudPlayer? = null
+    private var readAloudPlaying = false
+    private var readAloudPage = 0
+    private var readAloudJob: Job? = null
+    private var readAloudSpokeText = false
+    private var readAloudLanguage: String? = null
+    private var readAloudLanguageKnown = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -125,6 +137,7 @@ class PdfViewerActivity : AppActivity() {
         }
 
         binding.btnOpenExternal.setOnClickListener { openExternal() }
+        setupReadAloudBar()
         if (BuildConfig.DEBUG) {
             androidx.core.content.ContextCompat.registerReceiver(
                 this, demoGestureReceiver,
@@ -160,8 +173,12 @@ class PdfViewerActivity : AppActivity() {
             val navBarHeight = navBars.bottom
             val leftInset = maxOf(navBars.left, cutouts.left)
             val rightInset = maxOf(navBars.right, cutouts.right)
+            val barPadding = (12 * resources.displayMetrics.density).toInt()
 
             binding.appBarLayout.setPadding(leftInset, statusBarHeight, rightInset, 0)
+            binding.readAloudBar.root.setPadding(
+                leftInset + barPadding, barPadding / 2, rightInset + barPadding, navBarHeight + barPadding
+            )
 
             // Tall enough for the title and the page subtitle (44 dp cut the subtitle in half).
             val actionBarHeight = (56 * resources.displayMetrics.density).toInt()
@@ -558,6 +575,10 @@ class PdfViewerActivity : AppActivity() {
                 showCopyPageTextDialog()
                 return true
             }
+            R.id.action_read_aloud -> {
+                startReadAloud()
+                return true
+            }
             R.id.action_jump_page -> {
                 showJumpToPageDialog()
                 return true
@@ -918,6 +939,180 @@ class PdfViewerActivity : AppActivity() {
         )
     )
 
+    // --- Reading aloud ---
+
+    private fun setupReadAloudBar() {
+        val bar = binding.readAloudBar
+        bar.readAloudPlayPause.setOnClickListener { toggleReadAloud() }
+        bar.readAloudPrevious.setOnClickListener { moveReadAloud(-1) }
+        bar.readAloudNext.setOnClickListener { moveReadAloud(1) }
+        bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(ReadAloudPlayer.savedRate(this))
+        bar.readAloudSpeed.setOnClickListener {
+            val player = readAloud ?: return@setOnClickListener
+            val rate = ReadAloudPlayer.nextRate(player.rate)
+            player.changeRate(rate)
+            ReadAloudPlayer.save(this, rate, player.enginePackage)
+            bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(rate)
+        }
+        bar.readAloudEngine.setOnClickListener { showEngineDialog() }
+        bar.readAloudClose.setOnClickListener { closeReadAloud() }
+    }
+
+    private fun startReadAloud() {
+        if (pdfEngine == null || totalPages <= 0) return
+        if (readAloud == null) {
+            readAloud = ReadAloudPlayer(
+                this, ReadAloudPlayer.savedEngine(this), ReadAloudPlayer.savedRate(this), readAloudCallback
+            )
+        }
+        binding.readAloudBar.root.visibility = View.VISIBLE
+        if (readAloudPlaying) return
+        readAloudPlaying = true
+        readAloudSpokeText = false
+        readAloudPage = currentPage - 1
+        updateReadAloudUi()
+        speakPage(currentPage - 1, 1)
+    }
+
+    private val readAloudCallback = object : ReadAloudPlayer.Callback {
+        override fun onReadAloudReady() {
+            if (readAloudPlaying) readAloud?.resume()
+        }
+
+        override fun onReadAloudUnavailable() {
+            Toast.makeText(this@PdfViewerActivity, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
+            readAloudPlaying = false
+            updateReadAloudUi()
+        }
+
+        override fun onReadAloudUnitDone(unit: Int) {
+            if (readAloudPlaying && unit == readAloudPage) speakPage(unit + 1, 1)
+        }
+    }
+
+    /**
+     * Shows page [index] and, while playing, speaks its text. Pages without text (scans) are
+     * skipped in [direction]; a PDF without any is only images, which is said once.
+     */
+    private fun speakPage(index: Int, direction: Int) {
+        val engine = pdfEngine ?: return
+        readAloudJob?.cancel()
+        readAloudJob = lifecycleScope.launch {
+            var page = index
+            var paragraphs: List<String> = emptyList()
+            var checked = 0
+            while (page in 0 until totalPages && checked < MAX_EMPTY_PAGES) {
+                val text = withContext(Dispatchers.IO) { engine.extractPageText(page) }
+                paragraphs = ReadAloudText.paragraphs(text)
+                if (paragraphs.isNotEmpty()) break
+                page += direction
+                checked++
+            }
+            if (!isUiAlive) return@launch
+            if (paragraphs.isEmpty()) {
+                readAloudPlaying = false
+                readAloud?.stop()
+                updateReadAloudUi()
+                val atEnd = readAloudSpokeText && (page >= totalPages || page < 0)
+                Toast.makeText(
+                    this@PdfViewerActivity,
+                    if (atEnd) R.string.om_tts_finished else R.string.om_tts_pdf_no_text,
+                    Toast.LENGTH_LONG
+                ).show()
+                return@launch
+            }
+            readAloudPage = page
+            if (currentPage != page + 1) jumpToPage(page + 1)
+            updateReadAloudUi()
+            val player = readAloud ?: return@launch
+            if (!readAloudPlaying) {
+                player.stop()
+                return@launch
+            }
+            if (!readAloudLanguageKnown) {
+                readAloudLanguage = ReadAloudText.languageTag(paragraphs.joinToString(" "))
+                readAloudLanguageKnown = true
+            }
+            readAloudSpokeText = true
+            player.speak(page, paragraphs.flatMap { ReadAloudText.chunks(it) }, 0, readAloudLanguage)
+        }
+    }
+
+    private fun toggleReadAloud() {
+        val player = readAloud ?: return
+        if (readAloudPlaying) {
+            readAloudPlaying = false
+            readAloudJob?.cancel()
+            player.pause()
+        } else {
+            readAloudPlaying = true
+            // Scrolled to another page meanwhile: read from the one on screen.
+            if (player.unit == readAloudPage && currentPage == readAloudPage + 1) {
+                player.resume()
+            } else {
+                speakPage(currentPage - 1, 1)
+            }
+        }
+        updateReadAloudUi()
+    }
+
+    private fun moveReadAloud(delta: Int) {
+        if (totalPages <= 0) return
+        val base = if (readAloudPlaying) readAloudPage else currentPage - 1
+        val target = (base + delta).coerceIn(0, totalPages - 1)
+        if (readAloudPlaying) {
+            speakPage(target, delta)
+        } else {
+            readAloud?.stop()
+            readAloudPage = target
+            jumpToPage(target + 1)
+            updateReadAloudUi()
+        }
+    }
+
+    private fun closeReadAloud() {
+        readAloudPlaying = false
+        readAloudJob?.cancel()
+        readAloud?.stop()
+        binding.readAloudBar.root.visibility = View.GONE
+    }
+
+    private fun updateReadAloudUi() {
+        val bar = binding.readAloudBar
+        bar.readAloudPlayPause.setImageResource(
+            if (readAloudPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp
+        )
+        bar.readAloudPlayPause.contentDescription = getString(
+            if (readAloudPlaying) R.string.om_video_pip_pause else R.string.om_video_pip_play
+        )
+        bar.readAloudStatus.text = if (totalPages > 0) {
+            getString(R.string.pdf_page_indicator_format, readAloudPage + 1, totalPages)
+        } else {
+            ""
+        }
+    }
+
+    private fun showEngineDialog() {
+        val player = readAloud ?: return
+        val engines = player.engines()
+        if (engines.isEmpty()) {
+            Toast.makeText(this, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
+            return
+        }
+        val current = player.currentEngine()
+        val checked = engines.indexOfFirst { it.first == current }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_tts_engine)
+            .setSingleChoiceItems(engines.map { it.second }.toTypedArray(), checked) { dialog, which ->
+                val pkg = engines[which].first
+                player.changeEngine(pkg)
+                ReadAloudPlayer.save(this, player.rate, pkg)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // The new page sizes come from the list's layout listener once it has its new width.
@@ -927,6 +1122,9 @@ class PdfViewerActivity : AppActivity() {
         super.onDestroy()
         if (BuildConfig.DEBUG) runCatching { unregisterReceiver(demoGestureReceiver) }
         hideBadgeRunnable?.let { badgeHandler.removeCallbacks(it) }
+        readAloudJob?.cancel()
+        readAloud?.shutdown()
+        readAloud = null
         try {
             pdfEngine?.close()
         } catch (e: Exception) {
@@ -943,6 +1141,9 @@ class PdfViewerActivity : AppActivity() {
         private const val PREFS_NAME = "pdf_viewer_prefs"
         private const val KEY_THEME = "reading_theme"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
+
+        /** Pages without text skipped in a row before the PDF is taken for scanned images. */
+        private const val MAX_EMPTY_PAGES = 30
 
         fun start(context: Context, path: Path) {
             val intent = Intent(context, PdfViewerActivity::class.java).apply {
