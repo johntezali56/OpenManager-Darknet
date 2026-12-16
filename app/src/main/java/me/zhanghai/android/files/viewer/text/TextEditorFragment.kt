@@ -471,7 +471,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 currentLanguage,
                 currentTheme,
                 highlighting,
-                TextEditorSettings.isAutoClosePairs(ctx)
+                TextEditorSettings.isAutoClosePairs(ctx),
+                autoComplete = !PerformanceModeManager.isEnabled
             )
         )
         logColors(ctx, length)

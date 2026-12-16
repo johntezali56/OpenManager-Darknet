@@ -8,9 +8,13 @@ package me.zhanghai.android.files.viewer.text
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.analysis.AnalyzeManager
 import io.github.rosemoe.sora.lang.analysis.SimpleAnalyzeManager
+import io.github.rosemoe.sora.lang.completion.CompletionItem
+import io.github.rosemoe.sora.lang.completion.CompletionPublisher
+import io.github.rosemoe.sora.lang.completion.SimpleCompletionItem
 import io.github.rosemoe.sora.lang.styling.MappedSpans
 import io.github.rosemoe.sora.lang.styling.Styles
 import io.github.rosemoe.sora.lang.styling.TextStyle
+import io.github.rosemoe.sora.text.CharPosition
 import io.github.rosemoe.sora.text.ContentReference
 import io.github.rosemoe.sora.widget.SymbolPairMatch
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
@@ -23,7 +27,9 @@ class OmCodeLanguage(
     private val language: SyntaxLanguage,
     private val theme: EditorTheme,
     private val highlighting: Boolean,
-    private val autoClosePairs: Boolean
+    private val autoClosePairs: Boolean,
+    /** Suggestions while typing (XML, Smali); off in performance mode. */
+    private val autoComplete: Boolean = true
 ) : EmptyLanguage() {
 
     private val analyzer = Analyzer()
@@ -49,6 +55,47 @@ class OmCodeLanguage(
 
     override fun destroy() {
         analyzer.destroy()
+    }
+
+    /**
+     * MT-style suggestions (ag14379030653050290, a875): runs on the editor's completion thread.
+     * Lines over HUGE_LINE_CHARS are never read: nothing is suggested there.
+     */
+    override fun requireAutoComplete(
+        content: ContentReference,
+        position: CharPosition,
+        publisher: CompletionPublisher,
+        extraArguments: android.os.Bundle
+    ) {
+        if (!autoComplete || !OmCompletionProvider.supports(language)) return
+        val line = position.line
+        if (line < 0 || line >= content.lineCount) return
+        if (content.getColumnCount(line) > FastSyntaxScanner.HUGE_LINE_CHARS) return
+        val column = position.column.coerceIn(0, content.getColumnCount(line))
+        val before = StringBuilder()
+        if (language == SyntaxLanguage.XML) {
+            // The tag may have started a few lines above: its attributes are often one per line.
+            var first = line
+            var chars = column
+            while (first > 0 && line - first < MAX_CONTEXT_LINES) {
+                val count = content.getColumnCount(first - 1)
+                if (count > FastSyntaxScanner.HUGE_LINE_CHARS ||
+                    chars + count > OmCompletionProvider.MAX_CONTEXT_CHARS) break
+                first--
+                chars += count + 1
+            }
+            for (l in first until line) {
+                before.append(content.getLine(l)).append('\n')
+            }
+        }
+        before.append(content.getLine(line), 0, column)
+        val suggestions = OmCompletionProvider.suggest(before, language)
+        if (suggestions.isEmpty()) return
+        val items = ArrayList<CompletionItem>(suggestions.size)
+        for (s in suggestions) {
+            items += SimpleCompletionItem(s.label, s.detail, s.prefixLength, s.commit)
+        }
+        publisher.addItems(items)
     }
 
     private inner class Analyzer : SimpleAnalyzeManager<Unit>() {
@@ -194,6 +241,7 @@ class OmCodeLanguage(
 
     companion object {
         const val INDENT = 4
+        private const val MAX_CONTEXT_LINES = 40
         private val PAIRS = SymbolPairMatch.DefaultSymbolPairs()
     }
 }
