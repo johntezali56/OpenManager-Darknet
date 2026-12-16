@@ -134,7 +134,7 @@ class ArchiveTransferAndShareTest {
                 "resources.arsc" to "ARSC",
                 "classes.dex" to "DEX",
                 "lib/arm64-v8a/libnative.so" to "ELF_DATA",
-                "assets/patch.bin" to "PATCH"
+                "patch.bin" to "PATCH"
             ),
             contents(dstApk)
         )

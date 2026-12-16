@@ -19,6 +19,7 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 
 /**
  * Saves a file edited inside a ZIP-family archive (APK, ZIP, JAR, AAR) back into it, as MT
@@ -221,61 +222,66 @@ object ArchiveWriteBack {
         }
         val isApk = archive.extension.equals("apk", true)
         val entries = entryNamesFor(targetDir, sources)
-        val module = ApkModule.loadApkFile(archive)
-        val copies = mutableListOf<File>()
-        val temp = try {
-            File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
-        } catch (_: IOException) {
-            File.createTempFile("archive_", ".om-tmp", context.cacheDir)
-        }
-        try {
-            val map = module.zipEntryMap
-            for ((src, name) in entries) {
-                if (name.endsWith("/")) {
-                    val dirSource = ByteInputSource(ByteArray(0), name).apply { method = ZipEntry.STORED }
-                    map.add(dirSource)
-                    continue
-                }
-                // A readable local file is read in place while writing; anything else (root only,
-                // another archive, a server) is copied to the cache first.
-                val local = (src as? LinuxPath)?.toFile()?.takeIf { it.isFile && it.canRead() }
-                val file = local ?: File.createTempFile("add_", ".om-tmp", context.cacheDir).also { copy ->
-                    copies += copy
-                    Files.newInputStream(src).use { input -> copy.outputStream().use { input.copyTo(it) } }
-                }
-                val old = map.getInputSource(name)
-                val source = FileInputSource(file, name)
-                source.method = old?.method ?: methodFor(name, isApk)
-                map.add(source)
+        val fileEntries = entries.filterNot { it.second.endsWith("/") }
+        val emptyDirNames = entries.filter { it.second.endsWith("/") }.map { it.second }
+        if (fileEntries.isNotEmpty()) {
+            val module = ApkModule.loadApkFile(archive)
+            val copies = mutableListOf<File>()
+            val temp = try {
+                File.createTempFile(".${archive.name}.", ".om-tmp", archive.parentFile)
+            } catch (_: IOException) {
+                File.createTempFile("archive_", ".om-tmp", context.cacheDir)
             }
-            if (isApk) runCatching { module.setApkSignatureBlock(null) }
-            module.createApkFileWriter(temp).use { writer ->
-                writer.zipAligner = if (isApk) {
-                    ZipAligner.apkAligner().apply {
-                        clearFileAlignment()
-                        setDefaultAlignment(4)
-                        setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
+            try {
+                val map = module.zipEntryMap
+                for ((src, name) in fileEntries) {
+                    // A readable local file is read in place while writing; anything else (root only,
+                    // another archive, a server) is copied to the cache first.
+                    val local = (src as? LinuxPath)?.toFile()?.takeIf { it.isFile && it.canRead() }
+                    val file = local ?: File.createTempFile("add_", ".om-tmp", context.cacheDir).also { copy ->
+                        copies += copy
+                        Files.newInputStream(src).use { input -> copy.outputStream().use { input.copyTo(it) } }
                     }
-                } else {
-                    ZipAligner.noAlignment()
+                    val old = map.getInputSource(name)
+                    val source = FileInputSource(file, name)
+                    source.method = old?.method ?: methodFor(name, isApk)
+                    map.add(source)
                 }
-                writer.write()
+                if (isApk) runCatching { module.setApkSignatureBlock(null) }
+                module.createApkFileWriter(temp).use { writer ->
+                    writer.zipAligner = if (isApk) {
+                        ZipAligner.apkAligner().apply {
+                            clearFileAlignment()
+                            setDefaultAlignment(4)
+                            setFileAlignment(ZipAligner.PREDICATE_NATIVE_LIBS, 16384)
+                        }
+                    } else {
+                        ZipAligner.noAlignment()
+                    }
+                    writer.write()
+                }
+            } catch (t: Throwable) {
+                temp.delete()
+                throw if (t is IOException) t else IOException(t.message ?: t.javaClass.simpleName, t)
+            } finally {
+                runCatching { module.close() }
+                for (copy in copies) copy.delete()
             }
-        } catch (t: Throwable) {
-            temp.delete()
-            throw if (t is IOException) t else IOException(t.message ?: t.javaClass.simpleName, t)
-        } finally {
-            runCatching { module.close() }
-            for (copy in copies) copy.delete()
-        }
-        if (temp.parentFile == archive.parentFile) {
-            if (!temp.renameTo(archive)) {
+            if (temp.parentFile == archive.parentFile) {
+                if (!temp.renameTo(archive)) {
+                    temp.copyTo(archive, overwrite = true)
+                    temp.delete()
+                }
+            } else {
                 temp.copyTo(archive, overwrite = true)
                 temp.delete()
             }
-        } else {
-            temp.copyTo(archive, overwrite = true)
-            temp.delete()
+        }
+        for (dirName in emptyDirNames) {
+            try {
+                ZipEntryAppender.add(archive, dirName, ByteArray(0), context.cacheDir)
+            } catch (_: java8.nio.file.FileAlreadyExistsException) {
+            }
         }
         runCatching { targetDir.archiveRefresh() }
         return AddResult(archive, entries.map { it.second }, isApk)
@@ -308,15 +314,14 @@ object ArchiveWriteBack {
         val staged = LinkedHashMap<String, StagedEntry>()
         val temps = mutableListOf<File>()
         try {
-            val sourceModule = ApkModule.loadApkFile(sourceArchive)
-            try {
-                val allInputs = sourceModule.zipEntryMap.listInputSources()
+            ZipFile(sourceArchive).use { zip ->
+                val allZipEntries = zip.entries().asSequence().toList()
                 for (rawEntry in sourceEntries) {
                     val bare = rawEntry.trim('/')
                     if (bare.isEmpty()) throw IOException("the archive root cannot be transferred")
                     val baseName = bare.substringAfterLast('/')
-                    for (input in allInputs) {
-                        val alias = input.alias
+                    for (entry in allZipEntries) {
+                        val alias = entry.name
                         val destAlias = when {
                             alias == bare -> targetPrefix + baseName
                             alias == "$bare/" -> "$targetPrefix$baseName/"
@@ -324,29 +329,32 @@ object ArchiveWriteBack {
                             else -> null
                         } ?: continue
                         if (destAlias in staged) continue
-                        if (destAlias.endsWith("/")) {
-                            staged[destAlias] = StagedEntry(destAlias, null, ZipEntry.STORED)
+                        if (entry.isDirectory || destAlias.endsWith("/")) {
+                            val dirAlias = if (destAlias.endsWith("/")) destAlias else "$destAlias/"
+                            staged[dirAlias] = StagedEntry(dirAlias, null, ZipEntry.STORED)
                         } else {
                             val tmp = File.createTempFile("xfer_", ".om-tmp", tempDir).also { temps += it }
-                            input.openStream().use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
-                            staged[destAlias] = StagedEntry(destAlias, tmp, input.method)
+                            zip.getInputStream(entry).use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
+                            val method = if (entry.method == ZipEntry.STORED) ZipEntry.STORED else ZipEntry.DEFLATED
+                            staged[destAlias] = StagedEntry(destAlias, tmp, method)
                         }
                     }
                 }
-            } finally {
-                runCatching { sourceModule.close() }
             }
 
             if (staged.isEmpty()) throw java8.nio.file.NoSuchFileException(sourceEntries.first())
 
-            val writtenNames = staged.keys.toList()
-            rewrite(targetArchive, tempDir) { map ->
-                for (item in staged.values) {
-                    if (item.tempFile == null) {
-                        map.add(ByteInputSource(ByteArray(0), item.destAlias).apply { method = ZipEntry.STORED })
-                    } else {
+            val fileItems = staged.values.filter { it.tempFile != null }
+            val emptyDirs = staged.values
+                .filter { it.tempFile == null }
+                .map { it.destAlias }
+                .filter { dir -> fileItems.none { it.destAlias.startsWith(dir) } }
+
+            if (fileItems.isNotEmpty()) {
+                rewrite(targetArchive, tempDir) { map ->
+                    for (item in fileItems) {
                         val old = map.getInputSource(item.destAlias)
-                        val src = FileInputSource(item.tempFile, item.destAlias)
+                        val src = FileInputSource(item.tempFile!!, item.destAlias)
                         src.method = old?.method ?: if (targetIsApk && methodFor(item.destAlias, true) == ZipEntry.STORED) {
                             ZipEntry.STORED
                         } else {
@@ -356,12 +364,24 @@ object ArchiveWriteBack {
                     }
                 }
             }
+            for (dirAlias in emptyDirs) {
+                try {
+                    ZipEntryAppender.add(targetArchive, dirAlias, ByteArray(0), tempDir)
+                } catch (_: java8.nio.file.FileAlreadyExistsException) {
+                }
+            }
 
             val removedNames = if (move) {
-                deleteIn(sourceArchive, sourceEntries, tempDir)
+                if (fileItems.isNotEmpty()) {
+                    deleteIn(sourceArchive, sourceEntries, tempDir)
+                } else {
+                    rewrite(sourceArchive, tempDir) {}
+                    emptyDirs
+                }
             } else {
                 emptyList()
             }
+            val writtenNames = fileItems.map { it.destAlias } + emptyDirs
             return TransferResult(
                 targetArchive = targetArchive,
                 targetNames = writtenNames,
