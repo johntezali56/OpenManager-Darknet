@@ -77,7 +77,10 @@ class OmCodeLanguage(
                 // Too large to color at once (a big source file, a part of a file opened in parts,
                 // which is always past the limit): colored a part at a time as it is drawn. It
                 // used to stay plain, the whole file in the text color.
-                val starts = FastSyntaxScanner.safeLineStarts(text, language, ChunkedSpans.PART_CHARS)
+                // Huge lines read as spaces: the cuts are not searched for inside them.
+                val huge = FastSyntaxScanner.hugeLineRanges(text)
+                val scanText = if (huge.isEmpty()) text else FastSyntaxScanner.HugeLineMask(text, huge)
+                val starts = FastSyntaxScanner.safeLineStarts(scanText, language, ChunkedSpans.PART_CHARS)
                 if (delegate.isCancelled) return null
                 val doc = document
                 debugLog(-starts.size, text.length)
@@ -86,7 +89,10 @@ class OmCodeLanguage(
                     false
                 )
             }
-            val tokens = FastSyntaxScanner.scan(text, language, theme)
+            // A line over HUGE_LINE_CHARS (inline base64, a minified script in an HTML page) stays
+            // in the text color; every other line is colored (a861: one such line left the whole
+            // file plain).
+            val tokens = FastSyntaxScanner.scanSkippingHugeLines(text, language, theme)
             if (delegate.isCancelled) return null
             val sorted = if (isSorted(tokens)) tokens else tokens.sortedBy { it.start }
 

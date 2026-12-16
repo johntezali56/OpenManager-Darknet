@@ -82,15 +82,24 @@ internal class ChunkedSpans(
     private fun scanPart(text: Content, part: Int, first: Int, lineCount: Int): Array<List<Span>>? {
         val end = (if (part + 1 < chunkStarts.size) chunkStarts[part + 1] else lineCount).coerceIn(first + 1, lineCount)
         val builder = StringBuilder()
+        var hugeLines: BooleanArray? = null
         for (l in first until end) {
             if (l > first) builder.append('\n')
+            // A huge line (inline base64, minified script) is left out and drawn plain: the
+            // lines around it keep their colors (a861).
+            if (text.getColumnCount(l) > FastSyntaxScanner.HUGE_LINE_CHARS) {
+                (hugeLines ?: BooleanArray(end - first).also { hugeLines = it })[l - first] = true
+                continue
+            }
             builder.append(text.getLine(l))
             // A part with no cut for a long way (one huge comment): plain, not a long scan here.
             if (builder.length > MAX_PART_CHARS) return null
         }
         val tokens = FastSyntaxScanner.scanPart(builder, language, theme)
         val sorted = if (tokens.zipWithNext().all { (a, b) -> a.start <= b.start }) tokens else tokens.sortedBy { it.start }
-        return spansPerLine(builder, sorted, end - first)
+        val spans = spansPerLine(builder, sorted, end - first)
+        hugeLines?.let { huge -> for (i in huge.indices) if (huge[i]) spans[i] = plainLine }
+        return spans
     }
 
     /** [tokens] of [text] ([lineCount] lines joined by '\n') as each line's spans. */

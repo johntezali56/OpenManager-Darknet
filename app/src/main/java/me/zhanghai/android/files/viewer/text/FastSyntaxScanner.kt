@@ -187,6 +187,120 @@ object FastSyntaxScanner {
     }
 
     /**
+     * Lines longer than this (an inline base64 image, a minified script inside an HTML page) are
+     * left in the text color: tokenizing them gave one line thousands of spans that the editor
+     * redrew on every scroll. Before, one such line turned off the colors of the whole file (a861).
+     */
+    const val HUGE_LINE_CHARS = 10_000
+
+    /**
+     * The lines of [text] longer than [maxLineChars], as start/end offset pairs (line breaks
+     * excluded), in order. Lines end as the editor counts them: '\n', "\r\n" or a lone '\r'.
+     * Empty when there is none, the usual case; one pass, no copy of the text.
+     */
+    fun hugeLineRanges(text: CharSequence, maxLineChars: Int = HUGE_LINE_CHARS): IntArray {
+        var out = IntArray(0)
+        var size = 0
+        var lineStart = 0
+        val n = text.length
+        var i = 0
+        while (i <= n) {
+            val c = if (i < n) text[i] else '\n'
+            if (c == '\n' || c == '\r') {
+                if (i - lineStart > maxLineChars) {
+                    if (size + 2 > out.size) out = out.copyOf(maxOf(8, out.size * 2))
+                    out[size++] = lineStart
+                    out[size++] = i
+                }
+                if (c == '\r' && i + 1 < n && text[i + 1] == '\n') i++
+                lineStart = i + 1
+            }
+            i++
+        }
+        return out.copyOf(size)
+    }
+
+    /**
+     * [text] with the characters of [ranges] (see [hugeLineRanges]) read as spaces: same length and
+     * line breaks, so token offsets stay those of [text], but the scanner skips a huge line as
+     * whitespace instead of tokenizing it.
+     */
+    class HugeLineMask(private val text: CharSequence, private val ranges: IntArray) : CharSequence {
+        // The scan reads forward: the range last hit is checked first.
+        private var hint = 0
+
+        override val length: Int get() = text.length
+
+        override fun get(index: Int): Char {
+            if (ranges.isEmpty()) return text[index]
+            var r = hint
+            if (r >= ranges.size || (r > 0 && index < ranges[r - 1])) {
+                // Read backwards past the range before: find the first range ending after index.
+                var lo = 0
+                var hi = ranges.size / 2 - 1
+                while (lo < hi) {
+                    val mid = (lo + hi) ushr 1
+                    if (ranges[mid * 2 + 1] <= index) lo = mid + 1 else hi = mid
+                }
+                r = lo * 2
+            }
+            while (r + 2 < ranges.size && ranges[r + 1] <= index) r += 2
+            hint = r
+            return if (index >= ranges[r] && index < ranges[r + 1]) ' ' else text[index]
+        }
+
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence {
+            val sb = StringBuilder(endIndex - startIndex)
+            for (i in startIndex until endIndex) sb.append(get(i))
+            return sb
+        }
+
+        override fun toString(): String = subSequence(0, length).toString()
+    }
+
+    /**
+     * [tokens] with no part inside [ranges]: a token running into a huge line (a block comment
+     * left open) is cut there and resumes after it, so those lines stay in the text color.
+     */
+    fun withoutRanges(tokens: List<SyntaxToken>, ranges: IntArray): List<SyntaxToken> {
+        if (ranges.isEmpty()) return tokens
+        val out = ArrayList<SyntaxToken>(tokens.size)
+        var r = 0
+        var inOrder = true
+        for (i in 1 until tokens.size) if (tokens[i].start < tokens[i - 1].start) { inOrder = false; break }
+        val sorted = if (inOrder) tokens else tokens.sortedBy { it.start }
+        for (token in sorted) {
+            var start = token.start
+            val end = token.end
+            while (r < ranges.size && ranges[r + 1] <= start) r += 2
+            var k = r
+            while (start < end) {
+                if (k >= ranges.size || end <= ranges[k]) {
+                    out.add(if (start == token.start) token else token.copy(start = start))
+                    break
+                }
+                if (start < ranges[k]) out.add(token.copy(start = start, end = ranges[k]))
+                start = maxOf(start, ranges[k + 1])
+                k += 2
+            }
+        }
+        return out
+    }
+
+    /**
+     * [scanPart] of [text] where lines longer than [maxLineChars] get no tokens and cost no
+     * tokenizing (they read as spaces); every other line is colored as usual.
+     */
+    fun scanSkippingHugeLines(
+        text: CharSequence, language: SyntaxLanguage, theme: EditorTheme = currentTheme,
+        maxLineChars: Int = HUGE_LINE_CHARS
+    ): List<SyntaxToken> {
+        val ranges = hugeLineRanges(text, maxLineChars)
+        if (ranges.isEmpty()) return scanPart(text, language, theme)
+        return withoutRanges(scanPart(HugeLineMask(text, ranges), language, theme), ranges)
+    }
+
+    /**
      * Lines (counted as the editor does: '\n', "\r\n" or a lone '\r' end one) where the scan is
      * between tokens, about every [everyChars] characters, the first being line 0. A document too
      * large to color at once is colored a part at a time from these lines (see ChunkedSpans);

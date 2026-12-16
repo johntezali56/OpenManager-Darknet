@@ -452,7 +452,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         applyLanguage()
     }
 
-    /** The file has a line longer than [HUGE_LINE_CHARS]: shown without coloring. */
+    /**
+     * The file has a line longer than [HUGE_LINE_CHARS]: basic display mode. Only those lines are
+     * left uncolored (OmCodeLanguage skips them); the rest of the file keeps its colors (a861).
+     */
     private var hasHugeLine = false
 
     private fun longestLine(text: CharSequence?): Int = TextEditorViewModel.longestLineOf(text)
@@ -467,7 +470,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             OmCodeLanguage(
                 currentLanguage,
                 currentTheme,
-                highlighting && !hasHugeLine,
+                highlighting,
                 TextEditorSettings.isAutoClosePairs(ctx)
             )
         )
@@ -479,7 +482,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (!me.zhanghai.android.files.BuildConfig.DEBUG || length == 0) return
         val highlighting = TextEditorSettings.isSyntaxHighlighting(ctx)
         // Past the limit the text is colored a part at a time (ChunkedSpans), still in colors.
-        val colored = highlighting && !hasHugeLine && currentLanguage != SyntaxLanguage.PLAIN_TEXT
+        val colored = highlighting && currentLanguage != SyntaxLanguage.PLAIN_TEXT
         val byParts = colored && !FastSyntaxScanner.isWithinHighlightLimit(length, isLive = true)
         android.util.Log.d(
             "OMEditorColors",
@@ -2129,8 +2132,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     val newText = loaded?.text ?: state.data
                     // A line of hundreds of thousands of characters (minified JSON, a238): sora's
                     // basic display mode measures it char by char (the normal mode re-measures the
-                    // rest of the line for every wrapped row, so wrapping never finished), and no
-                    // coloring for this file.
+                    // rest of the line for every wrapped row, so wrapping never finished). Only the
+                    // huge lines themselves go uncolored (a861).
                     val longest = loaded?.longestLine ?: longestLine(newText)
                     val huge = longest > HUGE_LINE_CHARS
                     val basicDisplay = huge || newText.length > 2 * 1024 * 1024
@@ -2899,8 +2902,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Constants are internal for the unit tests (TextEditorHardFilesTest).
         // Above this size word wrap is laid out in the background.
         const val LONG_TEXT_CHARS = 100_000
-        // Lines over 10 KB (minified JSON/JS): no coloring and sora's basic display mode.
-        const val HUGE_LINE_CHARS = 10_000
+        // Lines over 10 KB (minified JSON/JS): sora's basic display mode, and those lines alone
+        // are left uncolored.
+        const val HUGE_LINE_CHARS = FastSyntaxScanner.HUGE_LINE_CHARS
         // Single lines longer than this skip word wrap to keep minified 1-4 MB JSON responsive.
         const val AUTO_DISABLE_WRAP_LINE_CHARS = 64_000
 
