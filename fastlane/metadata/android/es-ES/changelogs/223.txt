@@ -1,0 +1,5 @@
+• Leer en voz alta (TTS) en DOCX/EPUB/FB2 y PDF: párrafo resaltado, velocidad 0.75–2.0× y motor de voz; desplazamiento automático en libros
+• Video: lista de la carpeta con Anterior/Siguiente, aleatorio, rotación por sensor y Seleccionar hacia la lista
+• Editor DEX: buscar en paquete, añadir clase, exportar Smali y renombrar paquete
+• Autocompletado tipo MT para XML/Manifest y Smali
+• Colores en archivos con líneas enormes; regex largas sin fallos

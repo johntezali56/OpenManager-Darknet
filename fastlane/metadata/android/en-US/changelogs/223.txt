@@ -1,0 +1,5 @@
+• Read aloud (TTS) for DOCX/EPUB/FB2 and PDF: highlighted paragraph, speed 0.75–2.0×, engine picker; auto-scroll for books
+• Video player: folder playlist with Previous/Next, shuffle, sensor auto-rotate and Select back to the file list
+• DEX editor package actions: search inside, add class, export Smali, rename with all references
+• MT-style autocomplete for XML/Manifest and Smali
+• Syntax colors kept on files with huge lines; long regex fixed

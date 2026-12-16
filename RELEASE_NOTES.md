@@ -1,3 +1,21 @@
+# OpenManager v3.6.4: Lectura en voz alta (TTS) en libros y PDF, lista de reproducción en el reproductor de video, acciones de paquete en el editor DEX, autocompletado tipo MT y colores en archivos con líneas enormes
+
+### 🔊 Lectura en voz alta y desplazamiento automático
+- **TTS en DOCX/EPUB/FB2/MHTML:** nueva opción *Leer en voz alta* con barra inferior (Reproducir/Pausa, párrafo anterior/siguiente, velocidad 0.75×–2.0× y selector del motor de voz instalado). El párrafo que se lee se resalta y la página lo sigue; el idioma de la voz se elige según la escritura del texto (cirílico, chino, japonés, coreano…).
+- **TTS en PDF por páginas:** lee el texto de cada página, salta las páginas sin texto y avisa si el PDF solo contiene imágenes.
+- **Desplazamiento automático:** en los libros, con 10 velocidades, pausa mientras tocas la pantalla y se detiene al llegar al final.
+
+### 🎬 Reproductor de video
+- **Lista de reproducción de la carpeta:** botones Anterior/Siguiente, paso automático al siguiente video al terminar, modo aleatorio y orden natural de nombres (`Episodio 2` antes que `Episodio 10`).
+- **Rotación automática por sensor** como cuarto modo del botón de rotación.
+- **Seleccionar desde el reproductor:** casilla en la barra superior; la selección vuelve a la lista de archivos, como en el visor de fotos.
+
+### 🛠️ Editor DEX y editor de código
+- **Acciones de paquete:** mantener pulsado un paquete permite buscar dentro de él, añadir una clase vacía, exportar su Smali en ZIP y renombrarlo actualizando todas las referencias en todos los DEX.
+- **Autocompletado tipo MT:** etiquetas, atributos y valores para XML/`AndroidManifest.xml`, y directivas e instrucciones Dalvik para Smali.
+- **Colores en archivos con líneas enormes:** solo las líneas de más de 10.000 caracteres quedan sin colorear; el resto del archivo mantiene el resaltado.
+- **Expresiones regulares largas:** búsquedas con patrones muy largos o muy anidados sin cortes ni cierres inesperados.
+
 # OpenManager v3.6.3: Editor DEX++ multi-DEX con borrado y búsqueda profunda, lectores nativos EPUB/FB2/MHTML, blur reforzado sin parpadeo en Bóveda, JSON grandes fluidos y Apps en ejecución con KernelSU
 
 ### 🛠️ Editor DEX++ mejorado (Multi-DEX, borrado, búsqueda y guardado directo en APK)
