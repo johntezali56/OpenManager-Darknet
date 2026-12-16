@@ -323,7 +323,7 @@ object ApktoolEngine {
     const val SMALI_STATE_FILE = "smali_state.orig"
     const val SMALI_OVERFLOW_FILE = "smali_overflow.orig"
 
-    private val SMALI_CLASSES_DIR_REGEX = Regex("""^smali_classes(\d+)$""", RegexOption.IGNORECASE)
+    private val SMALI_CLASSES_DIR_REGEX = Regex("""^smali_classes(\d+)$""", RegexOption.IGNORE_CASE)
     private val MANIFEST_PACKAGE_REGEX = Regex("""\bpackage\s*=\s*"([^"]+)"""")
     private val MANIFEST_NAME_REGEX = Regex("""\bandroid:name\s*=\s*"([^"]+)"""")
 
