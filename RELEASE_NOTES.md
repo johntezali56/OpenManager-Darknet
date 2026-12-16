@@ -11,6 +11,7 @@
 - **Seleccionar desde el reproductor:** casilla en la barra superior; la selección vuelve a la lista de archivos, como en el visor de fotos.
 
 ### 🛠️ Editor DEX y editor de código
+- **Apktool multi-DEX automático (fix 64K / 512 MB):** al recompilar un APK cuyo `classes*.dex` supera las 65.536 referencias (`Unsigned short value out of range`), se divide automáticamente en DEX adicionales manteniendo el orden numérico y las clases del manifiesto en `classes.dex`, limita hilos paralelos en dispositivos con heap ≤ 512 MB e incluye respaldo `const-string/jumbo` en el editor DEX.
 - **Acciones de paquete:** mantener pulsado un paquete permite buscar dentro de él, añadir una clase vacía, exportar su Smali en ZIP y renombrarlo actualizando todas las referencias en todos los DEX.
 - **Autocompletado tipo MT:** etiquetas, atributos y valores para XML/`AndroidManifest.xml`, y directivas e instrucciones Dalvik para Smali.
 - **Colores en archivos con líneas enormes:** solo las líneas de más de 10.000 caracteres quedan sin colorear; el resto del archivo mantiene el resaltado.

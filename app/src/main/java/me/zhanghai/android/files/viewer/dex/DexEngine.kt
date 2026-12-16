@@ -226,7 +226,7 @@ object DexEngine {
             smaliByNewType[newType] = renamePackageInSmali(disassembleClassDef(cls), oldPackage, newPackage)
         }
         workDir.mkdirs()
-        val assembled = assembleClasses(smaliByNewType, workDir, checkCancelled)
+        var assembled = assembleClasses(smaliByNewType, workDir, checkCancelled)
         if (assembled.size != smaliByNewType.size) {
             val failed = smaliByNewType.keys.filterNot { it in assembled }
             throw java.io.IOException("Could not assemble: " + failed.take(5).joinToString())
@@ -240,7 +240,24 @@ object DexEngine {
                 cls
             }
         }
-        writeClasses(dexBacked.opcodes, classes, dexFile)
+        try {
+            writeClasses(dexBacked.opcodes, classes, dexFile)
+        } catch (t: Throwable) {
+            if (!me.zhanghai.android.files.filelist.ApktoolEngine.isDex64kOverflow(t)) throw t
+            val jumboDir = File(workDir, "jumbo").apply { mkdirs() }
+            val jumboSmali = smaliByNewType.mapValues { promoteConstStringToJumbo(it.value) }
+            assembled = assembleClasses(jumboSmali, jumboDir, checkCancelled)
+            if (assembled.size != smaliByNewType.size) throw t
+            val jumboClasses = LinkedHashSet<ClassDef>()
+            for (cls in dexBacked.classes) {
+                jumboClasses += if (cls.type in affectedTypes) {
+                    assembled.getValue(renamedDescriptor(cls.type, oldPackage, newPackage))
+                } else {
+                    cls
+                }
+            }
+            writeClasses(dexBacked.opcodes, jumboClasses, dexFile)
+        }
         return assembled.size
     }
 
@@ -251,14 +268,16 @@ object DexEngine {
             override fun getOpcodes(): Opcodes = opcodes
         }
         val temp = File(target.parentFile, "${target.name}.tmp")
-        DexFileFactory.writeDexFile(temp.absolutePath, merged)
-        if (temp.length() == 0L) {
+        try {
+            DexFileFactory.writeDexFile(temp.absolutePath, merged)
+            if (temp.length() == 0L) throw java.io.IOException("Error writing the DEX file")
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+        } catch (t: Throwable) {
             temp.delete()
-            throw java.io.IOException("Error writing the DEX file")
-        }
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
+            throw t
         }
     }
 
@@ -546,9 +565,19 @@ object DexEngine {
         if (modifiedSmali.isEmpty()) return 0
 
         workDir.mkdirs()
-        val assembled = assembleClasses(modifiedSmali, workDir)
+        var assembled = assembleClasses(modifiedSmali, workDir)
         if (assembled.isNotEmpty()) {
-            writeWithReplacedClasses(dexBacked, assembled, dexFile)
+            try {
+                writeWithReplacedClasses(dexBacked, assembled, dexFile)
+            } catch (t: Throwable) {
+                if (!me.zhanghai.android.files.filelist.ApktoolEngine.isDex64kOverflow(t)) throw t
+                val jumboDir = File(workDir, "jumbo").apply { mkdirs() }
+                val jumboSmali = modifiedSmali.mapValues { promoteConstStringToJumbo(it.value) }
+                assembled = assembleClasses(jumboSmali, jumboDir)
+                if (assembled.isNotEmpty()) {
+                    writeWithReplacedClasses(dexBacked, assembled, dexFile)
+                }
+            }
         }
         return assembled.size
     }
@@ -608,6 +637,11 @@ object DexEngine {
         return sw.toString()
     }
 
+    private val CONST_STRING_REGEX = Regex("""^([ \t]*)const-string([ \t]+[vp]\d+[ \t]*,)""", RegexOption.MULTILINE)
+
+    internal fun promoteConstStringToJumbo(smali: String): String =
+        CONST_STRING_REGEX.replace(smali, "$1const-string/jumbo$2")
+
     /**
      * Assembles each class separately into [workDir] (a broken one is only skipped) and returns
      * the new classes by type. They read from files in [workDir]: keep it until the DEX is written.
@@ -617,7 +651,7 @@ object DexEngine {
         workDir: File,
         checkCancelled: () -> Unit = {}
     ): Map<String, ClassDef> {
-        // All at once first (smali uses every core); one by one only if some class does not build.
+        val jobsCap = me.zhanghai.android.files.filelist.ApktoolEngine.safeSmaliJobs()
         runCatching {
             val files = smaliByType.values.mapIndexed { i, smali ->
                 File(workDir, "all$i.smali").apply { writeText(smali) }.absolutePath
@@ -627,6 +661,7 @@ object DexEngine {
             val options = SmaliOptions().apply {
                 apiLevel = 28
                 outputDexFile = outDex.absolutePath
+                jobs = jobsCap
             }
             if (Smali.assemble(options, files) && outDex.length() > 0L) {
                 val built = DexFileFactory.loadDexFile(outDex, defaultOpcodes).classes
@@ -646,6 +681,7 @@ object DexEngine {
                 val options = SmaliOptions().apply {
                     apiLevel = 28
                     outputDexFile = outDex.absolutePath
+                    jobs = jobsCap
                 }
                 if (!Smali.assemble(options, listOf(smaliFile.absolutePath)) || outDex.length() == 0L) continue
                 DexFileFactory.loadDexFile(outDex, defaultOpcodes).classes.firstOrNull()
@@ -664,17 +700,7 @@ object DexEngine {
     fun writeWithReplacedClasses(original: DexFile, replacements: Map<String, ClassDef>, target: File) {
         val classes = LinkedHashSet<ClassDef>()
         for (cls in original.classes) classes += replacements[cls.type] ?: cls
-        val merged = object : DexFile {
-            override fun getClasses(): Set<ClassDef> = classes
-            override fun getOpcodes(): Opcodes = original.opcodes
-        }
-        val temp = File(target.parentFile, "${target.name}.tmp")
-        DexFileFactory.writeDexFile(temp.absolutePath, merged)
-        if (temp.length() == 0L) throw java.io.IOException("Error writing the DEX file")
-        if (!temp.renameTo(target)) {
-            temp.copyTo(target, overwrite = true)
-            temp.delete()
-        }
+        writeClasses(original.opcodes, classes, target)
     }
 
     fun getClassMembers(
@@ -724,15 +750,14 @@ object DexEngine {
         val smaliFile = File(workDir, "temp.smali")
         val outDexFile = File(workDir, "compiled.dex")
 
-        return try {
-            smaliFile.writeText(smaliCode)
-
+        fun assembleSingle(code: String): Pair<Boolean, String> {
+            smaliFile.writeText(code)
             val options = SmaliOptions().apply {
                 apiLevel = 28
                 outputDexFile = outDexFile.absolutePath
                 verboseErrors = false
+                jobs = me.zhanghai.android.files.filelist.ApktoolEngine.safeSmaliJobs()
             }
-
             // smali prints its errors ("temp.smali[7,4] mismatched input…") to System.err: they
             // are caught and shown as "7:4 …", so the editor can say what and where.
             val (success, errors) = synchronized(stderrLock) {
@@ -753,45 +778,50 @@ object DexEngine {
                         problems.joinToString("\n") { "${it.line}:${it.column} ${it.message}" }
                 )
             }
+            return Pair(true, "")
+        }
 
-            // Load new class from outDexFile
-            val compiledDex: DexBackedDexFile = DexFileFactory.loadDexFile(outDexFile, defaultOpcodes)
-            val newClassDef = compiledDex.classes.firstOrNull()
+        return try {
+            val firstAttempt = assembleSingle(smaliCode)
+            if (!firstAttempt.first) return firstAttempt
+
+            var compiledDex: DexBackedDexFile = DexFileFactory.loadDexFile(outDexFile, defaultOpcodes)
+            var newClassDef = compiledDex.classes.firstOrNull()
                 ?: return Pair(false, "No class definition found in compiled Smali")
 
-            // Load original dex and replace the target class
             val originalDexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(originalDex)
-            val updatedClasses = mutableSetOf<ClassDef>()
-            var replaced = false
 
-            for (cls in originalDexBacked.classes) {
-                if (cls.type == newClassDef.type || cls.type == classDescriptor) {
-                    updatedClasses.add(newClassDef)
-                    replaced = true
-                } else {
-                    updatedClasses.add(cls)
+            fun mergeAndWrite(replacement: ClassDef) {
+                val updatedClasses = mutableSetOf<ClassDef>()
+                var replaced = false
+                for (cls in originalDexBacked.classes) {
+                    if (cls.type == replacement.type || cls.type == classDescriptor) {
+                        updatedClasses.add(replacement)
+                        replaced = true
+                    } else {
+                        updatedClasses.add(cls)
+                    }
                 }
+                if (!replaced) updatedClasses.add(replacement)
+                writeClasses(originalDexBacked.opcodes, updatedClasses, originalDex)
             }
 
-            if (!replaced) {
-                updatedClasses.add(newClassDef)
+            try {
+                mergeAndWrite(newClassDef)
+            } catch (t: Throwable) {
+                if (!me.zhanghai.android.files.filelist.ApktoolEngine.isDex64kOverflow(t)) throw t
+                val jumboCode = promoteConstStringToJumbo(smaliCode)
+                if (jumboCode == smaliCode) throw t
+                outDexFile.delete()
+                val retry = assembleSingle(jumboCode)
+                if (!retry.first) return retry
+                compiledDex = DexFileFactory.loadDexFile(outDexFile, defaultOpcodes)
+                newClassDef = compiledDex.classes.firstOrNull()
+                    ?: return Pair(false, "No class definition found in compiled Smali")
+                mergeAndWrite(newClassDef)
             }
 
-            val mergedDex = object : DexFile {
-                override fun getClasses(): Set<ClassDef> = updatedClasses
-                override fun getOpcodes(): Opcodes = originalDexBacked.opcodes
-            }
-
-            val tempTarget = File(originalDex.parentFile, "${originalDex.name}.tmp")
-            DexFileFactory.writeDexFile(tempTarget.absolutePath, mergedDex)
-
-            if (tempTarget.exists() && tempTarget.length() > 0) {
-                tempTarget.copyTo(originalDex, overwrite = true)
-                tempTarget.delete()
-                Pair(true, "Class saved and DEX updated successfully")
-            } else {
-                Pair(false, "Error writing final DEX file")
-            }
+            Pair(true, "Class saved and DEX updated successfully")
         } catch (e: Exception) {
             e.printStackTrace()
             Pair(false, "Exception during assembly: ${e.message}")

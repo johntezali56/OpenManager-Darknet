@@ -1,5 +1,5 @@
-• Read aloud (TTS) for DOCX/EPUB/FB2 and PDF: highlighted paragraph, speed 0.75–2.0×, engine picker; auto-scroll for books
-• Video player: folder playlist with Previous/Next, shuffle, sensor auto-rotate and Select back to the file list
-• DEX editor package actions: search inside, add class, export Smali, rename with all references
-• MT-style autocomplete for XML/Manifest and Smali
-• Syntax colors kept on files with huge lines; long regex fixed
+• TTS read aloud (DOCX/EPUB/FB2/PDF, speed & engine picker) + book auto-scroll
+• Video player: folder playlist, prev/next, shuffle, auto-rotate & Select
+• DEX package actions & Apktool auto-split on 64K DEX overflow + 512 MB fix
+• MT-style XML/Manifest & Smali autocomplete
+• Keep syntax colors on huge-line files; long regex fix

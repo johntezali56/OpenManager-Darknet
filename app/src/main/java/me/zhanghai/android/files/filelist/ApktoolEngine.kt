@@ -321,6 +321,255 @@ object ApktoolEngine {
      * A ".orig" file is never packed into the APK.
      */
     const val SMALI_STATE_FILE = "smali_state.orig"
+    const val SMALI_OVERFLOW_FILE = "smali_overflow.orig"
+
+    private val SMALI_CLASSES_DIR_REGEX = Regex("""^smali_classes(\d+)$""", RegexOption.IGNORECASE)
+    private val MANIFEST_PACKAGE_REGEX = Regex("""\bpackage\s*=\s*"([^"]+)"""")
+    private val MANIFEST_NAME_REGEX = Regex("""\bandroid:name\s*=\s*"([^"]+)"""")
+
+    fun smaliDirOrder(dirName: String): Int {
+        if (dirName == "smali") return 1
+        return SMALI_CLASSES_DIR_REGEX.matchEntire(dirName)?.groupValues?.get(1)?.toIntOrNull()
+            ?: Int.MAX_VALUE
+    }
+
+    /** Caps parallel Smali parser threads on 512 MB heaps so parsing multiple classes does not exhaust RAM (a881). */
+    fun safeSmaliJobs(
+        maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
+        cpus: Int = Runtime.getRuntime().availableProcessors()
+    ): Int = if (maxHeapBytes <= 512L * 1024 * 1024) 1 else cpus.coerceIn(1, 2)
+
+    /** True when assembling/writing a DEX failed due to a 16-bit 64K index overflow (`65536`). */
+    fun isDex64kOverflow(t: Throwable): Boolean {
+        val visited = HashSet<Throwable>()
+        val queue = ArrayDeque<Throwable>()
+        queue.add(t)
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            if (!visited.add(cur)) continue
+            if (cur.javaClass.simpleName.contains("Overflow", ignoreCase = true)) return true
+            val msg = cur.message.orEmpty()
+            if (msg.contains("Unsigned short value out of range", ignoreCase = true) ||
+                msg.contains("65536") ||
+                msg.contains("index out of range", ignoreCase = true) ||
+                msg.contains("overflow", ignoreCase = true)
+            ) {
+                return true
+            }
+            cur.cause?.let { queue.add(it) }
+            cur.suppressed?.forEach { queue.add(it) }
+        }
+        return false
+    }
+
+    private fun readOverflowMap(projectDir: File): MutableMap<String, List<String>> = try {
+        val out = LinkedHashMap<String, List<String>>()
+        File(projectDir, SMALI_OVERFLOW_FILE).readLines(StandardCharsets.UTF_8).forEach { line ->
+            val parts = line.trim().split(' ')
+            if (parts.size == 2 && parts[1].isNotBlank()) {
+                out[parts[0]] = parts[1].split(',').filter { it.isNotBlank() }
+            }
+        }
+        out
+    } catch (_: Throwable) {
+        LinkedHashMap()
+    }
+
+    private fun writeOverflowMap(projectDir: File, map: Map<String, List<String>>) {
+        val file = File(projectDir, SMALI_OVERFLOW_FILE)
+        try {
+            if (map.isEmpty()) {
+                file.delete()
+            } else {
+                val content = map.entries
+                    .filter { it.value.isNotEmpty() }
+                    .joinToString("\n") { "${it.key} ${it.value.joinToString(",")}" }
+                if (content.isEmpty()) file.delete() else file.writeText("$content\n", StandardCharsets.UTF_8)
+            }
+        } catch (_: Throwable) {}
+    }
+
+    private fun nextAvailableDexIndex(projectDir: File, smaliDirs: Array<File>): Int {
+        var maxIdx = 1
+        projectDir.listFiles { f ->
+            f.isFile && f.name.startsWith("classes", ignoreCase = true) && f.name.endsWith(".dex", ignoreCase = true)
+        }?.forEach { dex ->
+            val ord = me.zhanghai.android.files.viewer.dex.DexEngine.dexFileOrder(dex.name)
+            if (ord in 1 until Int.MAX_VALUE && ord > maxIdx) maxIdx = ord
+        }
+        for (dir in smaliDirs) {
+            val ord = smaliDirOrder(dir.name)
+            if (ord in 1 until Int.MAX_VALUE && ord > maxIdx) maxIdx = ord
+        }
+        return maxIdx + 1
+    }
+
+    private fun readManifestClassPaths(projectDir: File): Set<String> {
+        val manifestFile = File(projectDir, "AndroidManifest.xml")
+        if (!manifestFile.isFile) return emptySet()
+        return try {
+            val bytes = manifestFile.readBytes()
+            if (AxmlDecoder.isAxml(bytes)) return emptySet()
+            val xml = String(bytes, StandardCharsets.UTF_8)
+            val pkg = MANIFEST_PACKAGE_REGEX.find(xml)?.groupValues?.get(1).orEmpty().trim()
+            val out = HashSet<String>()
+            for (match in MANIFEST_NAME_REGEX.findAll(xml)) {
+                val raw = match.groupValues[1].trim()
+                if (raw.isEmpty() || raw.startsWith("android.permission.") || raw.startsWith("android.intent.")) {
+                    continue
+                }
+                val fqcn = when {
+                    raw.startsWith(".") && pkg.isNotEmpty() -> "$pkg$raw"
+                    '.' !in raw && pkg.isNotEmpty() -> "$pkg.$raw"
+                    else -> raw
+                }
+                out += fqcn.replace('.', '/')
+            }
+            out
+        } catch (_: Throwable) {
+            emptySet()
+        }
+    }
+
+    private fun isPrimaryDexClassPath(
+        smaliAbsPath: String,
+        smaliDirCanonical: String,
+        manifestClassPaths: Set<String>
+    ): Boolean {
+        val rel = runCatching {
+            File(smaliAbsPath).canonicalPath
+                .removePrefix(smaliDirCanonical)
+                .trimStart('/', '\\')
+                .replace('\\', '/')
+                .removeSuffix(".smali")
+        }.getOrDefault("")
+        if (rel.isEmpty()) return false
+        return rel in manifestClassPaths ||
+            rel.startsWith("androidx/multidex/") ||
+            rel.startsWith("android/support/multidex/")
+    }
+
+    private fun assembleSmaliToDexes(
+        smaliFiles: List<String>,
+        targetDexFile: File,
+        projectDir: File,
+        apiLevels: List<Int>,
+        sDirName: String,
+        smaliDirCanonical: String,
+        nextDexIndex: IntArray,
+        manifestClassPaths: Set<String>,
+        createdDexes: MutableList<File>,
+        isCancelled: () -> Boolean,
+        listener: ApktoolListener?,
+        depth: Int = 0
+    ) {
+        if (isCancelled()) throw InterruptedException()
+        val dexName = targetDexFile.name
+        var assembleSuccess = false
+        var overflowError: Throwable? = null
+        var lastAssembleError: Throwable? = null
+        val jobsCap = safeSmaliJobs()
+
+        for (api in apiLevels) {
+            try {
+                val smaliOpts = SmaliOptions().apply {
+                    apiLevel = api
+                    outputDexFile = targetDexFile.absolutePath
+                    verboseErrors = false
+                    jobs = jobsCap
+                }
+                if (Smali.assemble(smaliOpts, smaliFiles)) {
+                    assembleSuccess = true
+                    createdDexes += targetDexFile
+                    listener?.onLog("I: Successfully assembled $dexName using API $api")
+                    break
+                }
+            } catch (t: Throwable) {
+                var oom: Throwable? = t
+                while (oom != null && oom !is OutOfMemoryError) oom = oom.cause
+                if (oom != null) {
+                    throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", oom)
+                }
+                if (isDex64kOverflow(t)) {
+                    overflowError = t
+                    break
+                }
+                lastAssembleError = t
+            }
+        }
+
+        if (assembleSuccess) return
+
+        if (overflowError != null && smaliFiles.size >= 2 && depth < 6) {
+            targetDexFile.delete()
+            val ordered = if (sDirName == "smali" && depth == 0) {
+                val primary = ArrayList<String>()
+                val secondary = ArrayList<String>()
+                for (f in smaliFiles.sorted()) {
+                    if (isPrimaryDexClassPath(f, smaliDirCanonical, manifestClassPaths)) {
+                        primary += f
+                    } else {
+                        secondary += f
+                    }
+                }
+                primary + secondary
+            } else if (depth == 0) {
+                smaliFiles.sorted()
+            } else {
+                smaliFiles
+            }
+            val mid = ordered.size / 2
+            val firstHalf = ordered.subList(0, mid)
+            val secondHalf = ordered.subList(mid, ordered.size)
+            val splitDex = File(projectDir, "classes${nextDexIndex[0]++}.dex")
+            listener?.onLog("W: $dexName exceeded 64K DEX limit; auto-splitting ${ordered.size} files across $dexName and ${splitDex.name}")
+            assembleSmaliToDexes(
+                firstHalf, targetDexFile, projectDir, apiLevels, sDirName, smaliDirCanonical,
+                nextDexIndex, manifestClassPaths, createdDexes, isCancelled, listener, depth + 1
+            )
+            assembleSmaliToDexes(
+                secondHalf, splitDex, projectDir, apiLevels, sDirName, smaliDirCanonical,
+                nextDexIndex, manifestClassPaths, createdDexes, isCancelled, listener, depth + 1
+            )
+            return
+        }
+
+        if (overflowError != null && smaliFiles.size == 1) {
+            val orig = File(smaliFiles.single())
+            val promotedText = me.zhanghai.android.files.viewer.dex.DexEngine.promoteConstStringToJumbo(
+                orig.readText(StandardCharsets.UTF_8)
+            )
+            val tempDir = File(projectDir, ".om_jumbo_tmp_${System.currentTimeMillis()}").apply { mkdirs() }
+            try {
+                val tempSmali = File(tempDir, orig.name).apply { writeText(promotedText, StandardCharsets.UTF_8) }
+                targetDexFile.delete()
+                for (api in apiLevels) {
+                    try {
+                        val opts = SmaliOptions().apply {
+                            apiLevel = api
+                            outputDexFile = targetDexFile.absolutePath
+                            verboseErrors = false
+                            jobs = jobsCap
+                        }
+                        if (Smali.assemble(opts, listOf(tempSmali.absolutePath))) {
+                            createdDexes += targetDexFile
+                            listener?.onLog("I: Assembled $dexName using const-string/jumbo fallback (API $api)")
+                            return
+                        }
+                    } catch (t: Throwable) {
+                        lastAssembleError = t
+                    }
+                }
+            } finally {
+                tempDir.deleteRecursively()
+            }
+        }
+
+        val finalError = overflowError ?: lastAssembleError
+        val reason = finalError?.message ?: "smali reported errors (see the log above)"
+        listener?.onLog("E: Cannot assemble $dexName: $reason")
+        throw java.io.IOException("Cannot assemble $dexName from $sDirName: $reason", finalError)
+    }
 
     /**
      * A fingerprint of a smali folder: its files' paths, sizes and modification times. Any edit,
@@ -418,9 +667,12 @@ object ApktoolEngine {
 
         // 1. Reassemble smali directories into classes*.dex
         val smaliDirs = projectDir.listFiles { f -> f.isDirectory && f.name.startsWith("smali") } ?: emptyArray()
-        smaliDirs.sortBy { it.name }
+        smaliDirs.sortWith(compareBy<File>({ smaliDirOrder(it.name) }, { it.name }))
         val smaliState = readSmaliState(projectDir)
+        val overflowMap = readOverflowMap(projectDir)
+        val manifestClassPaths = readManifestClassPaths(projectDir)
         val newSmaliState = StringBuilder()
+        val newOverflowMap = LinkedHashMap<String, List<String>>()
 
         for (sDir in smaliDirs) {
             if (isCancelled()) throw InterruptedException()
@@ -430,11 +682,15 @@ object ApktoolEngine {
             // byte, as apktool and MT Manager do. Reassembling it changed the file, and an app that
             // checks its own DEX (or a packer) closed at start after a plain rebuild (a319).
             val fingerprint = smaliFingerprint(sDir)
-            if (targetDexFile.isFile && smaliState[sDir.name] == fingerprint) {
+            val existingOverflow = overflowMap[sDir.name].orEmpty()
+            val overflowPresent = existingOverflow.all { File(projectDir, it).isFile }
+            if (targetDexFile.isFile && smaliState[sDir.name] == fingerprint && overflowPresent) {
                 listener?.onLog("I: ${sDir.name} unchanged: keeping the original $dexName")
                 newSmaliState.append(sDir.name).append(' ').append(fingerprint).append('\n')
+                if (existingOverflow.isNotEmpty()) newOverflowMap[sDir.name] = existingOverflow
                 continue
             }
+            overflowMap.remove(sDir.name)?.forEach { File(projectDir, it).delete() }
             val originalApi = apiForDexVersion(targetDexFile)
             val smaliFiles = mutableListOf<String>()
             sDir.walkTopDown().filter { it.isFile && it.extension == "smali" }.forEach {
@@ -450,40 +706,30 @@ object ApktoolEngine {
                 // and 039 (Android 9) before 040, which Android 10 and older refuse ("Dex version
                 // 040 is not supported", a323).
                 val apiLevels = listOfNotNull(originalApi, 26, 28, options.apiLevel).distinct()
-                var assembleSuccess = false
-                var lastAssembleError: Throwable? = null
-
-                for (api in apiLevels) {
-                    try {
-                        val smaliOpts = SmaliOptions().apply {
-                            apiLevel = api
-                            outputDexFile = targetDexFile.absolutePath
-                            verboseErrors = false
-                        }
-                        if (Smali.assemble(smaliOpts, smaliFiles)) {
-                            assembleSuccess = true
-                            listener?.onLog("I: Successfully assembled $dexName using API $api")
-                            newSmaliState.append(sDir.name).append(' ').append(fingerprint).append('\n')
-                            break
-                        }
-                    } catch (t: Throwable) {
-                        // Another API level needs the same memory: stop and report it instead of
-                        // filling the heap again (the app's other threads then crash). Smali's
-                        // worker threads hand it over wrapped (RuntimeException(ExecutionException)).
-                        var cause: Throwable? = t
-                        while (cause != null && cause !is OutOfMemoryError) cause = cause.cause
-                        if (cause != null) {
-                            throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", cause)
-                        }
-                        lastAssembleError = t
-                    }
+                val nextDexIndex = intArrayOf(nextAvailableDexIndex(projectDir, smaliDirs))
+                val createdDexes = mutableListOf<File>()
+                try {
+                    assembleSmaliToDexes(
+                        smaliFiles = smaliFiles,
+                        targetDexFile = targetDexFile,
+                        projectDir = projectDir,
+                        apiLevels = apiLevels,
+                        sDirName = sDir.name,
+                        smaliDirCanonical = sDir.canonicalPath,
+                        nextDexIndex = nextDexIndex,
+                        manifestClassPaths = manifestClassPaths,
+                        createdDexes = createdDexes,
+                        isCancelled = isCancelled,
+                        listener = listener
+                    )
+                } catch (t: Throwable) {
+                    createdDexes.filter { it != targetDexFile }.forEach { it.delete() }
+                    throw t
                 }
-
-                // Never an APK without this DEX (or with the stale one): the app would not start.
-                if (!assembleSuccess) {
-                    val reason = lastAssembleError?.message ?: "smali reported errors (see the log above)"
-                    listener?.onLog("E: Cannot assemble $dexName: $reason")
-                    throw java.io.IOException("Cannot assemble $dexName from ${sDir.name}: $reason", lastAssembleError)
+                newSmaliState.append(sDir.name).append(' ').append(fingerprint).append('\n')
+                val extraDexNames = createdDexes.drop(1).map { it.name }.distinct()
+                if (extraDexNames.isNotEmpty()) {
+                    newOverflowMap[sDir.name] = extraDexNames
                 }
             }
         }
@@ -493,6 +739,7 @@ object ApktoolEngine {
             try {
                 File(projectDir, SMALI_STATE_FILE).writeText(newSmaliState.toString(), StandardCharsets.UTF_8)
             } catch (_: Throwable) {}
+            writeOverflowMap(projectDir, newOverflowMap)
         }
 
         if (isCancelled()) throw InterruptedException()
