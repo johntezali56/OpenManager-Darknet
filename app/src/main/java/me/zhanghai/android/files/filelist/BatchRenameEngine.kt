@@ -65,7 +65,8 @@ object BatchRenameEngine {
         val pattern = if (rule.find.isNotEmpty() && rule.regex) {
             try {
                 Regex(rule.find, if (rule.ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet())
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+                // Invalid, or deep enough to overflow the stack while compiling (a877).
                 return oldNames.map { Item(it, it, Problem.BAD_REGEX) }
             }
         } else null
@@ -76,7 +77,7 @@ object BatchRenameEngine {
                 rule.find.isEmpty() -> base
                 pattern != null -> try {
                     base.replace(pattern, rule.replace)
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     // "$3" with fewer groups, for example.
                     base
                 }

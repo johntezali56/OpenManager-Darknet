@@ -1393,8 +1393,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         try {
             // Runs in the background; PublishSearchResultEvent brings the count.
             searcher.search(query, EditorSearcher.SearchOptions(type, !isSearchCaseSensitive))
-        } catch (e: Exception) {
-            // A regular expression that is still being typed.
+        } catch (e: Throwable) {
+            // A regular expression that is still being typed, or one so long and nested (a pasted
+            // ad-block list, a877) that compiling it overflows the stack: no matches, no crash.
             searcher.stopSearch()
             binding.searchCountText.text = "0/0"
             binding.searchCountText.isVisible = true

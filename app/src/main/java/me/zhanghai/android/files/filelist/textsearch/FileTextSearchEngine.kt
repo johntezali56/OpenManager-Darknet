@@ -215,7 +215,7 @@ object FileTextSearchEngine {
         }
         val pattern = try {
             Pattern.compile(patternString, flags)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             return@withContext BatchReplaceResult(0, 0)
         }
 

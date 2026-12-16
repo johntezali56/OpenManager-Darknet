@@ -122,4 +122,48 @@ class FileTextSearchEngineTest {
         assertEquals("<price>\$99.99\\usd</price>", file1.readText())
         assertEquals("<cost>\$99.99\\usd</cost>", file2.readText())
     }
+    /** a877: an ad-block style regex of 6,500+ characters is used whole, never cut at 5,000. */
+    @Test
+    fun testLongRegexOver6500CharsIsNotTruncated() = runBlocking {
+        val root = tempFolder.newFolder("long_regex_test")
+        // Hosts such as "ads0001.tracker-net.com" … the last ones only past 5,000 characters.
+        val hosts = (1..400).map { "ads%04d\\.tracker-net\\.com".format(it) }
+        val pattern = "(?:" + hosts.joinToString("|") + ")"
+        assertTrue("pattern is ${pattern.length} chars", pattern.length >= 6_500)
+        File(root, "hosts.txt").writeText(
+            "0.0.0.0 ads0001.tracker-net.com\n" +
+                "0.0.0.0 ads0400.tracker-net.com\n" +
+                "0.0.0.0 example.org\n"
+        )
+
+        val result = FileTextSearchEngine.searchText(rootDir = root, query = pattern, isRegex = true)
+        assertEquals(1, result.fileMatches.size)
+        // The last alternative sits past character 5,000: found only if the pattern was kept whole.
+        assertTrue(pattern.indexOf("ads0400") > 5_000)
+        assertEquals(2, result.totalMatches)
+
+        val replaced = FileTextSearchEngine.replaceTextInFiles(
+            fileMatches = result.fileMatches,
+            query = pattern,
+            replacement = "blocked",
+            selectedFilesOnly = false,
+            isRegex = true
+        )
+        assertEquals(2, replaced.totalReplacements)
+        assertEquals("0.0.0.0 blocked\n0.0.0.0 blocked\n0.0.0.0 example.org\n", File(root, "hosts.txt").readText())
+    }
+
+    @Test
+    fun testInvalidLongRegexDoesNotCrash() = runBlocking {
+        val root = tempFolder.newFolder("bad_regex_test")
+        File(root, "a.txt").writeText("text")
+        // Unbalanced and very long: compile fails, the search returns empty instead of throwing.
+        val bad = "(" + "a|".repeat(3_500) + "[unclosed"
+        assertTrue(bad.length > 6_500)
+        val result = FileTextSearchEngine.searchText(rootDir = root, query = bad, isRegex = true)
+        assertEquals(0, result.totalMatches)
+        assertFalse(result.fileMatches.isNotEmpty())
+        val replaced = FileTextSearchEngine.replaceTextInFiles(emptyList(), bad, "x", isRegex = true)
+        assertEquals(0, replaced.totalReplacements)
+    }
 }
