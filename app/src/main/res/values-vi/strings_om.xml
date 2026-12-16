@@ -2886,6 +2886,13 @@
     <string name="om_video_rotation_auto">Xoay: tự động</string>
     <string name="om_video_rotation_landscape">Ngang</string>
     <string name="om_video_rotation_portrait">Dọc</string>
+    <string name="om_video_previous">Video trước</string>
+    <string name="om_video_next">Video tiếp theo</string>
+    <string name="om_video_shuffle">Phát ngẫu nhiên</string>
+    <string name="om_video_shuffle_on">Bật phát ngẫu nhiên</string>
+    <string name="om_video_shuffle_off">Tắt phát ngẫu nhiên</string>
+    <string name="om_video_rotation_sensor">Tự động xoay</string>
+    <string name="om_video_selected_format">Đã chọn %1$d</string>
     <string name="om_pdf_copy_text">Sao chép văn bản</string>
     <string name="om_pdf_copy_page">Sao chép trang</string>
     <string name="om_pdf_copy_all_pages">Sao chép tất cả</string>

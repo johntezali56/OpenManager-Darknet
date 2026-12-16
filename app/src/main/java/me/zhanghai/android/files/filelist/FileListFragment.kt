@@ -255,13 +255,20 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
 
     private val imageViewerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) { result ->
+    ) { result -> selectReturnedPaths(result) }
+
+    /** The video player: like the image viewer, the videos marked with Select come back selected. */
+    private val videoPlayerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> selectReturnedPaths(result) }
+
+    private fun selectReturnedPaths(result: androidx.activity.result.ActivityResult) {
         if (result.resultCode != Activity.RESULT_OK || !isAdded) {
-            return@registerForActivityResult
+            return
         }
         val selectedPaths = result.data?.extraPathList.orEmpty().toHashSet()
         if (selectedPaths.isEmpty()) {
-            return@registerForActivityResult
+            return
         }
         val matchingItems = fileItemSetOf()
         for (index in 0..<adapter.itemCount) {
@@ -3337,7 +3344,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             if (viewModel.searchState.isSearching && !file.path.isArchivePath) {
                 showSearchVideoActionDialog(file)
             } else {
-                VideoPlayerActivity.start(requireContext(), file.path)
+                openVideoWithPlaylist(file)
             }
             return
         }
@@ -3387,6 +3394,25 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         } catch (_: Throwable) {
             false
+        }
+    }
+
+    /** The player with the folder's videos in the list's order (Next/Previous/Shuffle) and Select. */
+    private fun openVideoWithPlaylist(file: FileItem) {
+        val videos = mutableListOf<Path>()
+        for (index in 0..<adapter.itemCount) {
+            val item = adapter.getItem(index)
+            if (item.path == file.path || (!item.attributes.isDirectory && (item.mimeType.isVideo ||
+                    SmartFileOpenEngine.classifySmartOpen(item.mimeType.value, item.name) == SmartOpenKind.VIDEO))
+            ) {
+                videos += item.path
+            }
+        }
+        val intent = VideoPlayerActivity.intentWithPlaylist(requireContext(), file.path, videos)
+        try {
+            videoPlayerLauncher.launch(intent)
+        } catch (_: Exception) {
+            startActivitySafe(intent)
         }
     }
 

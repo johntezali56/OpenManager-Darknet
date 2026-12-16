@@ -3621,6 +3621,13 @@
     <string name="om_video_rotation_auto">Rotación: automática</string>
     <string name="om_video_rotation_landscape">Horizontal</string>
     <string name="om_video_rotation_portrait">Vertical</string>
+    <string name="om_video_previous">Vídeo anterior</string>
+    <string name="om_video_next">Vídeo siguiente</string>
+    <string name="om_video_shuffle">Aleatorio</string>
+    <string name="om_video_shuffle_on">Aleatorio activado</string>
+    <string name="om_video_shuffle_off">Aleatorio desactivado</string>
+    <string name="om_video_rotation_sensor">Giro automático</string>
+    <string name="om_video_selected_format">%1$d seleccionados</string>
     <string name="om_pdf_copy_text">Copiar texto</string>
     <string name="om_pdf_copy_page">Copiar página</string>
     <string name="om_pdf_copy_all_pages">Copiar todo</string>

@@ -3724,6 +3724,13 @@
     <string name="om_video_rotation_auto">Rotation: automatic</string>
     <string name="om_video_rotation_landscape">Landscape</string>
     <string name="om_video_rotation_portrait">Portrait</string>
+    <string name="om_video_previous">Previous video</string>
+    <string name="om_video_next">Next video</string>
+    <string name="om_video_shuffle">Shuffle</string>
+    <string name="om_video_shuffle_on">Shuffle on</string>
+    <string name="om_video_shuffle_off">Shuffle off</string>
+    <string name="om_video_rotation_sensor">Auto-rotate</string>
+    <string name="om_video_selected_format">%1$d selected</string>
     <string name="om_pdf_copy_text">Copy text</string>
     <string name="om_pdf_copy_page">Copy page</string>
     <string name="om_pdf_copy_all_pages">Copy all</string>

@@ -2800,6 +2800,13 @@
     <string name="om_video_rotation_auto">Rotação: automática</string>
     <string name="om_video_rotation_landscape">Paisagem</string>
     <string name="om_video_rotation_portrait">Retrato</string>
+    <string name="om_video_previous">Vídeo anterior</string>
+    <string name="om_video_next">Próximo vídeo</string>
+    <string name="om_video_shuffle">Aleatório</string>
+    <string name="om_video_shuffle_on">Aleatório ativado</string>
+    <string name="om_video_shuffle_off">Aleatório desativado</string>
+    <string name="om_video_rotation_sensor">Girar automaticamente</string>
+    <string name="om_video_selected_format">%1$d selecionados</string>
     <string name="om_pdf_copy_text">Copiar texto</string>
     <string name="om_pdf_copy_page">Copiar página</string>
     <string name="om_pdf_copy_all_pages">Copiar tudo</string>

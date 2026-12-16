@@ -2817,6 +2817,13 @@
     <string name="om_video_rotation_auto">Поворот: авто</string>
     <string name="om_video_rotation_landscape">Альбомная</string>
     <string name="om_video_rotation_portrait">Портретная</string>
+    <string name="om_video_previous">Предыдущее видео</string>
+    <string name="om_video_next">Следующее видео</string>
+    <string name="om_video_shuffle">Случайный порядок</string>
+    <string name="om_video_shuffle_on">Случайный порядок: вкл.</string>
+    <string name="om_video_shuffle_off">Случайный порядок: выкл.</string>
+    <string name="om_video_rotation_sensor">Автоповорот</string>
+    <string name="om_video_selected_format">Выбрано: %1$d</string>
     <string name="om_pdf_copy_text">Копировать текст</string>
     <string name="om_pdf_copy_page">Копировать страницу</string>
     <string name="om_pdf_copy_all_pages">Копировать всё</string>

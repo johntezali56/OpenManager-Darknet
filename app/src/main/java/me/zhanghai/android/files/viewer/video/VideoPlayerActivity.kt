@@ -68,6 +68,7 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.MediaSource
 import java8.nio.file.Path
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,6 +81,11 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.settings.PerformanceModeManager
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.extraPath
+import me.zhanghai.android.files.util.extraPathList
+import me.zhanghai.android.files.file.MimeType
+import me.zhanghai.android.files.file.guessFromExtension
+import me.zhanghai.android.files.file.isVideo
+import android.app.Activity
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.roundToInt
@@ -115,6 +121,17 @@ open class VideoPlayerActivity : AppActivity() {
     private lateinit var ivPauseBlur: ImageView
     private lateinit var seekMark: View
     private lateinit var bottomBar: View
+    private lateinit var btnPrevious: ImageButton
+    private lateinit var btnNext: ImageButton
+    private lateinit var btnShuffle: ImageButton
+    private lateinit var btnSelect: ImageButton
+
+    /** The folder's videos (a770/a858): null in the vault and for URIs from other apps. */
+    private var playlist: VideoPlaylist<Path>? = null
+
+    /** Videos marked with Select, in the order marked; returned to the file list. */
+    private val selectedPaths = LinkedHashSet<Path>()
+    private var sourceJob: Job? = null
 
     private var player: ExoPlayer? = null
     private var currentPath: Path? = null
@@ -241,10 +258,11 @@ open class VideoPlayerActivity : AppActivity() {
         hideSystemUI()
         // The rotation chosen with the button stays for the next videos (user request: someone
         // who wants portrait should not have to tap it every time). Automatic follows each video.
-        rotationMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_ROTATION, 0).coerceIn(0, 2)
+        rotationMode = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY_ROTATION, 0).coerceIn(0, 3)
         when (rotationMode) {
             1 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             2 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            3 -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
         }
         setContentView(R.layout.activity_video_player)
         if (!canOpen()) {
@@ -269,6 +287,10 @@ open class VideoPlayerActivity : AppActivity() {
         ivPauseBlur = findViewById(R.id.videoPauseBlur)
         seekMark = findViewById(R.id.videoSeekMark)
         bottomBar = seekBarVideo.parent.parent as View
+        btnPrevious = findViewById(R.id.btnVideoPrevious)
+        btnNext = findViewById(R.id.btnVideoNext)
+        btnShuffle = findViewById(R.id.btnVideoShuffle)
+        btnSelect = findViewById(R.id.btnVideoSelect)
         findViewById<ImageButton>(R.id.btnVideoRotate).setOnClickListener { cycleRotation() }
         seekMark.setOnClickListener { jumpToSeekMark() }
         seekBarVideo.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionSeekMark() }
@@ -327,6 +349,7 @@ open class VideoPlayerActivity : AppActivity() {
             updateStats()
             scheduleControlsAutoHide()
         }
+        setupPlaylist(savedInstanceState)
         setupGestures()
         videoRoot.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) layoutSurface()
@@ -447,6 +470,12 @@ open class VideoPlayerActivity : AppActivity() {
             }
             if (playbackState == Player.STATE_ENDED) {
                 resumeKey?.let { resumeStore.remove(it) }
+                // The next video of the folder plays on (not after the last one, nor in PiP).
+                val next = playlist?.takeIf { it.hasNext && !isInPip() }?.next(wrap = false)
+                if (next != null) {
+                    switchTo(next)
+                    return
+                }
                 ivVideoPlayPause.setImageResource(R.drawable.ic_play_arrow_24dp)
                 showControls()
             }
@@ -552,7 +581,8 @@ open class VideoPlayerActivity : AppActivity() {
             return
         }
         buffering.visibility = View.VISIBLE
-        lifecycleScope.launch {
+        sourceJob?.cancel()
+        sourceJob = lifecycleScope.launch {
             try {
                 val copy = withContext(Dispatchers.IO) {
                     val rawName = tvVideoTitle.text?.toString() ?: "video.mp4"
@@ -894,16 +924,17 @@ open class VideoPlayerActivity : AppActivity() {
     }
 
     /** The value of a gesture, with its icon above it (brightness, volume, seek, speed). */
-    /** 0 = automatic (by the video's shape), 1 = landscape, 2 = portrait. */
+    /** 0 = automatic (by the video's shape), 1 = landscape, 2 = portrait, 3 = the sensor (auto-rotate). */
     private var rotationMode = 0
 
-    /** The rotate button: automatic → landscape → portrait → automatic. */
+    /** The rotate button: automatic → landscape → portrait → auto-rotate (sensor) → automatic. */
     private fun cycleRotation() {
-        rotationMode = (rotationMode + 1) % 3
+        rotationMode = (rotationMode + 1) % 4
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt(KEY_ROTATION, rotationMode).apply()
         val (orientation, label) = when (rotationMode) {
             1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE to R.string.om_video_rotation_landscape
             2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT to R.string.om_video_rotation_portrait
+            3 -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR to R.string.om_video_rotation_sensor
             else -> (if (videoAspect > 1.05f) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) to R.string.om_video_rotation_auto
         }
@@ -1188,6 +1219,8 @@ open class VideoPlayerActivity : AppActivity() {
             KeyEvent.KEYCODE_MEDIA_PAUSE -> p.pause()
             KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> p.seekForward()
             KeyEvent.KEYCODE_MEDIA_REWIND -> p.seekBack()
+            KeyEvent.KEYCODE_MEDIA_NEXT -> if (playlist != null) playNext() else return super.onKeyDown(keyCode, event)
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (playlist != null) playPrevious() else return super.onKeyDown(keyCode, event)
             else -> return super.onKeyDown(keyCode, event)
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Media key $keyCode playing=${p.playWhenReady}")
@@ -1457,8 +1490,18 @@ open class VideoPlayerActivity : AppActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // The video playing now and the selection survive a rotation or the process being killed.
+        playlist?.let { outState.putInt(STATE_PLAYLIST_INDEX, it.currentIndex) }
+        if (selectedPaths.isNotEmpty()) {
+            outState.putStringArrayList(STATE_SELECTED, ArrayList(selectedPaths.map { it.toUri().toString() }))
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        sourceJob?.cancel()
         if (pipReceiverRegistered) {
             runCatching { unregisterReceiver(pipActionReceiver) }
             pipReceiverRegistered = false
@@ -1472,6 +1515,180 @@ open class VideoPlayerActivity : AppActivity() {
         player = null
         tempFile?.delete()
         tempFile = null
+    }
+
+    private fun setupPlaylist(savedInstanceState: Bundle?) {
+        val path = currentPath
+        if (hasCustomSource || path == null) return
+        savedInstanceState?.getStringArrayList(STATE_SELECTED)?.forEach { uri ->
+            runCatching { java8.nio.file.Paths.get(java.net.URI.create(uri)) }.getOrNull()?.let { selectedPaths += it }
+        }
+        btnSelect.visibility = View.VISIBLE
+        btnSelect.setOnClickListener {
+            toggleSelectCurrent()
+            scheduleControlsAutoHide()
+        }
+        btnPrevious.setOnClickListener {
+            playPrevious()
+            scheduleControlsAutoHide()
+        }
+        btnNext.setOnClickListener {
+            playNext()
+            scheduleControlsAutoHide()
+        }
+        btnShuffle.setOnClickListener {
+            toggleShuffle()
+            scheduleControlsAutoHide()
+        }
+        updateSelectUi()
+        val given = intent.extraPathList
+        if (given.size > 1) {
+            val index = intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1).takeIf { given.getOrNull(it) == path }
+                ?: given.indexOf(path)
+            if (index >= 0) {
+                applyPlaylist(VideoPlaylist(given, index), savedInstanceState)
+                return
+            }
+        }
+        // Opened from elsewhere (search, Open as…): the other videos of its folder, by name.
+        if (!path.isLinuxPath || path.isArchivePath) return
+        lifecycleScope.launch {
+            val siblings = withContext(Dispatchers.IO) { siblingVideos(path) }
+            if (!isUiAlive || playlist != null || currentPath != path) return@launch
+            val index = siblings.indexOf(path)
+            if (siblings.size > 1 && index >= 0) applyPlaylist(VideoPlaylist(siblings, index), savedInstanceState)
+        }
+    }
+
+    private fun siblingVideos(path: Path): List<Path> {
+        val dir = path.toFile().parentFile ?: return emptyList()
+        val files = dir.listFiles() ?: return emptyList()
+        val name = path.fileName.toString()
+        return files.asSequence()
+            .filter { it.isFile && !it.name.startsWith('.') }
+            .filter { it.name == name || MimeType.guessFromExtension(it.extension).isVideo }
+            .sortedWith(compareBy(VideoPlaylist.NATURAL_ORDER) { it.name })
+            .map { path.resolveSibling(it.name) }
+            .toList()
+    }
+
+    private fun applyPlaylist(list: VideoPlaylist<Path>, savedInstanceState: Bundle?) {
+        playlist = list
+        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SHUFFLE, false)) list.setShuffled(true)
+        // Back from a rotation or a killed process: the video that was playing, not the first one.
+        val saved = savedInstanceState?.getInt(STATE_PLAYLIST_INDEX, -1) ?: -1
+        if (saved >= 0 && saved != list.currentIndex) {
+            list.select(saved)?.let { path ->
+                if (player != null) {
+                    switchTo(path)
+                } else {
+                    // Still in onCreate: the source is resolved right after, for this path.
+                    currentPath = path
+                    intent.extraPath = path
+                    tvVideoTitle.text = path.fileName?.toString() ?: getString(R.string.om_video_title)
+                    updateSelectUi()
+                }
+            }
+        }
+        btnPrevious.visibility = View.VISIBLE
+        btnNext.visibility = View.VISIBLE
+        btnShuffle.visibility = View.VISIBLE
+        updateShuffleUi()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            Log.i(TAG, "Playlist size=${list.size} index=${list.currentIndex} shuffled=${list.isShuffled}")
+        }
+    }
+
+    /** Previous: back to the start when a few seconds in (like music players), else the previous video. */
+    private fun playPrevious() {
+        val list = playlist ?: return
+        val p = player
+        if (p != null && p.currentPosition > RESTART_INSTEAD_OF_PREVIOUS_MS) {
+            p.seekTo(0)
+            if (!p.isPlaying) p.play()
+            return
+        }
+        list.previous()?.let { switchTo(it) }
+    }
+
+    private fun playNext() {
+        playlist?.next()?.let { switchTo(it) }
+    }
+
+    private fun toggleShuffle() {
+        val list = playlist ?: return
+        list.setShuffled(!list.isShuffled)
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SHUFFLE, list.isShuffled).apply()
+        updateShuffleUi()
+        handler.removeCallbacks(hideSeekFeedbackRunnable)
+        showGestureFeedback(
+            getString(if (list.isShuffled) R.string.om_video_shuffle_on else R.string.om_video_shuffle_off),
+            R.drawable.ic_shuffle_24dp
+        )
+        handler.postDelayed(hideSeekFeedbackRunnable, 1200)
+    }
+
+    private fun updateShuffleUi() {
+        val shuffled = playlist?.isShuffled == true
+        btnShuffle.alpha = if (shuffled) 1f else 0.5f
+        btnShuffle.isSelected = shuffled
+    }
+
+    /** Plays [path] in place of the current video (Next, Previous, the end of one). */
+    private fun switchTo(path: Path) {
+        val p = player ?: return
+        if (path == currentPath && p.playbackState != Player.STATE_IDLE) return
+        val key = resumeKey
+        if (key != null && p.duration != C.TIME_UNSET && p.playbackState != Player.STATE_ENDED) {
+            resumeStore.put(key, p.currentPosition, p.duration)
+        }
+        sourceJob?.cancel()
+        p.stop()
+        p.clearMediaItems()
+        tempFile?.delete()
+        tempFile = null
+        currentPath = path
+        intent.extraPath = path
+        resumeChecked = false
+        orientationChosen = false
+        exceedsCapabilities = false
+        struggleReported = false
+        seekMarkMs = -1L
+        seekMark.visibility = View.GONE
+        seekBarVideo.progress = 0
+        seekBarVideo.secondaryProgress = 0
+        tvVideoElapsed.text = formatTime(0)
+        hidePauseBlur()
+        tvVideoTitle.text = path.fileName?.toString() ?: getString(R.string.om_video_title)
+        updateSelectUi()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            Log.i(TAG, "Playlist switch index=${playlist?.currentIndex} name=${path.fileName}")
+        }
+        resolveSource()
+    }
+
+    private fun toggleSelectCurrent() {
+        val path = currentPath ?: return
+        if (!selectedPaths.add(path)) selectedPaths.remove(path)
+        updateSelectUi()
+        handler.removeCallbacks(hideSeekFeedbackRunnable)
+        showGestureFeedback(getString(R.string.om_video_selected_format, selectedPaths.size))
+        handler.postDelayed(hideSeekFeedbackRunnable, 1000)
+    }
+
+    /** The checkbox of the current video, and the result for the file list (as the image viewer). */
+    private fun updateSelectUi() {
+        val selected = currentPath?.let { it in selectedPaths } == true
+        btnSelect.setImageResource(
+            if (selected) R.drawable.ic_check_box_control_normal_24dp
+            else R.drawable.ic_check_box_outline_blank_control_normal_24dp
+        )
+        btnSelect.isSelected = selected
+        if (selectedPaths.isNotEmpty()) {
+            setResult(Activity.RESULT_OK, Intent().apply { extraPathList = selectedPaths.toList() })
+        } else {
+            setResult(Activity.RESULT_CANCELED)
+        }
     }
 
     private fun locateVideoInExplorer() {
@@ -1510,6 +1727,13 @@ open class VideoPlayerActivity : AppActivity() {
         private const val PREFS = "om_video_player"
         private const val KEY_ROTATION = "rotation_mode"
         private const val KEY_AUTO_PIP = "auto_pip"
+        private const val KEY_SHUFFLE = "shuffle"
+        private const val STATE_PLAYLIST_INDEX = "playlist_index"
+        private const val STATE_SELECTED = "selected"
+        const val EXTRA_PLAYLIST_INDEX = "me.zhanghai.android.files.viewer.video.extra.PLAYLIST_INDEX"
+
+        /** Most videos handed over in the intent (the rest of a huge folder is left out). */
+        const val PLAYLIST_SIZE_MAX = 1000
         private const val ACTION_PIP = "me.zhanghai.android.files.viewer.video.action.PIP"
         private const val EXTRA_PIP_ACTION = "pip_action"
         private const val PIP_REWIND = 1
@@ -1521,6 +1745,7 @@ open class VideoPlayerActivity : AppActivity() {
         private val SPEEDS = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
         private const val NORMAL_SPEED_INDEX = 2
         private const val SCRUB_INTERVAL_MS = 120L
+        private const val RESTART_INSTEAD_OF_PREVIOUS_MS = 3_000L
         private const val PAUSE_BLUR_FADE_MS = 220L
         private const val PAUSE_BLUR_AFTER_SEEK_MS = 350L
 
@@ -1530,5 +1755,20 @@ open class VideoPlayerActivity : AppActivity() {
             }
             context.startActivity(intent)
         }
+
+        /**
+         * An intent for [path] with the folder's [videos] in the list's order as the playlist (as
+         * the image viewer gets the images). Started for a result: the videos marked with Select.
+         */
+        fun intentWithPlaylist(context: Context, path: Path, videos: List<Path>): Intent =
+            Intent(context, VideoPlayerActivity::class.java).apply {
+                extraPath = path
+                val (window, index) = VideoPlaylist.window(videos, path, PLAYLIST_SIZE_MAX)
+                if (window.size > 1) {
+                    extraPathList = window
+                    putExtra(EXTRA_PLAYLIST_INDEX, index)
+                }
+            }
+
     }
 }
