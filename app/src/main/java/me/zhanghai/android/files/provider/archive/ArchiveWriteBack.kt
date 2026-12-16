@@ -179,7 +179,7 @@ object ArchiveWriteBack {
             if (Files.isDirectory(src)) {
                 val children = mutableListOf<Path>()
                 Files.newDirectoryStream(src).use { stream ->
-                    for (child in stream) children += child
+                    for (child in stream) children.add(child)
                 }
                 if (children.isEmpty()) {
                     out += src to "${name.trimEnd('/')}/"
