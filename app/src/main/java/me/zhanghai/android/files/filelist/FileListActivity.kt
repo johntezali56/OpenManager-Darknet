@@ -2527,7 +2527,11 @@ class FileListActivity : AppActivity() {
                     Toast.makeText(this, R.string.om_sec_cannot_move_to_sys_part, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                if (!activeFragment.canWriteTo(activeFragment.currentPath) || !activeFragment.canWriteTo(opposite.currentPath)) {
+                val canMoveSource = activeFragment.canWriteTo(activeFragment.currentPath) ||
+                    activeFragment.isEditableArchivePath(activeFragment.currentPath)
+                val canMoveTarget = activeFragment.canWriteTo(opposite.currentPath) ||
+                    activeFragment.isEditableArchivePath(opposite.currentPath)
+                if (!canMoveSource || !canMoveTarget) {
                     val msgRes = if (opposite.currentPath.isArchivePath) {
                         R.string.om_err_move_into_archive
                     } else {
@@ -2546,7 +2550,8 @@ class FileListActivity : AppActivity() {
                     Toast.makeText(this, R.string.om_sec_cannot_delete_partitions, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                if (!activeFragment.canWriteTo(activeFragment.currentPath)) {
+                if (!activeFragment.canWriteTo(activeFragment.currentPath) &&
+                    !activeFragment.isEditableArchivePath(activeFragment.currentPath)) {
                     Toast.makeText(this, R.string.om_err_perm_denied_dir_ro, Toast.LENGTH_SHORT).show()
                 } else {
                     activeFragment.deleteSelectedFiles()
@@ -2588,9 +2593,13 @@ class FileListActivity : AppActivity() {
         }
         val isPanelA = (activePanelIndex == 0)
         val isArchive = activeFragment.currentPath.isArchivePath
-        val copyVerb = getString(if (isArchive) R.string.om_verb_extract else R.string.om_verb_copy)
+        val opposite = getOppositeFragment(activeFragment)
+        val oppositeIsEditableArchive = activeFragment.isEditableArchivePath(opposite.currentPath)
+        val copyVerb = getString(
+            if (isArchive && !oppositeIsEditableArchive) R.string.om_verb_extract else R.string.om_verb_copy
+        )
 
-        if (isArchive) {
+        if (isArchive && !oppositeIsEditableArchive) {
             btnCopyOpposite.setImageResource(R.drawable.extract_icon_white_24dp)
         } else {
             btnCopyOpposite.setImageResource(R.drawable.copy_icon_white_24dp)
@@ -2614,11 +2623,11 @@ class FileListActivity : AppActivity() {
             TooltipCompat.setTooltipText(btnMoveOpposite, moveLeft)
         }
 
-        val isReadOnly = !activeFragment.canWriteTo(activeFragment.currentPath)
-        val opposite = getOppositeFragment(activeFragment)
-        val oppositeIsArchive = opposite.currentPath.isArchivePath
+        val canMoveSource = activeFragment.canWriteTo(activeFragment.currentPath) ||
+            activeFragment.isEditableArchivePath(activeFragment.currentPath)
+        val canMoveTarget = activeFragment.canWriteTo(opposite.currentPath) || oppositeIsEditableArchive
         val isSameDir = activeFragment.currentPath == opposite.currentPath
-        val moveDisabled = isArchive || isReadOnly || oppositeIsArchive || isSameDir
+        val moveDisabled = !canMoveSource || !canMoveTarget || isSameDir
         btnMoveOpposite.alpha = if (moveDisabled) 0.35f else 1.0f
         btnMoveOpposite.isEnabled = !moveDisabled
 
@@ -4306,9 +4315,13 @@ class FileListActivity : AppActivity() {
                     val selected = activeFragment.selectedFiles
                     if (selected.isNotEmpty()) {
                         val opposite = getOppositeFragment(activeFragment)
+                        val canMoveSource = activeFragment.canWriteTo(activeFragment.currentPath) ||
+                            activeFragment.isEditableArchivePath(activeFragment.currentPath)
+                        val canMoveTarget = activeFragment.canWriteTo(opposite.currentPath) ||
+                            activeFragment.isEditableArchivePath(opposite.currentPath)
                         if (activeFragment.currentPath == opposite.currentPath) {
                             Toast.makeText(this, R.string.om_err_same_src_dest, Toast.LENGTH_SHORT).show()
-                        } else if (!activeFragment.canWriteTo(activeFragment.currentPath) || !activeFragment.canWriteTo(opposite.currentPath)) {
+                        } else if (!canMoveSource || !canMoveTarget) {
                             val msgRes = if (opposite.currentPath.isArchivePath) {
                                 R.string.om_err_move_into_archive
                             } else {
@@ -4323,7 +4336,8 @@ class FileListActivity : AppActivity() {
                 }
                 11 -> {
                     if (activeFragment.selectedFiles.isNotEmpty()) {
-                        if (!activeFragment.canWriteTo(activeFragment.currentPath)) {
+                        if (!activeFragment.canWriteTo(activeFragment.currentPath) &&
+                            !activeFragment.isEditableArchivePath(activeFragment.currentPath)) {
                             Toast.makeText(this, R.string.om_err_perm_denied_dir_ro, Toast.LENGTH_SHORT).show()
                         } else {
                             activeFragment.deleteSelectedFiles()

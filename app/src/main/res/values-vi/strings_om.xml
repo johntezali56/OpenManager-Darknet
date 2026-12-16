@@ -3252,4 +3252,7 @@
     <plurals name="om_delete_size_with_items_calculating">
         <item quantity="other">Kích thước: %1$s • %2$d mục…</item>
     </plurals>
+    <string name="om_share_preparing_archive">Đang chuẩn bị tệp trong gói nén để chia sẻ…</string>
+    <string name="om_share_no_files_in_archive">Không tìm thấy tệp nào để chia sẻ trong mục đã chọn</string>
+    <string name="om_share_archive_failed_format">Không thể chuẩn bị tệp nén để chia sẻ: %1$s</string>
 </resources>

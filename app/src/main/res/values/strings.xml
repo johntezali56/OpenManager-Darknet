@@ -4226,4 +4226,7 @@
     <string name="om_dex_invalid_name">Invalid name</string>
     <string name="om_dex_class_exists_format">%1$s already exists</string>
     <string name="om_dex_tap_save_to_update">Tap Save to update the archive</string>
+    <string name="om_share_preparing_archive">Preparing archive files for sharing…</string>
+    <string name="om_share_no_files_in_archive">No files found to share inside the selection</string>
+    <string name="om_share_archive_failed_format">Cannot prepare archive files to share: %1$s</string>
 </resources>

@@ -1,0 +1,3 @@
+• Dual-pane archive push: copy or move files & folders directly between two open ZIP/APK/JAR/AAR archives without manual extraction
+• Share directly from inside archives: share files or folders inside any archive without manually extracting first
+• Fixed FileProvider seekable descriptor opening for archive entries

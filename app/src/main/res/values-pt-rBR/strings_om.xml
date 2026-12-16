@@ -3168,4 +3168,7 @@
         <item quantity="one">Tamanho: %1$s • %2$d item…</item>
         <item quantity="other">Tamanho: %1$s • %2$d itens…</item>
     </plurals>
+    <string name="om_share_preparing_archive">Preparando arquivos do pacote para compartilhar…</string>
+    <string name="om_share_no_files_in_archive">Nenhum arquivo encontrado para compartilhar na seleção</string>
+    <string name="om_share_archive_failed_format">Não foi possível preparar os arquivos para compartilhar: %1$s</string>
 </resources>

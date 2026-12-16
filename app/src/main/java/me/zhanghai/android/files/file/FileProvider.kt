@@ -29,6 +29,7 @@ import java8.nio.channels.SeekableByteChannel
 import java8.nio.file.AccessDeniedException
 import java8.nio.file.FileSystemException
 import java8.nio.file.FileSystemLoopException
+import java8.nio.file.Files
 import java8.nio.file.NoSuchFileException
 import java8.nio.file.OpenOption
 import java8.nio.file.Path
@@ -38,6 +39,7 @@ import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.app.storageManager
 import me.zhanghai.android.files.compat.ProxyFileDescriptorCallbackCompat
 import me.zhanghai.android.files.compat.openProxyFileDescriptorCompat
+import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.InvalidFileNameException
 import me.zhanghai.android.files.provider.common.IsDirectoryException
 import me.zhanghai.android.files.provider.common.force
@@ -51,6 +53,7 @@ import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.provider.linux.syscall.SyscallException
 import me.zhanghai.android.files.util.hasBits
 import me.zhanghai.android.files.util.withoutPenaltyDeathOnNetwork
+import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -191,6 +194,37 @@ class FileProvider : ContentProvider() {
         val modeBits = ParcelFileDescriptor.parseMode(mode)
         if (path.canOpenDirectly(modeBits)) {
             return ParcelFileDescriptor.open(path.toFile(), modeBits)
+        }
+        if (path.isArchivePath) {
+            if (modeBits.hasBits(ParcelFileDescriptor.MODE_WRITE_ONLY) ||
+                modeBits.hasBits(ParcelFileDescriptor.MODE_READ_WRITE) ||
+                modeBits.hasBits(ParcelFileDescriptor.MODE_TRUNCATE) ||
+                modeBits.hasBits(ParcelFileDescriptor.MODE_CREATE)
+            ) {
+                throw FileNotFoundException("Archive entry is read-only: $path")
+            }
+            val cacheDir = context?.cacheDir
+                ?: throw FileNotFoundException("Cache directory unavailable")
+            val tmp = File.createTempFile("fp_arc_", ".tmp", cacheDir)
+            return try {
+                StrictMode::class.withoutPenaltyDeathOnNetwork {
+                    Files.newInputStream(path).use { input ->
+                        tmp.outputStream().use { out ->
+                            val buf = ByteArray(65536)
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                            }
+                        }
+                    }
+                }
+                ParcelFileDescriptor.open(tmp, ParcelFileDescriptor.MODE_READ_ONLY)
+            } catch (e: IOException) {
+                throw e.toFileNotFoundException()
+            } finally {
+                tmp.delete()
+            }
         }
         val options = modeBits.toOpenOptions()
         val channel = try {

@@ -2911,9 +2911,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                 return
             }
             val areAllFilesArchivePaths = files.all { it.path.isArchivePath }
+            val pasteIntoEditableArchive = isEditableArchivePath(viewModel.currentPath)
             bottomActionMode.title = getString(
                 if (pasteState.copy) {
-                    if (areAllFilesArchivePaths) {
+                    if (areAllFilesArchivePaths && !pasteIntoEditableArchive) {
                         R.string.file_list_paste_extract_title_format
                     } else {
                         R.string.file_list_paste_copy_title_format
@@ -2924,10 +2925,14 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             )
             binding.bottomCreateFileNameEdit.isVisible = false
             bottomActionMode.setMenuResource(R.menu.file_list_paste)
-            val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly
+            val isCurrentPathReadOnly = viewModel.currentPath.fileSystem.isReadOnly && !pasteIntoEditableArchive
             bottomActionMode.menu.findItem(R.id.action_paste)
                 .setTitle(
-                    if (areAllFilesArchivePaths) R.string.file_list_paste_action_extract_here else R.string.paste
+                    if (areAllFilesArchivePaths && !pasteIntoEditableArchive) {
+                        R.string.file_list_paste_action_extract_here
+                    } else {
+                        R.string.paste
+                    }
                 )
                 .isEnabled = !isCurrentPathReadOnly
         }
@@ -3758,11 +3763,44 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     }
 
     private fun shareFiles(paths: List<Path>, mimeTypes: List<MimeType>) {
-        val uris = paths.map { it.fileProviderUri }
-        // Straight to the phone's own share sheet: wrapping it in Android's chooser hid the
-        // maker's panel (Huawei Share, Samsung Quick Share…). Android still asks which app.
-        val intent = uris.createSendStreamIntent(mimeTypes)
-        startActivitySafe(intent)
+        if (paths.none { it.isArchivePath }) {
+            val uris = paths.map { it.fileProviderUri }
+            // Straight to the phone's own share sheet: wrapping it in Android's chooser hid the
+            // maker's panel (Huawei Share, Samsung Quick Share…). Android still asks which app.
+            val intent = uris.createSendStreamIntent(mimeTypes)
+            startActivitySafe(intent)
+            return
+        }
+        val appContext = requireContext().applicationContext
+        showToast(R.string.om_share_preparing_archive)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    me.zhanghai.android.files.provider.archive.ArchiveShareHelper.stagePathsForShare(
+                        appContext.cacheDir, paths, mimeTypes
+                    )
+                }
+            }
+            result.onSuccess { staged ->
+                if (!isAdded) return@onSuccess
+                if (staged.isEmpty()) {
+                    showToast(R.string.om_share_no_files_in_archive)
+                    return@onSuccess
+                }
+                val uris = staged.map { it.first.fileProviderUri }
+                val mimes = staged.map { it.second }
+                startActivitySafe(uris.createSendStreamIntent(mimes))
+            }.onFailure { error ->
+                if (isAdded) {
+                    showToast(
+                        getString(
+                            R.string.om_share_archive_failed_format,
+                            error.message ?: error.javaClass.simpleName
+                        )
+                    )
+                }
+            }
+        }
     }
 
     override fun copyPath(file: FileItem) {
@@ -4109,10 +4147,62 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
         val fromArchive = sources.all { isEditableArchivePath(it) }
         val intoArchive = isEditableArchivePath(target)
         if (!fromArchive && !intoArchive) return false
-        if (fromArchive && intoArchive && sources.all { it.archiveFile == target.archiveFile }) {
-            editArchive(target, { context ->
-                me.zhanghai.android.files.provider.archive.ArchiveWriteBack.moveEntries(context, sources, target)
-            }) { getString(R.string.om_archive_moved_format, sources.size, it.archive.name) }
+        if (fromArchive && intoArchive) {
+            val targetArchive = target.archiveFile
+            if (sources.all { it.archiveFile == targetArchive }) {
+                editArchive(target, { context ->
+                    me.zhanghai.android.files.provider.archive.ArchiveWriteBack.moveEntries(context, sources, target)
+                }) { getString(R.string.om_archive_moved_format, sources.size, it.archive.name) }
+                return true
+            }
+            if (sources.all { it.archiveFile != targetArchive }) {
+                val context = requireContext().applicationContext
+                val targetArchiveName = try { targetArchive.fileName.toString() } catch (_: Exception) { "?" }
+                val host = activity as? FileListActivity
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            me.zhanghai.android.files.provider.archive.ArchiveWriteBack.transferBetweenArchives(
+                                context, sources, target, move = true
+                            )
+                        }
+                    }
+                    if (isAdded) reload()
+                    host?.let { activity ->
+                        if (!activity.isFinishing) {
+                            runCatching { activity.getOppositeFragment(this@FileListFragment).reload() }
+                        }
+                    }
+                    result.onSuccess { transferred ->
+                        val activity = activity ?: return@onSuccess
+                        if (transferred.targetIsApk) {
+                            offerToSignChangedApk(activity, transferred.targetArchive)
+                        } else if (transferred.sourceIsApk && transferred.sourceArchive != null) {
+                            offerToSignChangedApk(activity, transferred.sourceArchive)
+                        } else {
+                            showToast(
+                                getString(
+                                    R.string.om_archive_moved_format,
+                                    transferred.targetNames.size,
+                                    transferred.targetArchive.name
+                                )
+                            )
+                        }
+                    }.onFailure { error ->
+                        if (isAdded) {
+                            showToast(
+                                getString(
+                                    R.string.om_archive_edit_failed_format,
+                                    targetArchiveName,
+                                    error.message ?: error.javaClass.simpleName
+                                )
+                            )
+                        }
+                    }
+                }
+                return true
+            }
+            showToast(R.string.om_err_move_into_archive)
             return true
         }
         if (intoArchive) {

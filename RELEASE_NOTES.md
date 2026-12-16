@@ -1,3 +1,9 @@
+# OpenManager v3.6.5: Envío directo entre comprimidos en doble panel y compartir archivos sin descomprimir
+
+### 📦 Operaciones directas en comprimidos (Issue #8)
+- **Empuje directo entre dos comprimidos:** cuando cada panel tiene abierto un comprimido ZIP/APK/JAR/AAR distinto, puedes copiar o mover archivos y carpetas directamente de un comprimido a otro mediante los botones entre paneles, el menú contextual (`Copiar >>` / `Mover >>`) o copiar y pegar, sin extraer manualmente a una carpeta intermedia y conservando alineación y opciones de firma en APK.
+- **Compartir sin descomprimir:** ahora puedes compartir archivos o carpetas seleccionadas directamente desde el interior de un archivo comprimido hacia otras aplicaciones mediante extracción temporal transparente en caché y descriptor compatible en `FileProvider`.
+
 # OpenManager v3.6.4: Lectura en voz alta (TTS) en libros y PDF, lista de reproducción en el reproductor de video, acciones de paquete en el editor DEX, autocompletado tipo MT y colores en archivos con líneas enormes
 
 ### 🔊 Lectura en voz alta y desplazamiento automático

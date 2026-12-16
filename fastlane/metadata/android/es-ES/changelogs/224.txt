@@ -1,0 +1,3 @@
+• Empuje directo entre comprimidos: copia o mueve archivos y carpetas entre dos archivos ZIP/APK/JAR/AAR abiertos en doble panel sin descomprimir manualmente
+• Compartir desde comprimidos: comparte archivos o carpetas directamente desde el interior de cualquier archivo comprimido sin extraer antes
+• Mejor compatibilidad de descriptores al abrir y compartir entradas de archivos comprimidos

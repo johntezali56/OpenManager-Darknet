@@ -3158,4 +3158,7 @@
     <plurals name="om_delete_size_with_items_calculating">
         <item quantity="other">Ukuran: %1$s • %2$d item…</item>
     </plurals>
+    <string name="om_share_preparing_archive">Menyiapkan file arsip untuk dibagikan…</string>
+    <string name="om_share_no_files_in_archive">Tidak ada file untuk dibagikan di pilihan ini</string>
+    <string name="om_share_archive_failed_format">Tidak dapat menyiapkan file arsip untuk dibagikan: %1$s</string>
 </resources>

@@ -146,7 +146,10 @@ object MtFileMenuHelper {
         // 1. Copy / Extract with directional >> or <<
         val btnCopy = view.findViewById<LinearLayout>(R.id.btnCopy)
         val tvCopyLabel = view.findViewById<TextView>(R.id.tvCopyLabel)
-        val copyVerb = context.getString(if (isArchivePath) R.string.om_mt_action_extract else R.string.om_mt_action_copy)
+        val isOppositeEditableArchive = oppositePath != null && fragment.isEditableArchivePath(oppositePath)
+        val copyVerb = context.getString(
+            if (isArchivePath && !isOppositeEditableArchive) R.string.om_mt_action_extract else R.string.om_mt_action_copy
+        )
 
         if (oppositePath != null) {
             tvCopyLabel.text = if (isPanelA) "$copyVerb >>" else "<< $copyVerb"

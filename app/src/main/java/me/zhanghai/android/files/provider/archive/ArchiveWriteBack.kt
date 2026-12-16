@@ -121,6 +121,15 @@ object ArchiveWriteBack {
 
     data class AddResult(val archive: File, val names: List<String>, val isApk: Boolean)
 
+    data class TransferResult(
+        val targetArchive: File,
+        val targetNames: List<String>,
+        val targetIsApk: Boolean,
+        val sourceArchive: File?,
+        val removedFromSource: List<String>,
+        val sourceIsApk: Boolean
+    )
+
     /** The entry name of [name] made in the folder [targetDir] of an archive: "dir/name[/]". */
     fun newEntryName(targetDir: Path, name: String, directory: Boolean): String {
         val prefix = entryName(targetDir).trim('/').let { if (it.isEmpty()) "" else "$it/" }
@@ -168,7 +177,13 @@ object ArchiveWriteBack {
         val out = mutableListOf<Pair<Path, String>>()
         fun walk(src: Path, name: String) {
             if (Files.isDirectory(src)) {
-                Files.newDirectoryStream(src).use { children ->
+                val children = mutableListOf<Path>()
+                Files.newDirectoryStream(src).use { stream ->
+                    for (child in stream) children += child
+                }
+                if (children.isEmpty()) {
+                    out += src to "${name.trimEnd('/')}/"
+                } else {
                     for (child in children) walk(child, "$name/${child.fileName}")
                 }
             } else {
@@ -188,6 +203,22 @@ object ArchiveWriteBack {
     fun addFiles(context: Context, targetDir: Path, sources: List<Path>): AddResult {
         if (!isSupported(targetDir)) throw IOException("not inside a ZIP, APK, JAR or AAR")
         val archive = targetDir.archiveFile.toFile()
+        if (sources.isNotEmpty() && sources.all { isSupported(it) }) {
+            val sourceArchive = sources.first().archiveFile.toFile()
+            if (sources.all { it.archiveFile.toFile() == sourceArchive } &&
+                sourceArchive.canonicalFile != archive.canonicalFile) {
+                val res = transferBetweenZipFiles(
+                    sourceArchive = sourceArchive,
+                    sourceEntries = sources.map { entryNameOf(it) },
+                    targetArchive = archive,
+                    targetDirEntry = entryNameOf(targetDir),
+                    move = false,
+                    tempDir = context.cacheDir
+                )
+                runCatching { targetDir.archiveRefresh() }
+                return AddResult(archive, res.targetNames, res.targetIsApk)
+            }
+        }
         val isApk = archive.extension.equals("apk", true)
         val entries = entryNamesFor(targetDir, sources)
         val module = ApkModule.loadApkFile(archive)
@@ -200,6 +231,11 @@ object ArchiveWriteBack {
         try {
             val map = module.zipEntryMap
             for ((src, name) in entries) {
+                if (name.endsWith("/")) {
+                    val dirSource = ByteInputSource(ByteArray(0), name).apply { method = ZipEntry.STORED }
+                    map.add(dirSource)
+                    continue
+                }
                 // A readable local file is read in place while writing; anything else (root only,
                 // another archive, a server) is copied to the cache first.
                 val local = (src as? LinuxPath)?.toFile()?.takeIf { it.isFile && it.canRead() }
@@ -243,6 +279,125 @@ object ArchiveWriteBack {
         }
         runCatching { targetDir.archiveRefresh() }
         return AddResult(archive, entries.map { it.second }, isApk)
+    }
+
+    /**
+     * Transfers files and folders directly between two ZIP-family archives without extracting to a
+     * user folder. When [move] is true, the entries are removed from [sourceArchive] only after
+     * [targetArchive] has been rewritten cleanly.
+     */
+    @Throws(IOException::class)
+    fun transferBetweenZipFiles(
+        sourceArchive: File,
+        sourceEntries: List<String>,
+        targetArchive: File,
+        targetDirEntry: String,
+        move: Boolean,
+        tempDir: File
+    ): TransferResult {
+        if (sourceEntries.isEmpty()) throw IOException("nothing to transfer")
+        if (sourceArchive.canonicalFile == targetArchive.canonicalFile) {
+            throw IOException("source and target archive are the same")
+        }
+        val targetPrefix = targetDirEntry.trim('/').let { if (it.isEmpty()) "" else "$it/" }
+        val targetIsApk = targetArchive.extension.equals("apk", true)
+        val sourceIsApk = sourceArchive.extension.equals("apk", true)
+
+        data class StagedEntry(val destAlias: String, val tempFile: File?, val origMethod: Int)
+
+        val staged = LinkedHashMap<String, StagedEntry>()
+        val temps = mutableListOf<File>()
+        try {
+            val sourceModule = ApkModule.loadApkFile(sourceArchive)
+            try {
+                val allInputs = sourceModule.zipEntryMap.listInputSources()
+                for (rawEntry in sourceEntries) {
+                    val bare = rawEntry.trim('/')
+                    if (bare.isEmpty()) throw IOException("the archive root cannot be transferred")
+                    val baseName = bare.substringAfterLast('/')
+                    for (input in allInputs) {
+                        val alias = input.alias
+                        val destAlias = when {
+                            alias == bare -> targetPrefix + baseName
+                            alias == "$bare/" -> "$targetPrefix$baseName/"
+                            alias.startsWith("$bare/") -> targetPrefix + baseName + alias.substring(bare.length)
+                            else -> null
+                        } ?: continue
+                        if (destAlias in staged) continue
+                        if (destAlias.endsWith("/")) {
+                            staged[destAlias] = StagedEntry(destAlias, null, ZipEntry.STORED)
+                        } else {
+                            val tmp = File.createTempFile("xfer_", ".om-tmp", tempDir).also { temps += it }
+                            input.openStream().use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
+                            staged[destAlias] = StagedEntry(destAlias, tmp, input.method)
+                        }
+                    }
+                }
+            } finally {
+                runCatching { sourceModule.close() }
+            }
+
+            if (staged.isEmpty()) throw java8.nio.file.NoSuchFileException(sourceEntries.first())
+
+            val writtenNames = staged.keys.toList()
+            rewrite(targetArchive, tempDir) { map ->
+                for (item in staged.values) {
+                    if (item.tempFile == null) {
+                        map.add(ByteInputSource(ByteArray(0), item.destAlias).apply { method = ZipEntry.STORED })
+                    } else {
+                        val old = map.getInputSource(item.destAlias)
+                        val src = FileInputSource(item.tempFile, item.destAlias)
+                        src.method = old?.method ?: if (targetIsApk && methodFor(item.destAlias, true) == ZipEntry.STORED) {
+                            ZipEntry.STORED
+                        } else {
+                            item.origMethod
+                        }
+                        map.add(src)
+                    }
+                }
+            }
+
+            val removedNames = if (move) {
+                deleteIn(sourceArchive, sourceEntries, tempDir)
+            } else {
+                emptyList()
+            }
+            return TransferResult(
+                targetArchive = targetArchive,
+                targetNames = writtenNames,
+                targetIsApk = targetIsApk,
+                sourceArchive = if (move) sourceArchive else null,
+                removedFromSource = removedNames,
+                sourceIsApk = sourceIsApk
+            )
+        } finally {
+            for (tmp in temps) tmp.delete()
+        }
+    }
+
+    /** Transfers entries directly from one ZIP-family archive path to a folder inside another. */
+    @Throws(IOException::class)
+    fun transferBetweenArchives(
+        context: Context,
+        sources: List<Path>,
+        targetDir: Path,
+        move: Boolean
+    ): TransferResult {
+        if (!isSupported(targetDir)) throw IOException("not inside a ZIP, APK, JAR or AAR")
+        val sourceArchive = sameArchive(sources)
+        val result = transferBetweenZipFiles(
+            sourceArchive = sourceArchive,
+            sourceEntries = sources.map { entryNameOf(it) },
+            targetArchive = targetDir.archiveFile.toFile(),
+            targetDirEntry = entryNameOf(targetDir),
+            move = move,
+            tempDir = context.cacheDir
+        )
+        runCatching { targetDir.archiveRefresh() }
+        if (move && sources.isNotEmpty()) {
+            runCatching { sources.first().archiveRefresh() }
+        }
+        return result
     }
 
     /** The archive file of [path] when it is inside a ZIP, APK, JAR or AAR this class edits. */

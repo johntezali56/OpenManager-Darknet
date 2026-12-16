@@ -4119,4 +4119,7 @@
     <string name="om_dex_invalid_name">Nombre no válido</string>
     <string name="om_dex_class_exists_format">%1$s ya existe</string>
     <string name="om_dex_tap_save_to_update">Pulsa Guardar para actualizar el archivo</string>
+    <string name="om_share_preparing_archive">Preparando archivos del comprimido para compartir…</string>
+    <string name="om_share_no_files_in_archive">No se encontraron archivos para compartir en la selección</string>
+    <string name="om_share_archive_failed_format">No se pudieron preparar los archivos para compartir: %1$s</string>
 </resources>

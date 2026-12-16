@@ -3189,4 +3189,7 @@
         <item quantity="many">Размер: %1$s • %2$d элементов…</item>
         <item quantity="other">Размер: %1$s • %2$d элементов…</item>
     </plurals>
+    <string name="om_share_preparing_archive">Подготовка файлов из архива для отправки…</string>
+    <string name="om_share_no_files_in_archive">В выбранных элементах нет файлов для отправки</string>
+    <string name="om_share_archive_failed_format">Не удалось подготовить файлы архива для отправки: %1$s</string>
 </resources>
