@@ -20,15 +20,21 @@ import java.util.zip.ZipFile
 
 class ApktoolDexOverflowTest {
 
-    private fun writeOverflowSmaliClass(file: File, descriptor: String, classIdx: Int, methods: Int, stringsPerMethod: Int) {
-        val sb = StringBuilder(methods * stringsPerMethod * 40)
+    private fun writeOverflowSmaliClass(file: File, descriptor: String, methods: Int, fieldsPerMethod: Int) {
+        val totalFields = methods * fieldsPerMethod
+        val sb = StringBuilder(totalFields * 56)
         sb.append(".class public ").append(descriptor).append('\n')
         sb.append(".super Ljava/lang/Object;\n\n")
+        for (i in 0 until totalFields) {
+            sb.append(".field public static f").append(i).append(":I\n")
+        }
+        sb.append('\n')
+        var idx = 0
         for (m in 0 until methods) {
             sb.append(".method public static m").append(m).append("()V\n")
             sb.append("    .registers 1\n")
-            for (s in 0 until stringsPerMethod) {
-                sb.append("    const-string v0, \"s_").append(classIdx).append('_').append(m).append('_').append(s).append("\"\n")
+            for (f in 0 until fieldsPerMethod) {
+                sb.append("    sget v0, ").append(descriptor).append("->f").append(idx++).append(":I\n")
             }
             sb.append("    return-void\n")
             sb.append(".end method\n\n")
@@ -38,7 +44,7 @@ class ApktoolDexOverflowTest {
     }
 
     @Test
-    fun `recompileApk auto-splits smali exceeding 65536 strings pins manifest class and cleans stale splits`() {
+    fun `recompileApk auto-splits smali exceeding 65536 fields pins manifest class and cleans stale splits`() {
         val root = Files.createTempDirectory("apktool_overflow_test").toFile()
         try {
             val projectDir = File(root, "project").apply { mkdirs() }
@@ -55,12 +61,12 @@ class ApktoolDexOverflowTest {
             val expectedDescriptors = LinkedHashSet<String>()
             val assembledInputs = ArrayList<String>()
 
-            // 8 * 9 * 920 = 66,240 unique const-string literals (> 65,535 limit in one DEX).
+            // 8 * 9 * 920 = 66,240 unique field_ids (> 65,535 limit in one DEX).
             for (c in 0 until 8) {
                 val desc = "LC$c;"
                 expectedDescriptors += desc
                 val f = File(smaliDir, "C$c.smali")
-                writeOverflowSmaliClass(f, desc, c, methods = 9, stringsPerMethod = 920)
+                writeOverflowSmaliClass(f, desc, methods = 9, fieldsPerMethod = 920)
                 assembledInputs += f.absolutePath
             }
             // Alphabetically sorts after C0..C7, yet must stay in primary classes.dex via AndroidManifest.
@@ -99,7 +105,7 @@ class ApktoolDexOverflowTest {
             } catch (t: Throwable) {
                 overflowCaught = t
             }
-            assertNotNull("Expected single-DEX assembly to overflow >65535 strings", overflowCaught)
+            assertNotNull("Expected single-DEX assembly to overflow >65535 field_ids", overflowCaught)
             assertTrue("isDex64kOverflow should recognize $overflowCaught", ApktoolEngine.isDex64kOverflow(overflowCaught!!))
 
             // 1. Recompile must recover cleanly by auto-splitting across classes.dex & classes2.dex.

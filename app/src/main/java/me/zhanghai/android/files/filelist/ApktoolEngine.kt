@@ -485,10 +485,10 @@ object ApktoolEngine {
                     break
                 }
             } catch (t: Throwable) {
-                var oom: Throwable? = t
-                while (oom != null && oom !is OutOfMemoryError) oom = oom.cause
-                if (oom != null) {
-                    throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", oom)
+                var cause: Throwable? = t
+                while (cause != null && cause !is OutOfMemoryError) cause = cause.cause
+                if (cause != null) {
+                    throw java.io.IOException("Not enough memory to assemble $dexName (${smaliFiles.size} smali files)", cause)
                 }
                 if (isDex64kOverflow(t)) {
                     overflowError = t
