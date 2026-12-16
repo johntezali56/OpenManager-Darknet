@@ -247,6 +247,7 @@ object ArchiveWriteBack {
                     source.method = old?.method ?: methodFor(name, isApk)
                     map.add(source)
                 }
+                module.uncompressedFiles.addPath(map)
                 if (isApk) runCatching { module.setApkSignatureBlock(null) }
                 module.createApkFileWriter(temp).use { writer ->
                     writer.zipAligner = if (isApk) {
@@ -466,6 +467,7 @@ object ArchiveWriteBack {
         }
         try {
             change(module.zipEntryMap)
+            module.uncompressedFiles.addPath(module.zipEntryMap)
             if (isApk) runCatching { module.setApkSignatureBlock(null) }
             module.createApkFileWriter(temp).use { writer ->
                 writer.zipAligner = if (isApk) {
