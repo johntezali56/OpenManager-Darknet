@@ -3405,7 +3405,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             if (item.path == file.path || (!item.attributes.isDirectory && (item.mimeType.isVideo ||
                     SmartFileOpenEngine.classifySmartOpen(item.mimeType.value, item.name) == SmartOpenKind.VIDEO))
             ) {
-                videos += item.path
+                videos.add(item.path)
             }
         }
         val intent = VideoPlayerActivity.intentWithPlaylist(requireContext(), file.path, videos)

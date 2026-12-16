@@ -1521,7 +1521,7 @@ open class VideoPlayerActivity : AppActivity() {
         val path = currentPath
         if (hasCustomSource || path == null) return
         savedInstanceState?.getStringArrayList(STATE_SELECTED)?.forEach { uri ->
-            runCatching { java8.nio.file.Paths.get(java.net.URI.create(uri)) }.getOrNull()?.let { selectedPaths += it }
+            runCatching { java8.nio.file.Paths.get(java.net.URI.create(uri)) }.getOrNull()?.let { selectedPaths.add(it) }
         }
         btnSelect.visibility = View.VISIBLE
         btnSelect.setOnClickListener {
