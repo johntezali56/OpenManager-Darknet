@@ -676,4 +676,17 @@
     <string name="om_dex_replace_string">Thay thế chuỗi trong DEX</string>
     <string name="om_dex_string_replaced_format">Đã cập nhật chuỗi trong %1$d lớp</string>
     <string name="om_dex_string_not_referenced">Chuỗi không được tham chiếu trực tiếp trong mã lớp</string>
+    <string name="om_dex_search_in_package">Tìm trong gói</string>
+    <string name="om_dex_search_in_package_title_format">Tìm trong %1$s</string>
+    <string name="om_dex_add_class">Thêm lớp</string>
+    <string name="om_dex_class_name_hint">Tên lớp (vd: Helper)</string>
+    <string name="om_dex_class_added_format">Đã thêm lớp %1$s</string>
+    <string name="om_dex_export_package_smali">Xuất Smali (.zip)</string>
+    <string name="om_dex_exported_package_format">Đã xuất %1$d lớp vào\n%2$s</string>
+    <string name="om_dex_rename_package">Đổi tên gói</string>
+    <string name="om_dex_rename_package_hint">Tên gói mới</string>
+    <string name="om_dex_package_renamed_format">Đã đổi tên gói: cập nhật %1$d lớp</string>
+    <string name="om_dex_invalid_name">Tên không hợp lệ</string>
+    <string name="om_dex_class_exists_format">%1$s đã tồn tại</string>
+    <string name="om_dex_tap_save_to_update">Nhấn Lưu để cập nhật tệp nén</string>
 </resources>

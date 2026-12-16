@@ -42,6 +42,7 @@ import me.zhanghai.android.files.databinding.ItemDexStringBinding
 import me.zhanghai.android.files.filelist.ApkSignerHelper
 import me.zhanghai.android.files.provider.archive.ArchiveWriteBack
 import me.zhanghai.android.files.provider.archive.archiveFile
+import me.zhanghai.android.files.provider.archive.outermostArchiveFile
 import me.zhanghai.android.files.provider.common.newOutputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
@@ -413,8 +414,13 @@ class DexEditorActivity : AppActivity() {
         }
     }
 
+    /** Long press on a package (MT Manager): search, add class, export Smali, rename, delete, copy. */
     private fun showPackageActionDialog(folder: DexPackageTree.Folder) {
         val options = arrayOf(
+            getString(R.string.om_dex_search_in_package),
+            getString(R.string.om_dex_add_class),
+            getString(R.string.om_dex_export_package_smali),
+            getString(R.string.om_dex_rename_package),
             getString(R.string.om_dex_delete_package_format, folder.classCount),
             getString(R.string.om_dex_copy_name)
         )
@@ -422,7 +428,26 @@ class DexEditorActivity : AppActivity() {
             .setTitle(folder.fullName)
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> {
+                    0 -> showNameInputDialog(
+                        getString(R.string.om_dex_search_in_package_title_format, folder.fullName),
+                        getString(R.string.om_dex_deep_search_hint),
+                        "",
+                        R.string.search
+                    ) { q -> runDeepSearch(q, packageName = folder.fullName) }
+                    1 -> showNameInputDialog(
+                        getString(R.string.om_dex_add_class),
+                        getString(R.string.om_dex_class_name_hint),
+                        "",
+                        R.string.om_dex_add_class
+                    ) { name -> addClassToPackage(folder.fullName, name) }
+                    2 -> exportPackageSmali(folder.fullName)
+                    3 -> showNameInputDialog(
+                        getString(R.string.om_dex_rename_package),
+                        getString(R.string.om_dex_rename_package_hint),
+                        folder.fullName,
+                        R.string.om_dex_rename_package
+                    ) { name -> renamePackage(folder.fullName, name) }
+                    4 -> {
                         val descriptors = DexEngine.descriptorsInPackage(allClasses, folder.fullName)
                         if (descriptors.isEmpty()) return@setItems
                         MaterialAlertDialogBuilder(this)
@@ -434,10 +459,199 @@ class DexEditorActivity : AppActivity() {
                             .setNegativeButton(android.R.string.cancel, null)
                             .show()
                     }
-                    1 -> clipboardManager.copyText(folder.fullName, this)
+                    5 -> clipboardManager.copyText(folder.fullName, this)
                 }
             }
             .show()
+    }
+
+    private fun showNameInputDialog(
+        title: String,
+        hintText: String,
+        initial: String,
+        positiveRes: Int,
+        onOk: (String) -> Unit
+    ) {
+        val input = EditText(this).apply {
+            hint = hintText
+            setText(initial)
+            setSelection(text.length)
+            setPadding(40, 30, 40, 30)
+            isSingleLine = true
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton(positiveRes) { _, _ ->
+                val value = input.text?.toString()?.trim().orEmpty()
+                if (value.isNotEmpty()) onOk(value)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun toastError(e: Throwable) {
+        e.printStackTrace()
+        Toast.makeText(this, getString(R.string.om_error_format, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+    }
+
+    /** [message], plus the reminder to save when an archive still has to be updated. */
+    private fun withSaveHint(message: String): String =
+        if (hasUnsavedChanges()) "$message\n${getString(R.string.om_dex_tap_save_to_update)}" else message
+
+    /** Add class: an empty public class in the DEX that already holds the package (or the first one). */
+    private fun addClassToPackage(packageName: String, simpleName: String) {
+        if (!DexEngine.isValidSimpleClassName(simpleName)) {
+            Toast.makeText(this, R.string.om_dex_invalid_name, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val descriptor = DexEngine.classDescriptor(packageName, simpleName)
+        if (allClasses.any { it.descriptor == descriptor }) {
+            Toast.makeText(this, getString(R.string.om_dex_class_exists_format, "$packageName.$simpleName"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val sourceDex = allClasses.firstOrNull { it.packageName == packageName }?.sourceDexName
+            ?: allClasses.firstOrNull { DexEngine.isInPackage(it.packageName, packageName) }?.sourceDexName
+            ?: ""
+        val entry = entryFor(sourceDex) ?: return
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val workDir = File(cacheDir, "dex_add_${System.currentTimeMillis()}")
+            val result = runCatching {
+                DexEngine.addEmptyClass(entry.localFile, packageName, simpleName, workDir).also {
+                    entry.lastModified = entry.localFile.lastModified()
+                    if (!entry.originalPath.isLinuxPath) entry.dirty = true
+                }
+            }.also { workDir.deleteRecursively() }
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                result.onSuccess {
+                    val shown = if (packageName.isEmpty()) simpleName else "$packageName.$simpleName"
+                    Toast.makeText(
+                        this@DexEditorActivity,
+                        withSaveHint(getString(R.string.om_dex_class_added_format, shown)),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    loadDex(reusePrepared = true)
+                }.onFailure { toastError(it) }
+            }
+        }
+    }
+
+    /** Where an export of [entry] goes: beside the DEX, or beside the APK/archive that holds it. */
+    private fun exportDirFor(entry: LoadedDex): File {
+        val dir = runCatching {
+            if (entry.originalPath.isLinuxPath) {
+                entry.originalPath.toFile().parentFile
+            } else {
+                entry.originalPath.outermostArchiveFile.toFile().parentFile
+            }
+        }.getOrNull()
+        return dir?.takeIf { it.isDirectory && it.canWrite() } ?: getExternalFilesDir(null) ?: cacheDir
+    }
+
+    /** Export Smali: every class of the package (and subpackages) of every loaded DEX, as a .zip. */
+    private fun exportPackageSmali(packageName: String) {
+        val primary = dexEntries.firstOrNull() ?: return
+        val outDir = exportDirFor(primary)
+        val baseName = packageName.ifEmpty { "default" }
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            var outZip = File(outDir, "${baseName}_smali.zip")
+            var n = 2
+            while (outZip.exists()) outZip = File(outDir, "${baseName}_smali ($n).zip").also { n++ }
+            val result = runCatching {
+                outZip.outputStream().use { out ->
+                    DexEngine.exportPackageSmali(dexEntries.map { it.localFile }, packageName, out)
+                }
+            }.onFailure { outZip.delete() }
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                result.onSuccess { count ->
+                    MaterialAlertDialogBuilder(this@DexEditorActivity)
+                        .setTitle(R.string.om_dex_export_package_smali)
+                        .setMessage(getString(R.string.om_dex_exported_package_format, count, outZip.absolutePath))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setNeutralButton(R.string.om_dex_copy_name) { _, _ ->
+                            clipboardManager.copyText(outZip.absolutePath, this@DexEditorActivity)
+                        }
+                        .show()
+                }.onFailure { toastError(it) }
+            }
+        }
+    }
+
+    /**
+     * Rename package: moves its classes in every loaded DEX and rewrites the references to them.
+     * All files are restored if one of them fails, so the DEX set never ends half renamed.
+     */
+    private fun renamePackage(oldPackage: String, newPackage: String) {
+        if (newPackage == oldPackage) return
+        if (!DexEngine.isValidPackageName(oldPackage) || !DexEngine.isValidPackageName(newPackage) ||
+            DexEngine.isInPackage(newPackage, oldPackage)
+        ) {
+            Toast.makeText(this, R.string.om_dex_invalid_name, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val existing = allClasses.mapTo(HashSet()) { it.descriptor }
+        val clash = allClasses.firstOrNull { cls ->
+            DexEngine.isInPackage(cls.packageName, oldPackage) &&
+                DexEngine.renamedDescriptor(cls.descriptor, oldPackage, newPackage) in existing
+        }
+        if (clash != null) {
+            val target = DexEngine.renamedDescriptor(clash.descriptor, oldPackage, newPackage)
+            Toast.makeText(
+                this,
+                getString(R.string.om_dex_class_exists_format, target.removePrefix("L").removeSuffix(";").replace('/', '.')),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            val workDir = File(cacheDir, "dex_rename_${System.currentTimeMillis()}")
+            val backups = LinkedHashMap<LoadedDex, File>()
+            val result = runCatching {
+                workDir.mkdirs()
+                dexEntries.forEachIndexed { i, entry ->
+                    backups[entry] = entry.localFile.copyTo(File(workDir, "backup$i.dex"), overwrite = true)
+                }
+                val changed = mutableListOf<LoadedDex>()
+                var total = 0
+                dexEntries.forEachIndexed { i, entry ->
+                    val count = DexEngine.renamePackage(entry.localFile, oldPackage, newPackage, File(workDir, "w$i"))
+                    if (count > 0) {
+                        total += count
+                        changed += entry
+                    }
+                }
+                for (entry in changed) {
+                    entry.lastModified = entry.localFile.lastModified()
+                    if (!entry.originalPath.isLinuxPath) entry.dirty = true
+                }
+                total
+            }.onFailure {
+                for ((entry, backup) in backups) runCatching { backup.copyTo(entry.localFile, overwrite = true) }
+            }
+            workDir.deleteRecursively()
+            withContext(Dispatchers.Main) {
+                if (!isUiAlive) return@withContext
+                binding.progressBar.visibility = View.GONE
+                result.onSuccess { total ->
+                    if (DexEngine.isInPackage(currentPackage, oldPackage)) {
+                        currentPackage = newPackage + currentPackage.removePrefix(oldPackage)
+                    }
+                    Toast.makeText(
+                        this@DexEditorActivity,
+                        withSaveHint(getString(R.string.om_dex_package_renamed_format, total)),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    loadDex(reusePrepared = true)
+                }.onFailure { toastError(it) }
+            }
+        }
     }
 
     private fun showClassActionDialog(classModel: DexClassModel) {
@@ -645,7 +859,7 @@ class DexEditorActivity : AppActivity() {
             .show()
     }
 
-    private fun runDeepSearch(query: String) {
+    private fun runDeepSearch(query: String, packageName: String? = null) {
         binding.progressBar.visibility = View.VISIBLE
         Toast.makeText(this, R.string.om_dex_searching, Toast.LENGTH_SHORT).show()
         lifecycleScope.launch(Dispatchers.IO) {
@@ -656,7 +870,8 @@ class DexEditorActivity : AppActivity() {
                         entry.localFile,
                         query,
                         sourceDexName = entry.displayName,
-                        limit = 400 - collected.size
+                        limit = 400 - collected.size,
+                        packageName = packageName
                     )
                     if (collected.size >= 400) break
                 }

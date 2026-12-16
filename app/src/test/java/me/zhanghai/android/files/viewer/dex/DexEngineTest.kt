@@ -158,4 +158,124 @@ class DexEngineTest {
             .sortedBy { DexEngine.dexFileOrder(it) }
         assertEquals(listOf("classes.dex", "classes2.dex", "classes3.dex", "classes10.dex"), sorted)
     }
+
+    // Package actions (a848/a850): search in package, add class, export Smali, rename package.
+
+    private fun classesOf(dex: File) =
+        me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dex).classes.associateBy { it.type }
+
+    private inline fun withSampleDex(block: (File, File) -> Unit) {
+        val dir = Files.createTempDirectory("dex_pkg_test").toFile()
+        try {
+            block(buildSampleDex(dir), dir)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `searchCodeAndMembers only searches the given package and its subpackages`() = withSampleDex { dex, _ ->
+        val all = DexEngine.searchCodeAndMembers(dex, "pairip")
+        assertTrue(all.any { it.classDescriptor == "Lcom/pairip2/Other;" })
+        val inPackage = DexEngine.searchCodeAndMembers(dex, "pairip", packageName = "com.pairip")
+        assertEquals(
+            setOf("Lcom/pairip/SignatureCheck;", "Lcom/pairip/licensecheck/LicenseClient;"),
+            inPackage.mapTo(HashSet()) { it.classDescriptor }
+        )
+        // Code of another package that calls into it is not part of it.
+        assertTrue(DexEngine.searchCodeAndMembers(dex, "verify").any { it.classDescriptor == "Lcom/example/AppMain;" })
+        assertTrue(DexEngine.searchCodeAndMembers(dex, "verify", packageName = "com.pairip")
+            .none { it.classDescriptor == "Lcom/example/AppMain;" })
+        assertTrue(DexEngine.searchCodeAndMembers(dex, "license_fail", packageName = "com.example").isEmpty())
+        assertEquals(1, DexEngine.searchCodeAndMembers(dex, "license_fail", packageName = "com.pairip.licensecheck").size)
+    }
+
+    @Test
+    fun `addEmptyClass adds a class with a constructor and refuses duplicates and bad names`() = withSampleDex { dex, dir ->
+        val desc = DexEngine.addEmptyClass(dex, "com.example", "Helper", File(dir, "work"))
+        assertEquals("Lcom/example/Helper;", desc)
+        val classes = classesOf(dex)
+        assertEquals(5, classes.size)
+        val helper = classes.getValue(desc)
+        assertEquals("Ljava/lang/Object;", helper.superclass)
+        assertTrue(helper.methods.any { it.name == "<init>" })
+        // The other classes are untouched.
+        assertTrue(DexEngine.disassembleClassDef(classes.getValue("Lcom/example/AppMain;")).contains("z_tail_marker"))
+        assertEquals(5, DexEngine.parseDexFull(dex).classes.size)
+
+        for ((pkg, name) in listOf("com.example" to "Helper", "com.example" to "1Bad", "com..x" to "Ok", "com.example" to "a.b")) {
+            assertTrue("$pkg/$name", runCatching { DexEngine.addEmptyClass(dex, pkg, name, File(dir, "w2")) }.isFailure)
+        }
+        assertEquals(5, classesOf(dex).size)
+    }
+
+    @Test
+    fun `exportPackageSmali writes one smali entry per class of the package`() = withSampleDex { dex, _ ->
+        val out = java.io.ByteArrayOutputStream()
+        // The same DEX twice: each class is written once.
+        val count = DexEngine.exportPackageSmali(listOf(dex, dex), "com.pairip", out)
+        assertEquals(2, count)
+        val entries = LinkedHashMap<String, String>()
+        java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+            while (true) {
+                val e = zip.nextEntry ?: break
+                entries[e.name] = zip.readBytes().toString(Charsets.UTF_8)
+            }
+        }
+        assertEquals(setOf("com/pairip/SignatureCheck.smali", "com/pairip/licensecheck/LicenseClient.smali"), entries.keys)
+        assertTrue(entries.getValue("com/pairip/SignatureCheck.smali").contains(".class public Lcom/pairip/SignatureCheck;"))
+        assertTrue(entries.getValue("com/pairip/SignatureCheck.smali").contains("pairip_guard"))
+    }
+
+    @Test
+    fun `renamePackageInSmali moves only types of the package`() {
+        val smali = """
+            .method a(ILcom/a/B;[Lcom/a/C;J[[Lcom/a/sub/D;)Lcom/a/E;
+            invoke-static {}, Lcom/a/B;->go(Lcom/ab/X;ZLcom/a/B;)V
+            .field f:Lorg/xLcom/a/B;
+        """.trimIndent()
+        val renamed = DexEngine.renamePackageInSmali(smali, "com.a", "net.z")
+        assertEquals(
+            """
+            .method a(ILnet/z/B;[Lnet/z/C;J[[Lnet/z/sub/D;)Lnet/z/E;
+            invoke-static {}, Lnet/z/B;->go(Lcom/ab/X;ZLnet/z/B;)V
+            .field f:Lorg/xLcom/a/B;
+            """.trimIndent(),
+            renamed
+        )
+        assertEquals("Lnet/z/sub/D;", DexEngine.renamedDescriptor("Lcom/a/sub/D;", "com.a", "net.z"))
+        assertEquals("Lcom/ab/D;", DexEngine.renamedDescriptor("Lcom/ab/D;", "com.a", "net.z"))
+    }
+
+    @Test
+    fun `renamePackage moves classes and rewrites references in other packages`() = withSampleDex { dex, dir ->
+        val count = DexEngine.renamePackage(dex, "com.pairip", "org.guard", File(dir, "work"))
+        // Its two classes plus AppMain, which calls SignatureCheck.verify().
+        assertEquals(3, count)
+        val classes = classesOf(dex)
+        assertEquals(
+            setOf("Lorg/guard/SignatureCheck;", "Lorg/guard/licensecheck/LicenseClient;", "Lcom/pairip2/Other;", "Lcom/example/AppMain;"),
+            classes.keys
+        )
+        val main = DexEngine.disassembleClassDef(classes.getValue("Lcom/example/AppMain;"))
+        assertTrue(main.contains("Lorg/guard/SignatureCheck;->verify()V"))
+        assertFalse(main.contains("Lcom/pairip/"))
+        assertTrue(DexEngine.disassembleClassDef(classes.getValue("Lorg/guard/SignatureCheck;")).contains("pairip_guard"))
+        // Strings and the look-alike package are kept.
+        assertTrue(DexEngine.parseDexFull(dex).strings.any { it.value == "Привет мир" })
+
+        // Nothing left to rename; a package inside itself or a bad name is refused.
+        assertEquals(0, DexEngine.renamePackage(dex, "com.pairip", "org.other", File(dir, "w2")))
+        assertTrue(runCatching { DexEngine.renamePackage(dex, "org.guard", "org.guard.inner", File(dir, "w3")) }.isFailure)
+        assertTrue(runCatching { DexEngine.renamePackage(dex, "org.guard", "org..x", File(dir, "w4")) }.isFailure)
+        assertEquals(4, classesOf(dex).size)
+    }
+
+    @Test
+    fun `renamePackage refuses to overwrite an existing class`() = withSampleDex { dex, dir ->
+        DexEngine.addEmptyClass(dex, "com.pairip2", "SignatureCheck", File(dir, "w1"))
+        val before = dex.readBytes()
+        assertTrue(runCatching { DexEngine.renamePackage(dex, "com.pairip", "com.pairip2", File(dir, "w2")) }.isFailure)
+        assertTrue(before.contentEquals(dex.readBytes()))
+    }
 }

@@ -72,14 +72,195 @@ object DexEngine {
 
     fun descriptorsInPackage(classes: Iterable<DexClassModel>, packageName: String): Set<String> =
         classes.asSequence()
-            .filter { cls ->
-                if (packageName.isEmpty()) {
-                    cls.packageName.isEmpty()
-                } else {
-                    cls.packageName == packageName || cls.packageName.startsWith("$packageName.")
+            .filter { cls -> isInPackage(cls.packageName, packageName) }
+            .mapTo(LinkedHashSet()) { it.descriptor }
+
+    /** [classPackage] is [packageName] or one of its subpackages ("" is the default package). */
+    fun isInPackage(classPackage: String, packageName: String): Boolean =
+        if (packageName.isEmpty()) {
+            classPackage.isEmpty()
+        } else {
+            classPackage == packageName || classPackage.startsWith("$packageName.")
+        }
+
+    private val JAVA_IDENTIFIER = Regex("""[A-Za-z_$][A-Za-z0-9_$]*""")
+
+    /** A Java package name such as `com.example.app` (no empty parts). */
+    fun isValidPackageName(name: String): Boolean =
+        name.isNotEmpty() && name.split('.').all { JAVA_IDENTIFIER.matches(it) }
+
+    /** A simple class name such as `Helper` or `Outer$Inner`. */
+    fun isValidSimpleClassName(name: String): Boolean = JAVA_IDENTIFIER.matches(name)
+
+    /** `com.example` + `Helper` → `Lcom/example/Helper;`. */
+    fun classDescriptor(packageName: String, simpleName: String): String =
+        if (packageName.isEmpty()) "L$simpleName;" else "L${packageName.replace('.', '/')}/$simpleName;"
+
+    /** Smali of a public class with only a default constructor. */
+    fun defaultClassSmali(descriptor: String): String {
+        val simple = getSimpleClassName(descriptor)
+        return """
+            |.class public $descriptor
+            |.super Ljava/lang/Object;
+            |.source "$simple.java"
+            |
+            |
+            |# direct methods
+            |.method public constructor <init>()V
+            |    .registers 1
+            |
+            |    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+            |
+            |    return-void
+            |.end method
+            |""".trimMargin()
+    }
+
+    /**
+     * Adds an empty public class `packageName.simpleName` to [dexFile] (Add class, a848/a850).
+     * Returns its descriptor; fails if the name is invalid or the class already exists.
+     */
+    fun addEmptyClass(dexFile: File, packageName: String, simpleName: String, workDir: File): String {
+        require(packageName.isEmpty() || isValidPackageName(packageName)) { "Invalid package name: $packageName" }
+        require(isValidSimpleClassName(simpleName)) { "Invalid class name: $simpleName" }
+        val descriptor = classDescriptor(packageName, simpleName)
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        require(dexBacked.classes.none { it.type == descriptor }) { "Class already exists: $descriptor" }
+        workDir.mkdirs()
+        val assembled = assembleClasses(mapOf(descriptor to defaultClassSmali(descriptor)), workDir)
+        val newClass = assembled[descriptor] ?: throw java.io.IOException("Could not assemble $descriptor")
+        val classes = LinkedHashSet<ClassDef>(dexBacked.classes)
+        classes += newClass
+        writeClasses(dexBacked.opcodes, classes, dexFile)
+        return descriptor
+    }
+
+    /**
+     * Writes the Smali of every class of [packageName] (and its subpackages) found in [dexFiles]
+     * to [output] as a ZIP, one `com/example/Foo.smali` per class (Export package, a848/a850).
+     * Returns the number of classes written.
+     */
+    fun exportPackageSmali(
+        dexFiles: List<File>,
+        packageName: String,
+        output: java.io.OutputStream,
+        checkCancelled: () -> Unit = {}
+    ): Int {
+        var count = 0
+        val written = HashSet<String>()
+        java.util.zip.ZipOutputStream(java.io.BufferedOutputStream(output)).use { zip ->
+            for (dex in dexFiles) {
+                val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dex)
+                for (cls in dexBacked.classes) {
+                    if (!isInPackage(getPackageName(cls.type), packageName)) continue
+                    checkCancelled()
+                    val path = cls.type.removePrefix("L").removeSuffix(";") + ".smali"
+                    // The same class in two DEX files: the first one is kept, as the runtime does.
+                    if (!written.add(path)) continue
+                    zip.putNextEntry(java.util.zip.ZipEntry(path))
+                    zip.write(disassembleClassDef(cls).toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
+                    count++
                 }
             }
-            .mapTo(LinkedHashSet()) { it.descriptor }
+        }
+        return count
+    }
+
+    /**
+     * `Lold/pkg/` at the start of a descriptor (not inside another name), in Smali text: after a
+     * non-name character, or after primitives/array marks of a prototype such as `(IJ[Lold/pkg/A;)`.
+     */
+    private fun packagePrefixRegex(oldPackage: String): Regex =
+        Regex(
+            "(?:(?<![A-Za-z0-9_$/])|(?<=[(;)\\[][ZBSCIJFD\\[]{1,64}))L" +
+                Regex.escape(oldPackage.replace('.', '/') + "/")
+        )
+
+    /** [smali] with every type of [oldPackage] (and subpackages) moved to [newPackage]. */
+    fun renamePackageInSmali(smali: String, oldPackage: String, newPackage: String): String =
+        smali.replace(packagePrefixRegex(oldPackage), Regex.escapeReplacement("L" + newPackage.replace('.', '/') + "/"))
+
+    /** [descriptor] moved from [oldPackage] to [newPackage], or itself if outside it. */
+    fun renamedDescriptor(descriptor: String, oldPackage: String, newPackage: String): String {
+        val oldPrefix = "L" + oldPackage.replace('.', '/') + "/"
+        return if (descriptor.startsWith(oldPrefix)) {
+            "L" + newPackage.replace('.', '/') + "/" + descriptor.substring(oldPrefix.length)
+        } else {
+            descriptor
+        }
+    }
+
+    /**
+     * Moves every class of [oldPackage] (and its subpackages) to [newPackage] in [dexFile] and
+     * rewrites the references to them in every class of the file (Rename package, a848/a850).
+     * Each affected class is disassembled, its descriptors moved, and assembled again; nothing is
+     * written unless all of them assemble. Returns the number of classes rewritten.
+     */
+    fun renamePackage(
+        dexFile: File,
+        oldPackage: String,
+        newPackage: String,
+        workDir: File,
+        checkCancelled: () -> Unit = {}
+    ): Int {
+        require(isValidPackageName(oldPackage)) { "Invalid package name: $oldPackage" }
+        require(isValidPackageName(newPackage)) { "Invalid package name: $newPackage" }
+        if (oldPackage == newPackage) return 0
+        require(!isInPackage(newPackage, oldPackage)) { "$newPackage is inside $oldPackage" }
+        val oldPrefix = "L" + oldPackage.replace('.', '/') + "/"
+        val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+        val existing = dexBacked.classes.mapTo(HashSet()) { it.type }
+        val affected = dexBacked.classes.filter { cls ->
+            checkCancelled()
+            cls.type.startsWith(oldPrefix) || DexReferenceScan.references(cls, oldPrefix)
+        }
+        if (affected.isEmpty()) return 0
+        val smaliByNewType = LinkedHashMap<String, String>()
+        for (cls in affected) {
+            checkCancelled()
+            val newType = renamedDescriptor(cls.type, oldPackage, newPackage)
+            if (newType != cls.type && newType in existing) {
+                throw IllegalStateException("Class already exists: $newType")
+            }
+            smaliByNewType[newType] = renamePackageInSmali(disassembleClassDef(cls), oldPackage, newPackage)
+        }
+        workDir.mkdirs()
+        val assembled = assembleClasses(smaliByNewType, workDir, checkCancelled)
+        if (assembled.size != smaliByNewType.size) {
+            val failed = smaliByNewType.keys.filterNot { it in assembled }
+            throw java.io.IOException("Could not assemble: " + failed.take(5).joinToString())
+        }
+        val affectedTypes = affected.mapTo(HashSet()) { it.type }
+        val classes = LinkedHashSet<ClassDef>()
+        for (cls in dexBacked.classes) {
+            classes += if (cls.type in affectedTypes) {
+                assembled.getValue(renamedDescriptor(cls.type, oldPackage, newPackage))
+            } else {
+                cls
+            }
+        }
+        writeClasses(dexBacked.opcodes, classes, dexFile)
+        return assembled.size
+    }
+
+    /** Writes [classes] as a DEX over [target], through a temporary file. */
+    private fun writeClasses(opcodes: Opcodes, classes: Set<ClassDef>, target: File) {
+        val merged = object : DexFile {
+            override fun getClasses(): Set<ClassDef> = classes
+            override fun getOpcodes(): Opcodes = opcodes
+        }
+        val temp = File(target.parentFile, "${target.name}.tmp")
+        DexFileFactory.writeDexFile(temp.absolutePath, merged)
+        if (temp.length() == 0L) {
+            temp.delete()
+            throw java.io.IOException("Error writing the DEX file")
+        }
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
+        }
+    }
 
     fun parseDexFull(dexFile: File, sourceDexName: String = dexFile.name): DexParsedData {
         val dexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
@@ -226,11 +407,16 @@ object DexEngine {
         return hits
     }
 
+    /**
+     * Classes, members and code matching [query]. With [packageName], only the classes of that
+     * package and its subpackages are searched ("Search in package", a848/a850).
+     */
     fun searchCodeAndMembers(
         dexFile: File,
         query: String,
         sourceDexName: String = dexFile.name,
-        limit: Int = 500
+        limit: Int = 500,
+        packageName: String? = null
     ): List<DexSearchHit> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
@@ -265,6 +451,7 @@ object DexEngine {
             val desc = cls.type
             val simple = getSimpleClassName(desc)
             val pkg = getPackageName(desc)
+            if (packageName != null && !isInPackage(pkg, packageName)) continue
             if (desc.contains(q, ignoreCase = true) ||
                 simple.contains(q, ignoreCase = true) ||
                 pkg.contains(q, ignoreCase = true)

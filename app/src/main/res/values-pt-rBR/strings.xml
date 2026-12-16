@@ -837,4 +837,17 @@
     <string name="om_dex_replace_string">Substituir string no DEX</string>
     <string name="om_dex_string_replaced_format">String atualizada em %1$d classes</string>
     <string name="om_dex_string_not_referenced">A string não é referenciada diretamente no código das classes</string>
+    <string name="om_dex_search_in_package">Pesquisar no pacote</string>
+    <string name="om_dex_search_in_package_title_format">Pesquisar em %1$s</string>
+    <string name="om_dex_add_class">Adicionar classe</string>
+    <string name="om_dex_class_name_hint">Nome da classe (ex.: Helper)</string>
+    <string name="om_dex_class_added_format">Classe %1$s adicionada</string>
+    <string name="om_dex_export_package_smali">Exportar Smali (.zip)</string>
+    <string name="om_dex_exported_package_format">%1$d classes exportadas para\n%2$s</string>
+    <string name="om_dex_rename_package">Renomear pacote</string>
+    <string name="om_dex_rename_package_hint">Novo nome do pacote</string>
+    <string name="om_dex_package_renamed_format">Pacote renomeado: %1$d classes atualizadas</string>
+    <string name="om_dex_invalid_name">Nome inválido</string>
+    <string name="om_dex_class_exists_format">%1$s já existe</string>
+    <string name="om_dex_tap_save_to_update">Toque em Salvar para atualizar o arquivo</string>
 </resources>

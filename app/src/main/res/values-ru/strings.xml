@@ -868,4 +868,17 @@
     <string name="om_dex_replace_string">Заменить строку в DEX</string>
     <string name="om_dex_string_replaced_format">Строка обновлена в %1$d классах</string>
     <string name="om_dex_string_not_referenced">Строка не используется напрямую в коде классов</string>
+    <string name="om_dex_search_in_package">Поиск в пакете</string>
+    <string name="om_dex_search_in_package_title_format">Поиск в %1$s</string>
+    <string name="om_dex_add_class">Добавить класс</string>
+    <string name="om_dex_class_name_hint">Имя класса (например, Helper)</string>
+    <string name="om_dex_class_added_format">Класс %1$s добавлен</string>
+    <string name="om_dex_export_package_smali">Экспорт Smali (.zip)</string>
+    <string name="om_dex_exported_package_format">Экспортировано классов: %1$d\n%2$s</string>
+    <string name="om_dex_rename_package">Переименовать пакет</string>
+    <string name="om_dex_rename_package_hint">Новое имя пакета</string>
+    <string name="om_dex_package_renamed_format">Пакет переименован, обновлено классов: %1$d</string>
+    <string name="om_dex_invalid_name">Недопустимое имя</string>
+    <string name="om_dex_class_exists_format">%1$s уже существует</string>
+    <string name="om_dex_tap_save_to_update">Нажмите «Сохранить», чтобы обновить архив</string>
 </resources>

@@ -771,4 +771,17 @@
     <string name="om_dex_replace_string">Ganti string di DEX</string>
     <string name="om_dex_string_replaced_format">String diperbarui di %1$d kelas</string>
     <string name="om_dex_string_not_referenced">String tidak dirujuk langsung di kode kelas</string>
+    <string name="om_dex_search_in_package">Cari di paket</string>
+    <string name="om_dex_search_in_package_title_format">Cari di %1$s</string>
+    <string name="om_dex_add_class">Tambah kelas</string>
+    <string name="om_dex_class_name_hint">Nama kelas (mis. Helper)</string>
+    <string name="om_dex_class_added_format">Kelas %1$s ditambahkan</string>
+    <string name="om_dex_export_package_smali">Ekspor Smali (.zip)</string>
+    <string name="om_dex_exported_package_format">%1$d kelas diekspor ke\n%2$s</string>
+    <string name="om_dex_rename_package">Ganti nama paket</string>
+    <string name="om_dex_rename_package_hint">Nama paket baru</string>
+    <string name="om_dex_package_renamed_format">Paket diganti namanya: %1$d kelas diperbarui</string>
+    <string name="om_dex_invalid_name">Nama tidak valid</string>
+    <string name="om_dex_class_exists_format">%1$s sudah ada</string>
+    <string name="om_dex_tap_save_to_update">Ketuk Simpan untuk memperbarui arsip</string>
 </resources>

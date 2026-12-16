@@ -774,4 +774,17 @@
     <string name="om_dex_replace_string">在 DEX 中替换字符串</string>
     <string name="om_dex_string_replaced_format">已在 %1$d 个类中更新字符串</string>
     <string name="om_dex_string_not_referenced">该字符串未在类代码中被直接引用</string>
+    <string name="om_dex_search_in_package">在包中搜索</string>
+    <string name="om_dex_search_in_package_title_format">在 %1$s 中搜索</string>
+    <string name="om_dex_add_class">添加类</string>
+    <string name="om_dex_class_name_hint">类名（例如 Helper）</string>
+    <string name="om_dex_class_added_format">已添加类 %1$s</string>
+    <string name="om_dex_export_package_smali">导出 Smali（.zip）</string>
+    <string name="om_dex_exported_package_format">已导出 %1$d 个类到\n%2$s</string>
+    <string name="om_dex_rename_package">重命名包</string>
+    <string name="om_dex_rename_package_hint">新的包名</string>
+    <string name="om_dex_package_renamed_format">包已重命名：已更新 %1$d 个类</string>
+    <string name="om_dex_invalid_name">名称无效</string>
+    <string name="om_dex_class_exists_format">%1$s 已存在</string>
+    <string name="om_dex_tap_save_to_update">点击“保存”以更新压缩包</string>
 </resources>

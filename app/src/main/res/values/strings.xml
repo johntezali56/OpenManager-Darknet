@@ -4194,4 +4194,17 @@
     <string name="om_dex_replace_string">Replace string in DEX</string>
     <string name="om_dex_string_replaced_format">Updated string in %1$d classes</string>
     <string name="om_dex_string_not_referenced">String is not directly referenced in class code</string>
+    <string name="om_dex_search_in_package">Search in package</string>
+    <string name="om_dex_search_in_package_title_format">Search in %1$s</string>
+    <string name="om_dex_add_class">Add class</string>
+    <string name="om_dex_class_name_hint">Class name (e.g. Helper)</string>
+    <string name="om_dex_class_added_format">Class %1$s added</string>
+    <string name="om_dex_export_package_smali">Export Smali (.zip)</string>
+    <string name="om_dex_exported_package_format">Exported %1$d classes to\n%2$s</string>
+    <string name="om_dex_rename_package">Rename package</string>
+    <string name="om_dex_rename_package_hint">New package name</string>
+    <string name="om_dex_package_renamed_format">Package renamed: %1$d classes updated</string>
+    <string name="om_dex_invalid_name">Invalid name</string>
+    <string name="om_dex_class_exists_format">%1$s already exists</string>
+    <string name="om_dex_tap_save_to_update">Tap Save to update the archive</string>
 </resources>
