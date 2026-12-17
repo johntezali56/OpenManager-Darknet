@@ -135,6 +135,8 @@
     <string name="text_editor_symbol_bar">辅助符号栏</string>
     <string name="text_editor_auto_indent">自动缩进</string>
     <string name="text_editor_auto_close_pairs">自动补全括号和引号</string>
+    <string name="text_editor_auto_complete">代码自动补全</string>
+    <string name="text_editor_auto_complete_desc">输入 XML 和 Smali 时提供 MT 风格的建议</string>
     <string name="text_editor_pinch_to_zoom">双指缩放</string>
     <string name="text_editor_show_wrap_arrows">显示换行箭头 (↳)</string>
     <string name="text_editor_highlight_current_line">高亮当前行</string>
@@ -1210,8 +1212,10 @@
     <string name="om_sign_v1_desc">经典 META-INF 签名，适用于旧设备或旧 ROM。</string>
     <string name="om_sign_v2">V2 (Android 7.0+)</string>
     <string name="om_sign_v2_desc">完整 APK v2 文件签名，仅适用于 Android 7.0 或更高版本。</string>
-    <string name="om_sign_v1_v2">V1 + V2（混合 - 推荐）</string>
-    <string name="om_sign_v1_v2_desc">JAR 方案 + APK 签名方案 v2，兼容性最佳（Android 4.4 到 15+）。</string>
+    <string name="om_sign_v1_v2_v3">V1 + V2 + V3（混合 - 推荐）</string>
+    <string name="om_sign_v1_v2_v3_desc">JAR 方案 + APK 签名方案 v2 和 v3，兼容性最佳（Android 4.4 到 15+）。</string>
+    <string name="om_sign_v2_v3">V2 + V3（现代 - Android 7.0+）</string>
+    <string name="om_sign_v2_v3_desc">APK 签名方案 v2 和 v3，不含旧版 v1 JAR 签名。仅适用于现代设备。</string>
     <string name="om_sign_keystore_label">签名密钥 (Keystore)：</string>
     <string name="om_sign_testkey">testkey（AOSP 默认）</string>
     <string name="om_sign_testkey_desc">自动生成的标准 RSA 2048 位密钥。</string>

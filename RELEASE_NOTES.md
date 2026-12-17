@@ -1,3 +1,14 @@
+# OpenManager v3.6.6: Firma V1+V2+V3 clara en el diálogo y autocompletado del editor como preferencia
+
+### ✍️ Firma de APK: esquemas V3 visibles (Issue #11)
+- **La opción recomendada ahora se llama `V1 + V2 + V3`:** antes decía «V1 + V2» aunque la firma ya aplicaba también el esquema V3. La etiqueta y la descripción reflejan el comportamiento real (JAR + APK Signature Scheme v2 y v3).
+- **Nueva opción `V2 + V3 (Moderno - Android 7.0+)`:** firma con los esquemas v2 y v3 sin la firma JAR v1 heredada, para quien solo apunta a dispositivos modernos, igual que en MT Manager.
+- Los mensajes de progreso y de éxito muestran el nombre legible del esquema en vez del identificador interno.
+
+### ⌨️ Autocompletado del editor en Preferencias
+- **Nuevo interruptor «Autocompletado de código»** en Preferencias del editor de texto (activado por defecto): sugerencias tipo MT al escribir XML (nombres de etiqueta, atributos `android:` y valores) y Smali. Quien no lo quiera puede apagarlo.
+
+
 # OpenManager v3.6.5: Envío directo entre comprimidos en doble panel y compartir archivos sin descomprimir
 
 ### 📦 Operaciones directas en comprimidos (Issue #8)

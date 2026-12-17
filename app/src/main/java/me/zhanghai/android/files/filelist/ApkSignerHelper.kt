@@ -7,6 +7,7 @@ package me.zhanghai.android.files.filelist
 
 import me.zhanghai.android.files.provider.sftp.client.SecurityProviderHelper
 import android.app.Activity
+import androidx.annotation.StringRes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -68,10 +69,21 @@ import java.util.zip.ZipOutputStream
 
 object ApkSignerHelper {
 
-    enum class SignScheme {
-        V1_AND_V2,
-        V1_ONLY,
-        V2_ONLY
+    /**
+     * Which APK signature schemes to apply, with a human label for messages. `V1_AND_V2` is the
+     * recommended combo and already applies v1 + v2 + v3 (kept under this name for compatibility);
+     * its label reads "V1 + V2 + V3". `V2_AND_V3` drops the legacy v1 JAR signature.
+     */
+    enum class SignScheme(
+        val v1: Boolean,
+        val v2: Boolean,
+        val v3: Boolean,
+        @StringRes val labelRes: Int
+    ) {
+        V1_AND_V2(true, true, true, R.string.om_sign_v1_v2_v3),
+        V2_AND_V3(false, true, true, R.string.om_sign_v2_v3),
+        V1_ONLY(true, false, false, R.string.om_sign_v1),
+        V2_ONLY(false, true, false, R.string.om_sign_v2)
     }
 
     private var cachedKeyPair: Pair<PrivateKey, X509Certificate>? = null
@@ -182,16 +194,13 @@ object ApkSignerHelper {
         minSdk: Int?
     ) {
         val signerConfig = ApkSigner.SignerConfig.Builder("CERT", privateKey, listOf(cert)).build()
-        val v1 = scheme == SignScheme.V1_AND_V2 || scheme == SignScheme.V1_ONLY
-        val v2 = scheme == SignScheme.V1_AND_V2 || scheme == SignScheme.V2_ONLY
-        val v3 = scheme == SignScheme.V1_AND_V2
         val builder = ApkSigner.Builder(listOf(signerConfig))
             .setInputApk(inputFile)
             .setOutputApk(outputFile)
             .setOtherSignersSignaturesPreserved(false)
-            .setV1SigningEnabled(v1)
-            .setV2SigningEnabled(v2)
-            .setV3SigningEnabled(v3)
+            .setV1SigningEnabled(scheme.v1)
+            .setV2SigningEnabled(scheme.v2)
+            .setV3SigningEnabled(scheme.v3)
         if (minSdk != null) builder.setMinSdkVersion(minSdk)
         builder.build().sign()
     }
@@ -338,6 +347,7 @@ object ApkSignerHelper {
 
         val rbSchemeV1 = view.findViewById<RadioButton>(R.id.rbSchemeV1)
         val rbSchemeV2 = view.findViewById<RadioButton>(R.id.rbSchemeV2)
+        val rbSchemeV2V3 = view.findViewById<RadioButton>(R.id.rbSchemeV2V3)
 
         val rbKeyCustom = view.findViewById<RadioButton>(R.id.rbKeyCustom)
         val layoutCustomKeyOptions = view.findViewById<LinearLayout>(R.id.layoutCustomKeyOptions)
@@ -422,6 +432,7 @@ object ApkSignerHelper {
             }
 
             val scheme = when {
+                rbSchemeV2V3.isChecked -> SignScheme.V2_AND_V3
                 rbSchemeV1.isChecked -> SignScheme.V1_ONLY
                 rbSchemeV2.isChecked -> SignScheme.V2_ONLY
                 else -> SignScheme.V1_AND_V2
@@ -539,7 +550,7 @@ object ApkSignerHelper {
         runBackgroundWithDialog(
             activity = activity,
             title = activity.getString(R.string.om_sign_progress_title),
-            message = activity.getString(R.string.om_sign_progress_msg_format, scheme.name)
+            message = activity.getString(R.string.om_sign_progress_msg_format, activity.getString(scheme.labelRes))
         ) {
             var success = false
             var errorMsg: String? = null
@@ -606,7 +617,7 @@ object ApkSignerHelper {
                 if (success) {
                     Toast.makeText(
                         activity,
-                        activity.getString(R.string.om_sign_success_format, scheme.name, outputFileName),
+                        activity.getString(R.string.om_sign_success_format, activity.getString(scheme.labelRes), outputFileName),
                         Toast.LENGTH_LONG
                     ).show()
                     onComplete?.invoke(targetPath)

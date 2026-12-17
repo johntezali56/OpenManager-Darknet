@@ -134,6 +134,8 @@
     <string name="text_editor_symbol_bar">Barra de símbolos auxiliar</string>
     <string name="text_editor_auto_indent">Recuo automático</string>
     <string name="text_editor_auto_close_pairs">Fechar parênteses e aspas automaticamente</string>
+    <string name="text_editor_auto_complete">Autocompletar código</string>
+    <string name="text_editor_auto_complete_desc">Sugestões no estilo MT ao digitar XML e Smali</string>
     <string name="text_editor_pinch_to_zoom">Pinçar para zoom</string>
     <string name="text_editor_show_wrap_arrows">Mostrar setas de quebra (↳)</string>
     <string name="text_editor_highlight_current_line">Destacar linha atual</string>
@@ -1209,8 +1211,10 @@
     <string name="om_sign_v1_desc">Assinatura clássica META-INF. Para dispositivos ou ROMs antigos.</string>
     <string name="om_sign_v2">V2 (Android 7.0+)</string>
     <string name="om_sign_v2_desc">Assinatura completa do APK v2. Só para Android 7.0 ou superior.</string>
-    <string name="om_sign_v1_v2">V1 + V2 (híbrido - recomendado)</string>
-    <string name="om_sign_v1_v2_desc">Esquema JAR + esquema de assinatura APK v2. Compatibilidade máxima (Android 4.4 a 15+).</string>
+    <string name="om_sign_v1_v2_v3">V1 + V2 + V3 (híbrido - recomendado)</string>
+    <string name="om_sign_v1_v2_v3_desc">Esquema JAR + esquema de assinatura APK v2 e v3. Compatibilidade máxima (Android 4.4 a 15+).</string>
+    <string name="om_sign_v2_v3">V2 + V3 (moderno - Android 7.0+)</string>
+    <string name="om_sign_v2_v3_desc">Esquema de assinatura APK v2 e v3, sem a assinatura JAR v1 antiga. Só para dispositivos modernos.</string>
     <string name="om_sign_keystore_label">Chave de assinatura (Keystore):</string>
     <string name="om_sign_testkey">testkey (padrão AOSP)</string>
     <string name="om_sign_testkey_desc">Chave RSA padrão de 2048 bits gerada automaticamente.</string>

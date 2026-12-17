@@ -134,6 +134,8 @@
     <string name="text_editor_symbol_bar">Thanh ký hiệu phụ</string>
     <string name="text_editor_auto_indent">Tự thụt lề</string>
     <string name="text_editor_auto_close_pairs">Tự đóng ngoặc &amp; dấu nháy</string>
+    <string name="text_editor_auto_complete">Tự động hoàn thành mã</string>
+    <string name="text_editor_auto_complete_desc">Gợi ý kiểu MT khi gõ XML và Smali</string>
     <string name="text_editor_pinch_to_zoom">Chụm để thu phóng</string>
     <string name="text_editor_show_wrap_arrows">Hiện mũi tên ngắt dòng (↳)</string>
     <string name="text_editor_highlight_current_line">Tô sáng dòng hiện tại</string>
@@ -1209,8 +1211,10 @@
     <string name="om_sign_v1_desc">Chữ ký META-INF cổ điển. Cho thiết bị hoặc ROM cũ.</string>
     <string name="om_sign_v2">V2 (Android 7.0+)</string>
     <string name="om_sign_v2_desc">Chữ ký toàn tệp APK v2. Chỉ cho Android 7.0 trở lên.</string>
-    <string name="om_sign_v1_v2">V1 + V2 (kết hợp - khuyến nghị)</string>
-    <string name="om_sign_v1_v2_desc">Lược đồ JAR + lược đồ chữ ký APK v2. Tương thích tối đa (Android 4.4 đến 15+).</string>
+    <string name="om_sign_v1_v2_v3">V1 + V2 + V3 (kết hợp - khuyến nghị)</string>
+    <string name="om_sign_v1_v2_v3_desc">Lược đồ JAR + lược đồ chữ ký APK v2 và v3. Tương thích tối đa (Android 4.4 đến 15+).</string>
+    <string name="om_sign_v2_v3">V2 + V3 (hiện đại - Android 7.0+)</string>
+    <string name="om_sign_v2_v3_desc">Lược đồ chữ ký APK v2 và v3, không có chữ ký JAR v1 cũ. Chỉ cho thiết bị hiện đại.</string>
     <string name="om_sign_keystore_label">Khóa ký (Keystore):</string>
     <string name="om_sign_testkey">testkey (mặc định AOSP)</string>
     <string name="om_sign_testkey_desc">Khóa RSA 2048-bit chuẩn được tạo tự động.</string>

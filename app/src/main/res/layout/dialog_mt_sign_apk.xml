@@ -99,7 +99,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:checked="true"
-                android:text="@string/om_sign_v1_v2"
+                android:text="@string/om_sign_v1_v2_v3"
                 android:textColor="#FFFFFF"
                 android:textSize="13.5sp" />
 
@@ -108,7 +108,24 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="32dp"
                 android:layout_marginBottom="8dp"
-                android:text="@string/om_sign_v1_v2_desc"
+                android:text="@string/om_sign_v1_v2_v3_desc"
+                android:textColor="#888888"
+                android:textSize="11sp" />
+
+            <RadioButton
+                android:id="@+id/rbSchemeV2V3"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/om_sign_v2_v3"
+                android:textColor="#FFFFFF"
+                android:textSize="13.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="32dp"
+                android:layout_marginBottom="8dp"
+                android:text="@string/om_sign_v2_v3_desc"
                 android:textColor="#888888"
                 android:textSize="11sp" />
 

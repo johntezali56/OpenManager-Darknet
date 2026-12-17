@@ -21,6 +21,7 @@ object TextEditorSettings {
     private const val PREF_SHOW_SYMBOL_BAR = "text_editor_show_symbol_bar"
     private const val PREF_AUTO_INDENT = "text_editor_auto_indent"
     private const val PREF_AUTO_CLOSE_PAIRS = "text_editor_auto_close_pairs"
+    private const val PREF_AUTO_COMPLETE = "text_editor_auto_complete"
     private const val PREF_PINCH_TO_ZOOM = "text_editor_pinch_to_zoom"
     private const val PREF_READ_ONLY_DEFAULT = "text_editor_read_only_default"
     private const val PREF_CONFIRM_ON_EXIT = "text_editor_confirm_on_exit"
@@ -158,6 +159,18 @@ object TextEditorSettings {
     fun setAutoClosePairs(context: Context, enabled: Boolean) {
         PreferenceManager.getDefaultSharedPreferences(context).edit {
             putBoolean(PREF_AUTO_CLOSE_PAIRS, enabled)
+        }
+    }
+
+    /** MT-style suggestions while typing XML/Smali. On by default. */
+    fun isAutoComplete(context: Context): Boolean {
+        val sp = PreferenceManager.getDefaultSharedPreferences(context)
+        return sp.getBoolean(PREF_AUTO_COMPLETE, true)
+    }
+
+    fun setAutoComplete(context: Context, enabled: Boolean) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit {
+            putBoolean(PREF_AUTO_COMPLETE, enabled)
         }
     }
 

@@ -200,6 +200,13 @@ class TextEditorPreferencesDialogFragment : DialogFragment() {
             notifyChanged()
         }
 
+        // 9b. Autocomplete (MT-style)
+        binding.switchAutoComplete.isChecked = TextEditorSettings.isAutoComplete(context)
+        binding.switchAutoComplete.setOnCheckedChangeListener { _, isChecked ->
+            TextEditorSettings.setAutoComplete(context, isChecked)
+            notifyChanged()
+        }
+
         // 10. Pinch to Zoom
         binding.switchPinchZoom.isChecked = TextEditorSettings.isPinchToZoom(context)
         binding.switchPinchZoom.setOnCheckedChangeListener { _, isChecked ->

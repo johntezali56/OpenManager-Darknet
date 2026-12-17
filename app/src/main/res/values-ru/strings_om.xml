@@ -134,6 +134,8 @@
     <string name="text_editor_symbol_bar">Панель дополнительных символов</string>
     <string name="text_editor_auto_indent">Автоотступ</string>
     <string name="text_editor_auto_close_pairs">Автозакрытие скобок и кавычек</string>
+    <string name="text_editor_auto_complete">Автодополнение кода</string>
+    <string name="text_editor_auto_complete_desc">Подсказки в стиле MT при вводе XML и Smali</string>
     <string name="text_editor_pinch_to_zoom">Масштаб щипком</string>
     <string name="text_editor_show_wrap_arrows">Показывать стрелки переноса (↳)</string>
     <string name="text_editor_highlight_current_line">Подсвечивать текущую строку</string>
@@ -1209,8 +1211,10 @@
     <string name="om_sign_v1_desc">Классическая подпись META-INF. Для старых устройств и прошивок.</string>
     <string name="om_sign_v2">V2 (Android 7.0+)</string>
     <string name="om_sign_v2_desc">Полная подпись файла APK v2. Только для Android 7.0 и выше.</string>
-    <string name="om_sign_v1_v2">V1 + V2 (гибрид — рекомендуется)</string>
-    <string name="om_sign_v1_v2_desc">Схема JAR + схема подписи APK v2. Максимальная совместимость (Android 4.4 – 15+).</string>
+    <string name="om_sign_v1_v2_v3">V1 + V2 + V3 (гибрид — рекомендуется)</string>
+    <string name="om_sign_v1_v2_v3_desc">Схема JAR + схема подписи APK v2 и v3. Максимальная совместимость (Android 4.4 – 15+).</string>
+    <string name="om_sign_v2_v3">V2 + V3 (современный — Android 7.0+)</string>
+    <string name="om_sign_v2_v3_desc">Схема подписи APK v2 и v3, без устаревшей подписи JAR v1. Только для современных устройств.</string>
     <string name="om_sign_keystore_label">Ключ подписи (Keystore):</string>
     <string name="om_sign_testkey">testkey (по умолчанию AOSP)</string>
     <string name="om_sign_testkey_desc">Стандартный ключ RSA 2048 бит, создаётся автоматически.</string>

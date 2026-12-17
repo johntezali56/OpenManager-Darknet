@@ -134,6 +134,8 @@
     <string name="text_editor_symbol_bar">Bilah simbol tambahan</string>
     <string name="text_editor_auto_indent">Indentasi otomatis</string>
     <string name="text_editor_auto_close_pairs">Tutup kurung &amp; tanda kutip otomatis</string>
+    <string name="text_editor_auto_complete">Pelengkapan otomatis kode</string>
+    <string name="text_editor_auto_complete_desc">Saran gaya MT saat mengetik XML dan Smali</string>
     <string name="text_editor_pinch_to_zoom">Cubit untuk zoom</string>
     <string name="text_editor_show_wrap_arrows">Tampilkan panah bungkus (↳)</string>
     <string name="text_editor_highlight_current_line">Sorot baris saat ini</string>
@@ -1209,8 +1211,10 @@
     <string name="om_sign_v1_desc">Tanda tangan META-INF klasik. Untuk perangkat atau ROM lama.</string>
     <string name="om_sign_v2">V2 (Android 7.0+)</string>
     <string name="om_sign_v2_desc">Tanda tangan file APK v2 penuh. Hanya untuk Android 7.0 atau lebih baru.</string>
-    <string name="om_sign_v1_v2">V1 + V2 (hibrida - disarankan)</string>
-    <string name="om_sign_v1_v2_desc">Skema JAR + skema tanda tangan APK v2. Kompatibilitas maksimal (Android 4.4 hingga 15+).</string>
+    <string name="om_sign_v1_v2_v3">V1 + V2 + V3 (hibrida - disarankan)</string>
+    <string name="om_sign_v1_v2_v3_desc">Skema JAR + skema tanda tangan APK v2 dan v3. Kompatibilitas maksimal (Android 4.4 hingga 15+).</string>
+    <string name="om_sign_v2_v3">V2 + V3 (modern - Android 7.0+)</string>
+    <string name="om_sign_v2_v3_desc">Skema tanda tangan APK v2 dan v3, tanpa tanda tangan JAR v1 lama. Hanya untuk perangkat modern.</string>
     <string name="om_sign_keystore_label">Kunci tanda tangan (Keystore):</string>
     <string name="om_sign_testkey">testkey (default AOSP)</string>
     <string name="om_sign_testkey_desc">Kunci RSA 2048-bit standar yang dibuat otomatis.</string>
