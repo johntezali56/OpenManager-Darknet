@@ -2137,9 +2137,7 @@
     <string name="om_remote_section_commands_summary">%1$s (+%2$d)</string>
     <string name="om_video_speed">Velocidade de reprodução</string>
     <string name="om_video_stats">Estatísticas de reprodução</string>
-    <string name="om_video_exceeds_capabilities">Este vídeo %1$s está acima do que o decodificador do dispositivo declara. Ele será reproduzido com o decodificador de hardware, descartando quadros atrasados para manter o áudio fluido.</string>
     <string name="om_video_resumed">Continuando em %1$s</string>
-    <string name="om_video_software_decoding">Este dispositivo decodifica este vídeo %1$s por software, então ele pode travar. Cópias menores (1080p) rodam lisas.</string>
     <string name="om_term_keys_layout">Layout da barra de teclas</string>
     <string name="om_term_keys_full">Barra completa (3 linhas)</string>
     <string name="om_term_keys_compact">Barra compacta (1 linha)</string>

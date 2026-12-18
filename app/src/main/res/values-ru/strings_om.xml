@@ -2141,9 +2141,7 @@
     <string name="om_remote_section_commands_summary">%1$s (+%2$d)</string>
     <string name="om_video_speed">Скорость воспроизведения</string>
     <string name="om_video_stats">Статистика воспроизведения</string>
-    <string name="om_video_exceeds_capabilities">Это видео %1$s превышает заявленные возможности декодера устройства. Оно воспроизводится аппаратным декодером с пропуском опоздавших кадров, чтобы звук оставался плавным.</string>
     <string name="om_video_resumed">Продолжение с %1$s</string>
-    <string name="om_video_software_decoding">Это устройство декодирует видео %1$s программно, поэтому возможны рывки. Уменьшенные копии (1080p) воспроизводятся плавно.</string>
     <string name="om_term_keys_layout">Раскладка панели клавиш</string>
     <string name="om_term_keys_full">Полная панель (3 ряда)</string>
     <string name="om_term_keys_compact">Компактная панель (1 ряд)</string>

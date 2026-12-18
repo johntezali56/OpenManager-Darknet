@@ -521,14 +521,12 @@ open class VideoPlayerActivity : AppActivity() {
         override fun onTracksChanged(tracks: Tracks) {
             val video = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_VIDEO } ?: return
             val support = if (video.length > 0) video.getTrackSupport(0) else C.FORMAT_HANDLED
+            // No popup over the video (users asked, MT Manager shows none): the video plays
+            // anyway, and the stats panel says it exceeds the declared decoder limits.
             if (support == C.FORMAT_EXCEEDS_CAPABILITIES && !exceedsCapabilities) {
                 exceedsCapabilities = true
                 val format = video.getTrackFormat(0)
-                Toast.makeText(
-                    this@VideoPlayerActivity,
-                    getString(R.string.om_video_exceeds_capabilities, "${format.width}×${format.height}"),
-                    Toast.LENGTH_LONG
-                ).show()
+                Log.i(TAG, "Video ${format.width}x${format.height} exceeds declared decoder capabilities")
             }
         }
 
@@ -1006,7 +1004,7 @@ open class VideoPlayerActivity : AppActivity() {
         Toast.makeText(this, getString(R.string.om_video_resumed, formatTime(saved)), Toast.LENGTH_SHORT).show()
     }
 
-    /** Tells the user once when a software decoder drops most frames of a big video. */
+    /** Notes once when a software decoder drops most frames of a big video. */
     private fun checkDecoderKeepsUp(p: ExoPlayer) {
         if (struggleReported || !p.isPlaying) return
         val format = p.videoFormat ?: return
@@ -1015,12 +1013,8 @@ open class VideoPlayerActivity : AppActivity() {
         val software = isSoftwareDecoder(decoderName)
         if (isDecoderStruggling(counters.renderedOutputBufferCount, counters.droppedBufferCount, software)) {
             struggleReported = true
+            // Logged and shown in the stats panel only, no popup over the video.
             Log.i(TAG, "Software decoder cannot keep up with ${format.width}x${format.height}")
-            Toast.makeText(
-                this,
-                getString(R.string.om_video_software_decoding, "${format.width}×${format.height}"),
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 

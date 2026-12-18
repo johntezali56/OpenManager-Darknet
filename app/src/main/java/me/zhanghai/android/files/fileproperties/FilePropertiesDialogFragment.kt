@@ -17,6 +17,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -242,14 +243,29 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
         if (isDir) {
             val (_, tvContents) = addRow(
                 getString(R.string.file_properties_basic_contents),
-                "Calculando..."
+                getString(R.string.om_prop_calculating)
             )
             tvSizeOrContents = tvContents
+            // Like MT Manager, the count and size grow while the walk runs instead of
+            // showing "Calculating…" until it ends (issue #13).
+            fun showContents(folders: Int, files: Int, bytes: Long) {
+                if (!isAdded) return
+                val humanSize = bytes.asFileSize().formatHumanReadable(context)
+                tvContents.text = getString(R.string.om_props_folders_files_size, folders, files, humanSize)
+            }
             lifecycleScope.launch(Dispatchers.IO) {
+                val walkScope = this
                 var folderCount = 0
                 var fileCount = 0
                 var totalBytes = 0L
-                val native = me.zhanghai.android.files.filejob.NativeWalk.dirSize(path) { _, _, _ -> isActive }
+                var lastShown = 0L
+                fun postProgress(folders: Int, files: Int, bytes: Long) {
+                    walkScope.launch(Dispatchers.Main) { showContents(folders, files, bytes) }
+                }
+                val native = me.zhanghai.android.files.filejob.NativeWalk.dirSize(path) { files, dirs, bytes ->
+                    if (isActive) postProgress(dirs.toInt(), files.toInt(), bytes)
+                    isActive
+                }
                 if (native != null) {
                     fileCount = native[0].toInt()
                     folderCount = native[1].toInt()
@@ -270,6 +286,11 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                         ): FileVisitResult {
                             fileCount++
                             totalBytes += attrs.size()
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastShown >= PROGRESS_INTERVAL_MS) {
+                                lastShown = now
+                                postProgress(folderCount, fileCount, totalBytes)
+                            }
                             return if (isActive) FileVisitResult.CONTINUE else FileVisitResult.TERMINATE
                         }
 
@@ -284,13 +305,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                         ): FileVisitResult = FileVisitResult.CONTINUE
                     })
                 } catch (_: Throwable) {}
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
-                    val humanSize = totalBytes.asFileSize().formatHumanReadable(context)
-                    tvContents.text = getString(
-                        R.string.om_props_folders_files_size, folderCount, fileCount, humanSize
-                    )
-                }
+                withContext(Dispatchers.Main) { showContents(folderCount, fileCount, totalBytes) }
             }
         } else {
             val sizeBytes = file.attributes.fileSize
@@ -650,6 +665,8 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
     }
 
     companion object {
+        private const val PROGRESS_INTERVAL_MS = 150L
+
         fun show(file: FileItem, fragment: Fragment) {
             FilePropertiesDialogFragment().putArgs(Args(file)).show(fragment)
         }

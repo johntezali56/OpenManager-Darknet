@@ -182,10 +182,12 @@ object MtFileMenuHelper {
         val isOppositeSame = (oppositePath != null && fragment.currentPath == oppositePath)
         val isOppositeArchive = (oppositePath?.isArchivePath == true)
         val isOppositeEditable = oppositePath != null && fragment.isEditableArchivePath(oppositePath)
+        // The same folder in both panels does not disable the button: a tap says so, and a long
+        // press still cuts to the clipboard, to paste somewhere else (user report).
         val moveBlocked = if (isEditableArchive || isOppositeEditable) {
-            !canEditEntries || isOppositeSame || (isOppositeArchive && !isOppositeEditable)
+            !canEditEntries || (isOppositeArchive && !isOppositeEditable)
         } else {
-            isReadOnly || isArchivePath || isOppositeArchive || isOppositeSame || isBlockPartition
+            isReadOnly || isArchivePath || isOppositeArchive || isBlockPartition
         }
         if (moveBlocked) {
             btnMove.alpha = 0.4f
@@ -200,7 +202,7 @@ object MtFileMenuHelper {
             btnMove.setOnClickListener {
                 dialog.dismissSafely()
                 if (oppositePath != null) {
-                    if (fragment.currentPath == oppositePath) {
+                    if (isOppositeSame) {
                         Toast.makeText(context, R.string.om_same_source_target, Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }

@@ -2137,9 +2137,7 @@
     <string name="om_remote_section_commands_summary">%1$s（另外 %2$d 个）</string>
     <string name="om_video_speed">播放速度</string>
     <string name="om_video_stats">播放统计</string>
-    <string name="om_video_exceeds_capabilities">此 %1$s 视频超出了设备解码器声明的能力。将使用硬件解码器播放，并丢弃迟到的帧以保持音频流畅。</string>
     <string name="om_video_resumed">从 %1$s 继续播放</string>
-    <string name="om_video_software_decoding">此设备使用软件解码这个 %1$s 视频，可能会卡顿。较小的副本 (1080p) 可以流畅播放。</string>
     <string name="om_term_keys_layout">按键栏布局</string>
     <string name="om_term_keys_full">完整按键栏（3 行）</string>
     <string name="om_term_keys_compact">紧凑按键栏（1 行）</string>

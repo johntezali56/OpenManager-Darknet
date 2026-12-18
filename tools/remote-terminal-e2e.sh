@@ -1782,7 +1782,7 @@ for clip in om_4k_h264.mp4 om_1080p_hevc.mp4; do
     fi
     if [ "$clip" = om_4k_h264.mp4 ]; then
         if grep -q "Software decoder cannot keep up" "$OUT/video_${clip%.mp4}.log"; then
-            pass "4K on a software decoder tells the user why it stutters"
+            pass "4K on a software decoder logs why it stutters"
         elif echo "$decoder" | grep -qE "^(OMX\.google|c2\.android)"; then
             log "      (software decoder kept up, no hint needed)"
         fi

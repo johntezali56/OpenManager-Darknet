@@ -1,3 +1,16 @@
+# OpenManager v3.6.7: Tamaño de carpetas en vivo en Propiedades, reproductor sin avisos emergentes y Mover con pulsación larga en paneles iguales
+
+### 📁 Propiedades: tamaño en tiempo real (Issue #13)
+- **El tamaño de una carpeta crece mientras se calcula**, como en MT Manager: carpetas, archivos y peso total se actualizan en vivo en lugar de mostrar «Calculando…» hasta el final.
+- El texto «Calculando…» de Propiedades y del cálculo de hash ya aparece traducido en todos los idiomas.
+
+### 🎬 Reproductor de video sin avisos técnicos
+- **Ya no aparecen mensajes emergentes sobre el decodificador** («supera las capacidades del decodificador», «decodificación por software») encima del video. El video se reproduce igual y ese dato sigue disponible en el panel de estadísticas.
+
+### ✂️ Mover con la misma carpeta en ambos paneles
+- **La pulsación larga en Mover vuelve a cortar al portapapeles** aunque los dos paneles muestren la misma carpeta, para pegar en otro sitio. Antes el botón quedaba deshabilitado por completo; ahora el toque normal avisa de que origen y destino coinciden.
+
+
 # OpenManager v3.6.6: Firma V1+V2+V3 clara en el diálogo y autocompletado del editor como preferencia
 
 ### ✍️ Firma de APK: esquemas V3 visibles (Issue #11)

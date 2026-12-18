@@ -2135,9 +2135,7 @@
     <string name="om_remote_section_commands_summary">%1$s (+%2$d)</string>
     <string name="om_video_speed">Tốc độ phát</string>
     <string name="om_video_stats">Thống kê phát</string>
-    <string name="om_video_exceeds_capabilities">Video %1$s này vượt mức bộ giải mã của thiết bị công bố. Sẽ phát bằng bộ giải mã phần cứng và bỏ các khung hình trễ để âm thanh vẫn mượt.</string>
     <string name="om_video_resumed">Tiếp tục từ %1$s</string>
-    <string name="om_video_software_decoding">Thiết bị này giải mã video %1$s bằng phần mềm nên có thể giật. Bản nhỏ hơn (1080p) sẽ phát mượt.</string>
     <string name="om_term_keys_layout">Bố cục thanh phím</string>
     <string name="om_term_keys_full">Thanh đầy đủ (3 hàng)</string>
     <string name="om_term_keys_compact">Thanh gọn (1 hàng)</string>

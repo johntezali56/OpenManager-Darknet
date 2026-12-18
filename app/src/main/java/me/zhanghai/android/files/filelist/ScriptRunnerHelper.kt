@@ -921,10 +921,10 @@ object ScriptRunnerHelper {
             hashesCalculated = true
             btnAction2.isEnabled = false
             btnAction2.alpha = 0.5f
-            val (_, tvCrc) = addRow("CRC32", "Calculando...")
-            val (_, tvMd5) = addRow("MD5", "Calculando...")
-            val (_, tvSha1) = addRow("SHA-1", "Calculando...")
-            val (_, tvSha256) = addRow("SHA-256", "Calculando...")
+            val (_, tvCrc) = addRow("CRC32", activity.getString(R.string.om_prop_calculating))
+            val (_, tvMd5) = addRow("MD5", activity.getString(R.string.om_prop_calculating))
+            val (_, tvSha1) = addRow("SHA-1", activity.getString(R.string.om_prop_calculating))
+            val (_, tvSha256) = addRow("SHA-256", activity.getString(R.string.om_prop_calculating))
 
             activeJobs += uiScope.launch {
                 try {
