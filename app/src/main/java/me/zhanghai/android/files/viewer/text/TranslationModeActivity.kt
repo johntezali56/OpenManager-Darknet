@@ -324,7 +324,8 @@ class TranslationModeActivity : AppActivity() {
         val rbGoogle = engineButton(R.string.om_arsc_trans_engine_google, checked = true)
         val rbMyMemory = engineButton(R.string.om_arsc_trans_engine_mymemory)
         val rbLibre = engineButton(R.string.om_arsc_trans_engine_libre)
-        val defaultDst = JsonTranslation.targetLangFromFileName(file.name)
+        // The file here is a copy in the cache (text.json): the language is in the real name.
+        val defaultDst = JsonTranslation.targetLangFromFileName((intent.getStringExtra(EXTRA_NAME) ?: file.name).substringAfterLast('/'))
             ?: Locale.getDefault().language.takeIf { it.length == 2 } ?: "es"
         val etDst = EditText(this).apply {
             setText(defaultDst)
