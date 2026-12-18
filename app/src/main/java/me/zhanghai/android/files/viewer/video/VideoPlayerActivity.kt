@@ -1487,7 +1487,10 @@ open class VideoPlayerActivity : AppActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // The video playing now and the selection survive a rotation or the process being killed.
-        playlist?.let { outState.putInt(STATE_PLAYLIST_INDEX, it.currentIndex) }
+        playlist?.let {
+            outState.putInt(STATE_PLAYLIST_INDEX, it.currentIndex)
+            outState.putBoolean(STATE_SHUFFLED, it.isShuffled)
+        }
         if (selectedPaths.isNotEmpty()) {
             outState.putStringArrayList(STATE_SELECTED, ArrayList(selectedPaths.map { it.toUri().toString() }))
         }
@@ -1568,7 +1571,9 @@ open class VideoPlayerActivity : AppActivity() {
 
     private fun applyPlaylist(list: VideoPlaylist<Path>, savedInstanceState: Bundle?) {
         playlist = list
-        if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(KEY_SHUFFLE, false)) list.setShuffled(true)
+        // Shuffle lasts while the player is open: every video opened from a panel starts in that
+        // panel's order (Telegram 930: a Shuffle left on from before looked like the sort ignored).
+        if (savedInstanceState?.getBoolean(STATE_SHUFFLED, false) == true) list.setShuffled(true)
         // Back from a rotation or a killed process: the video that was playing, not the first one.
         val saved = savedInstanceState?.getInt(STATE_PLAYLIST_INDEX, -1) ?: -1
         if (saved >= 0 && saved != list.currentIndex) {
@@ -1613,7 +1618,6 @@ open class VideoPlayerActivity : AppActivity() {
     private fun toggleShuffle() {
         val list = playlist ?: return
         list.setShuffled(!list.isShuffled)
-        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_SHUFFLE, list.isShuffled).apply()
         updateShuffleUi()
         handler.removeCallbacks(hideSeekFeedbackRunnable)
         showGestureFeedback(
@@ -1722,8 +1726,8 @@ open class VideoPlayerActivity : AppActivity() {
         private const val PREFS = "om_video_player"
         private const val KEY_ROTATION = "rotation_mode"
         private const val KEY_AUTO_PIP = "auto_pip"
-        private const val KEY_SHUFFLE = "shuffle"
         private const val STATE_PLAYLIST_INDEX = "playlist_index"
+        private const val STATE_SHUFFLED = "playlist_shuffled"
         private const val STATE_SELECTED = "selected"
         const val EXTRA_PLAYLIST_INDEX = "me.zhanghai.android.files.viewer.video.extra.PLAYLIST_INDEX"
 

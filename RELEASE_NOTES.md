@@ -7,7 +7,7 @@
 - Al editar (YAML, JSON, código…) la lupa solo estaba en la barra inferior, fuera de la pantalla hasta deslizarla. Ahora **Buscar** queda siempre en la barra superior, como en MT Manager.
 
 ### 🎬 Lista de reproducción de videos en el orden del panel
-- Siguiente y Anterior siguen el orden que elegiste en el panel (por tamaño, fecha, invertido…), no el orden por nombre.
+- El modo **Aleatorio** quedaba guardado para siempre: después de usarlo una vez, todas las carpetas se reproducían mezcladas aunque el panel estuviera ordenado por tamaño, fecha o invertido. Ahora Aleatorio dura mientras el reproductor está abierto, y cada video que abres desde un panel se reproduce en el orden de ese panel.
 
 # OpenManager v3.6.8: Editor de texto: ajuste de línea en líneas enormes otra vez, archivos de texto grandes enteros e Ir a línea en archivos por partes
 

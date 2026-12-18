@@ -2050,6 +2050,23 @@ if [ -f /tmp/om_gestures_720p.mp4 ]; then
     else
         fail "the player's list does not follow the panel's sort order (opened: ${pl_open:-none}; next: ${pl_next:-none})"
     fi
+    # Shuffle turned on and the player closed: the next video opened from the panel starts in
+    # the panel's order again (a Shuffle left on looked like the sort was ignored).
+    adb shell input tap 540 1200; sleep 1
+    pos=$(node_center_by_id btnShuffle) && adb shell input tap $pos; sleep 1
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file://$PL" >/dev/null; sleep 4
+    adb logcat -c
+    pos=$(find_text "a.mp4") && adb shell input tap $pos
+    sleep 5
+    pl_again=$(adb logcat -d -s OMVideoPlayer 2>/dev/null | grep "Playlist size=" | tail -1 | sed 's/.*OMVideoPlayer *: //')
+    log "      reopened after Shuffle: ${pl_again:-none}"
+    if printf '%s' "$pl_again" | grep -q "shuffled=false" && printf '%s' "$pl_again" | grep -q "order=a.mp4,c.mp4,b.mp4"; then
+        pass "after closing the player with Shuffle on, a video opened from the panel plays in the panel's order"
+    else
+        fail "Shuffle from an earlier time still changes the order (${pl_again:-none})"
+    fi
     adb shell am force-stop $PKG; sleep 1
     # Back to name, ascending, for the sections after this one.
     adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
