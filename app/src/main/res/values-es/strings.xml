@@ -1112,6 +1112,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Mostrar advertencia de eliminación</string>
     <string name="settings_show_deletion_warning_summary">Aparecerá una advertencia roja al eliminar un archivo si no eligió moverlo a la papelera de reciclaje.</string>
+    <string name="settings_open_files_externally_title">Abrir archivos con otras apps</string>
+    <string name="settings_open_files_externally_summary">Al tocar un archivo se muestra el selector de apps de Android en lugar del visor integrado (las herramientas propias siguen en él). Las carpetas, los comprimidos y los APK se siguen abriendo aquí.</string>
     <string name="recycle_bin_disabled_dialog_title">Papelera de reciclaje desactivada</string>
     <string name="recycle_bin_disabled_dialog_message">La función de papelera de reciclaje está desactivada en Ajustes. ¿Deseas activarla ahora para poder almacenar y recuperar archivos eliminados?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Activar y abrir</string>

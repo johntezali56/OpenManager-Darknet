@@ -3261,6 +3261,15 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             navigateTo(file.listablePath)
             return
         }
+        // Settings > General > Open files with other apps (#17): Android's chooser for any file,
+        // with the built-in tools in it too. Folders, archives and APKs stay in the app.
+        if (Settings.OPEN_FILES_EXTERNALLY.valueCompat) {
+            if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                android.util.Log.d("OMOpenWith", "external chooser for ${file.path}")
+            }
+            openFileWithIntent(file, true)
+            return
+        }
         val hasExtension = fileName.contains('.') && fileName.substringAfterLast('.', "").isNotBlank()
         if (file.mimeType.isPdf || ext == "pdf" || fileName.endsWith(".pdf", true) ||
             (!hasExtension && isPdfByMagic(file.path))

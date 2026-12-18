@@ -356,6 +356,13 @@
         app:iconSpaceReserved="false">
 
         <SwitchPreferenceCompat
+            android:key="@string/pref_key_open_files_externally"
+            android:title="@string/settings_open_files_externally_title"
+            android:summary="@string/settings_open_files_externally_summary"
+            android:defaultValue="@bool/pref_default_value_open_files_externally"
+            app:iconSpaceReserved="true" />
+
+        <SwitchPreferenceCompat
             android:key="@string/pref_key_generate_backup_file"
             android:title="@string/settings_generate_backup_file_title"
             android:summary="@string/settings_generate_backup_file_summary"

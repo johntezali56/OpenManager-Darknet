@@ -1217,6 +1217,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Show deletion warning</string>
     <string name="settings_show_deletion_warning_summary">A red warning will appear when deleting a file if you did not choose to move it to recycle bin.</string>
+    <string name="settings_open_files_externally_title">Open files with other apps</string>
+    <string name="settings_open_files_externally_summary">A tap on a file shows Android\'s app chooser instead of the built-in viewer (the built-in tools are still in it). Folders, archives and APKs keep opening here.</string>
     <string name="recycle_bin_disabled_dialog_title">Recycle Bin</string>
     <string name="recycle_bin_disabled_dialog_message">The recycle bin feature is disabled in Settings. Do you want to enable it to store and recover deleted files?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Enable and open</string>

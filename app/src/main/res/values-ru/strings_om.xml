@@ -377,6 +377,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Предупреждение при удалении</string>
     <string name="settings_show_deletion_warning_summary">Если файл удаляется не в корзину, появится красное предупреждение.</string>
+    <string name="settings_open_files_externally_title">Открывать файлы в других приложениях</string>
+    <string name="settings_open_files_externally_summary">При нажатии на файл показывается выбор приложения Android вместо встроенного просмотрщика (встроенные инструменты в нём тоже есть). Папки, архивы и APK по-прежнему открываются здесь.</string>
     <string name="recycle_bin_disabled_dialog_title">Корзина</string>
     <string name="recycle_bin_disabled_dialog_message">Корзина отключена в настройках. Включить её, чтобы хранить и восстанавливать удалённые файлы?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Включить и открыть</string>

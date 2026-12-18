@@ -377,6 +377,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Tampilkan peringatan hapus</string>
     <string name="settings_show_deletion_warning_summary">Peringatan merah muncul saat menghapus file tanpa memindahkannya ke tempat sampah.</string>
+    <string name="settings_open_files_externally_title">Buka file dengan aplikasi lain</string>
+    <string name="settings_open_files_externally_summary">Mengetuk file menampilkan pemilih aplikasi Android, bukan penampil bawaan (alat bawaan tetap ada di dalamnya). Folder, arsip, dan APK tetap dibuka di sini.</string>
     <string name="recycle_bin_disabled_dialog_title">Tempat sampah</string>
     <string name="recycle_bin_disabled_dialog_message">Fitur tempat sampah dinonaktifkan di Pengaturan. Aktifkan untuk menyimpan dan memulihkan file yang dihapus?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Aktifkan dan buka</string>

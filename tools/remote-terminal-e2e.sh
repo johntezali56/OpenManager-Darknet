@@ -3333,6 +3333,97 @@ if app_crashed "$OUT/logcat_translation.txt"; then fail "crash in translation mo
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_tr /sdcard/om_compare_test
 
+log "=== JSON translation mode: Auto-translate guesses the target from vi.json and fills the texts (#15, 3.6.10) ==="
+adb shell rm -rf /sdcard/om_tr_vi; adb shell mkdir -p /sdcard/om_tr_vi
+printf '{\n  "title": "Open file",\n  "save": "Save the changes"\n}\n' > "$OUT/tr_vi.json"
+adb push "$OUT/tr_vi.json" /sdcard/om_tr_vi/vi.json >/dev/null
+adb logcat -c
+adb shell am start -a android.intent.action.VIEW -t application/json -d file:///sdcard/om_tr_vi/vi.json \
+    -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity >/dev/null
+if wait_text 20 "More options" "Más opciones" >/dev/null; then
+    pos=$(find_text "More options" "Más opciones"); adb shell input tap $pos; sleep 1
+    if pos=$(wait_text 5 "Translation mode" "Modo traducción"); then
+        adb shell input tap $pos; sleep 3
+        wait_text 15 "Open file" >/dev/null || true
+        pos=$(find_text "More options" "Más opciones"); adb shell input tap $pos; sleep 1
+        if pos=$(wait_text 5 "Auto-translate…" "Autotraducir…"); then
+            adb shell input tap $pos; sleep 2
+            shot 33k_json_auto_translate_dialog
+            if adb logcat -d -s OMTranslation 2>/dev/null | grep -q "auto-translate target=vi" && find_text "vi" >/dev/null; then
+                pass "Auto-translate in the JSON translation mode targets Vietnamese (vi) for vi.json"
+            else
+                fail "the JSON Auto-translate dialog did not target vi for vi.json"
+            fi
+            if pos=$(find_text "Translate" "Traducir"); then
+                adb shell input tap $pos
+                if wait_contains 60 "Edited 2 / 2" "Editados 2 / 2" >/dev/null; then
+                    shot 33l_json_auto_translated
+                    pass "both texts machine-translated to Vietnamese and shown as edits ($(adb logcat -d -s OMTranslation | grep -o 'auto-translated.*' | tail -1))"
+                else
+                    shot 33l_json_auto_translate_none
+                    # Online translators need the internet: without it every text fails, which is not this change's fault.
+                    log "      no translation came back: $(adb logcat -d -s OMTranslation | grep -o 'auto-translated.*' | tail -1)"
+                    if adb logcat -d -s OMTranslation | grep -q "auto-translated 0 failed=2"; then
+                        log "SKIP  translator unreachable from the emulator"
+                    else
+                        fail "Auto-translate did not fill the JSON texts"
+                    fi
+                fi
+            fi
+        else
+            fail "no Auto-translate in the JSON translation mode menu"
+        fi
+    else
+        fail "no Translation mode in the editor menu for vi.json"
+    fi
+else
+    fail "the editor did not open vi.json"
+fi
+adb logcat -d > "$OUT/logcat_tr_vi.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_tr_vi.txt"; then fail "crash in the JSON Auto-translate"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_tr_vi
+
+log "=== Settings > Open files with other apps: a tap shows Android's chooser, off opens the built-in viewer (#17, 3.6.10) ==="
+OXPREFS=/data/data/$PKG/shared_prefs/${PKG}_preferences.xml
+adb shell rm -rf /sdcard/om_openext; adb shell mkdir -p /sdcard/om_openext
+echo "external opener" > "$OUT/ox_note.txt"
+adb push "$OUT/ox_note.txt" /sdcard/om_openext/ox_note.txt >/dev/null
+adb shell "run-as $PKG sed -i -e '/key_open_files_externally/d' -e 's#</map>#<boolean name=\"key_open_files_externally\" value=\"true\" /></map>#' $OXPREFS"
+adb logcat -c
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_openext" >/dev/null; sleep 3
+if pos=$(wait_text 20 "ox_note.txt"); then
+    adb shell input tap $pos; sleep 3
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity")
+    shot 33m_open_with_other_apps_on
+    if echo "$top" | grep -qiE "Chooser|Resolver" && adb logcat -d -s OMOpenWith 2>/dev/null | grep -q "external chooser"; then
+        pass "with the setting on, a tap on a .txt shows Android's app chooser"
+    else
+        log "      top: $top"
+        fail "with Open files with other apps on, the tap did not show the chooser"
+    fi
+    adb shell input keyevent BACK; sleep 1
+else
+    fail "the om_openext folder did not list ox_note.txt"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i '/key_open_files_externally/d' $OXPREFS"
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_openext" >/dev/null; sleep 3
+if pos=$(wait_text 20 "ox_note.txt"); then
+    adb shell input tap $pos; sleep 3
+    top=$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E "topResumedActivity|mResumedActivity")
+    if echo "$top" | grep -q "TextEditorActivity"; then
+        pass "with the setting off (the default), the same tap opens the built-in text editor"
+    else
+        log "      top: $top"
+        fail "with the setting off, the .txt did not open in the built-in editor"
+    fi
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_openext
+
 log "=== Browser access: a PC manages the phone files with the code ==="
 demo web_access
 web_ok=0

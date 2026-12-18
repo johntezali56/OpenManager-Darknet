@@ -378,6 +378,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">显示删除警告</string>
     <string name="settings_show_deletion_warning_summary">删除文件时如果没有选择移至回收站，将显示红色警告。</string>
+    <string name="settings_open_files_externally_title">使用其他应用打开文件</string>
+    <string name="settings_open_files_externally_summary">点按文件时显示 Android 的应用选择器，而不是内置查看器（内置工具仍在其中）。文件夹、压缩包和 APK 仍在此处打开。</string>
     <string name="recycle_bin_disabled_dialog_title">回收站</string>
     <string name="recycle_bin_disabled_dialog_message">回收站功能已在设置中停用。是否启用它来保存和恢复已删除的文件？</string>
     <string name="recycle_bin_disabled_dialog_enable_action">启用并打开</string>

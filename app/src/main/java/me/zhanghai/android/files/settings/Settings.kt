@@ -379,6 +379,13 @@ object Settings {
             R.bool.pref_default_value_show_deletion_warning
         )
 
+    /** A tap on a file shows Android's app chooser instead of the built-in viewer (#17). */
+    val OPEN_FILES_EXTERNALLY: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_open_files_externally,
+            R.bool.pref_default_value_open_files_externally
+        )
+
     val SHOW_BOOKMARKS_SIDEBAR: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_show_bookmarks_sidebar,

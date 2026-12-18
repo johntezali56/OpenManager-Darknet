@@ -59,4 +59,16 @@ class JsonTranslationTest {
         assertThrows(JsonTranslation.ParseException::class.java) { JsonTranslation.scan("{\"a\": \"x}") }
         assertThrows(JsonTranslation.ParseException::class.java) { JsonTranslation.scan("{\"a\": 1} x") }
     }
+
+    @Test
+    fun theTargetLanguageComesFromTheFileName() {
+        assertEquals("vi", JsonTranslation.targetLangFromFileName("vi.json"))
+        assertEquals("vi", JsonTranslation.targetLangFromFileName("vi-VN.json"))
+        assertEquals("zh-CN", JsonTranslation.targetLangFromFileName("zh_CN.json"))
+        assertEquals("zh-TW", JsonTranslation.targetLangFromFileName("zh-rTW.json"))
+        assertEquals("pt", JsonTranslation.targetLangFromFileName("pt_BR.json"))
+        assertEquals("id", JsonTranslation.targetLangFromFileName("in.json"))
+        assertEquals(null, JsonTranslation.targetLangFromFileName("strings.json"))
+        assertEquals(null, JsonTranslation.targetLangFromFileName("config.json"))
+    }
 }

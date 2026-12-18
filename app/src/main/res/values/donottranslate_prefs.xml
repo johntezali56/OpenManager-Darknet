@@ -224,6 +224,8 @@
     </string-array>
     <string name="pref_key_show_deletion_warning">key_show_deletion_warning</string>
     <bool name="pref_default_value_show_deletion_warning">true</bool>
+    <string name="pref_key_open_files_externally">key_open_files_externally</string>
+    <bool name="pref_default_value_open_files_externally">false</bool>
 
     <!-- MT Manager Installation Preferences -->
     <string name="pref_key_apk_installation_verification">key_apk_installation_verification</string>

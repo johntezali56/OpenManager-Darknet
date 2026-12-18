@@ -18,6 +18,24 @@ object JsonTranslation {
 
     class ParseException(message: String, val offset: Int) : Exception("$message (offset $offset)")
 
+    /**
+     * The translation language a file's name stands for, as an online translator spells it:
+     * `vi.json` → `vi`, `zh_CN.json` → `zh-CN`, `pt-BR.json` → `pt`, `in.json` → `id`. Null when
+     * the name is not a language code.
+     */
+    fun targetLangFromFileName(name: String): String? {
+        val base = name.substringBeforeLast('.')
+        val match = Regex("""([A-Za-z]{2,3})(?:[-_]r?([A-Za-z]{2,4}))?""").matchEntire(base) ?: return null
+        val lang = match.groupValues[1].lowercase()
+        val region = match.groupValues[2].lowercase()
+        return when (lang) {
+            "zh" -> if (region in setOf("tw", "hk", "mo", "hant")) "zh-TW" else "zh-CN"
+            "in" -> "id"
+            "iw" -> "he"
+            else -> lang
+        }
+    }
+
     fun scan(text: String): List<Entry> {
         val out = ArrayList<Entry>()
         val parser = Parser(text, out)

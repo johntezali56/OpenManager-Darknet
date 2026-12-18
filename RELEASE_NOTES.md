@@ -1,3 +1,15 @@
+# OpenManager v3.6.10: Abrir archivos con otras apps y traducción automática de archivos JSON (vietnamita incluido)
+
+### 📂 Abrir archivos con otras apps (#17)
+- Nuevo ajuste en **Preferencias → General → Abrir archivos con otras apps**. Al activarlo, tocar un archivo muestra el selector de apps de Android en lugar del visor integrado, sea cual sea su extensión. En el selector siguen apareciendo el editor y «Abrir con…» de OpenManager.
+- Las carpetas, los comprimidos y los APK se siguen abriendo en la app. Una herramienta fijada como predeterminada para un tipo (pulsación larga en «Abrir con…») sigue teniendo prioridad.
+- Viene desactivado: si no lo activas, nada cambia.
+
+### 🌐 Traducción automática en el modo traducción JSON (#15)
+- El modo traducción de los archivos JSON (⋮ → Modo traducción) tiene ahora **Traducir automáticamente…**, con los mismos motores que el traductor ARSC: Google, MyMemory y LibreTranslate.
+- El idioma destino se deduce del nombre del archivo (`vi.json` → vietnamita, `zh_CN.json` → chino simplificado…), o se elige en la lista, donde está **Tiếng Việt (vi)**.
+- Cada texto traducido queda como una edición: se puede revisar uno a uno y el archivo solo cambia al pulsar Aplicar.
+
 # OpenManager v3.6.9: Borrar copias de boot.img sin aviso de DirtyFlag, búsqueda siempre visible en el editor y lista de videos en el orden del panel
 
 ### 🛡️ DirtyFlag / DFRoot: una copia de boot.img en tu almacenamiento es tuya

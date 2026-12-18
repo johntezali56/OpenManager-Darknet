@@ -377,6 +377,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Hiện cảnh báo khi xóa</string>
     <string name="settings_show_deletion_warning_summary">Cảnh báo màu đỏ sẽ hiện khi xóa tệp mà không chuyển vào thùng rác.</string>
+    <string name="settings_open_files_externally_title">Mở tệp bằng ứng dụng khác</string>
+    <string name="settings_open_files_externally_summary">Chạm vào tệp sẽ hiện trình chọn ứng dụng của Android thay cho trình xem tích hợp (các công cụ tích hợp vẫn có trong đó). Thư mục, tệp nén và APK vẫn mở tại đây.</string>
     <string name="recycle_bin_disabled_dialog_title">Thùng rác</string>
     <string name="recycle_bin_disabled_dialog_message">Thùng rác đang tắt trong Cài đặt. Bật để lưu và khôi phục tệp đã xóa?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Bật và mở</string>

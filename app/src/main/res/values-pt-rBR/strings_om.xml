@@ -377,6 +377,8 @@
     </string-array>
     <string name="settings_show_deletion_warning_title">Mostrar aviso de exclusão</string>
     <string name="settings_show_deletion_warning_summary">Um aviso vermelho aparece ao excluir um arquivo sem movê-lo para a lixeira.</string>
+    <string name="settings_open_files_externally_title">Abrir arquivos com outros apps</string>
+    <string name="settings_open_files_externally_summary">Tocar em um arquivo mostra o seletor de apps do Android em vez do visualizador integrado (as ferramentas integradas continuam nele). Pastas, arquivos compactados e APKs continuam abrindo aqui.</string>
     <string name="recycle_bin_disabled_dialog_title">Lixeira</string>
     <string name="recycle_bin_disabled_dialog_message">A lixeira está desativada nas configurações. Deseja ativá-la para guardar e recuperar arquivos excluídos?</string>
     <string name="recycle_bin_disabled_dialog_enable_action">Ativar e abrir</string>
