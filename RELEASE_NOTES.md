@@ -1,3 +1,14 @@
+# OpenManager v3.6.8: Editor de texto: ajuste de línea en líneas enormes otra vez, archivos de texto grandes enteros e Ir a línea en archivos por partes
+
+### 📝 Ajuste de línea en JSON/Base64 de una sola línea (regresión de 3.6.3)
+- Desde la 3.6.3 el editor desactivaba el **Ajuste de línea** en cualquier línea de más de 64 KB: un JSON minificado o una cadena Base64 de 2 MB se veían como una sola fila cortada. Vuelve a respetarse tu preferencia (el ajuste se calcula en segundo plano, como en la 3.6.0); solo se omite en textos enormes que no pueden abrirse por partes (dentro de un comprimido, por SAF).
+
+### 📄 Archivos de texto grandes enteros, con sus números de línea reales
+- Desde la 3.6.3 todo archivo local de más de 2 MB se abría por partes, aunque fuera un log normal: los números de línea empezaban en 1 en cada parte. Ahora un texto normal se carga entero hasta el límite del editor (como antes y como MT Manager); solo los archivos con líneas enormes (JSON minificado) o por encima del límite se abren por partes.
+
+### 🎯 Ir a línea en archivos abiertos por partes
+- Abrir un resultado de **Buscar en archivos** o una línea de Smali en un archivo abierto por partes se quedaba en la primera parte, en su última línea. Ahora se abre la parte que contiene esa línea y el cursor va a ella.
+
 # OpenManager v3.6.7: Tamaño de carpetas en vivo en Propiedades, reproductor sin avisos emergentes y Mover con pulsación larga en paneles iguales
 
 ### 📁 Propiedades: tamaño en tiempo real (Issue #13)

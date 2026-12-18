@@ -116,6 +116,10 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     private var partStartsKey: Triple<Long, Long, Long>? = null
     private var requestedPart = 0
     private var requestedOffset: Long? = null
+    private var requestedLine = 0
+    private var lineInPart = 0
+    private var longLineKey: Pair<Long, Long>? = null
+    private var longLineFound = false
 
     /** Android Binary XML shown as text: read only, saving would turn it into plain XML. */
     val isAbx = MutableStateFlow(false)
@@ -182,6 +186,18 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         reload()
     }
 
+    /**
+     * A file opened in parts: shows the part holding file line [line] (1-based); the editor then
+     * takes the line's number inside that part from [takeLineInPart].
+     */
+    fun loadFileLine(line: Int) {
+        requestedLine = line
+        reload()
+    }
+
+    /** The line to reveal in the part just loaded by [loadFileLine], once; 0 if none. */
+    fun takeLineInPart(): Int = lineInPart.also { lineInPart = 0 }
+
     /** Cuts the file again (a new part size) and shows the part holding what is on screen now. */
     fun reloadAtSameOffset() {
         requestedOffset = page.value?.start
@@ -198,6 +214,16 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         if (!local.isFile || !local.canRead()) return null
         // A big binary file (NUL bytes at the start) keeps the HEX editor offer instead.
         if (TextFilePages.looksBinary(local)) return null
+        // Ordinary text up to the limit (a 9 MB log) still loads whole, with its real line
+        // numbers; only a file with a huge line (minified JSON) opens in parts below the limit.
+        if (size <= maxFileSize) {
+            val longKey = size to modTime
+            if (longLineKey != longKey) {
+                longLineFound = TextFilePages.hasLongLine(local, LONG_LINE_PAGE_BYTES)
+                longLineKey = longKey
+            }
+            if (!longLineFound) return null
+        }
         val key = Triple(size, modTime, partSize)
         val starts = partStarts?.takeIf { partStartsKey == key } ?: TextFilePages.partStarts(local, partSize).also {
             partStarts = it
@@ -206,6 +232,14 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         requestedOffset?.let { offset ->
             requestedPart = starts.indexOfLast { it <= offset }.coerceAtLeast(0)
             requestedOffset = null
+        }
+        if (requestedLine > 0) {
+            // Counted only for a jump (search results, a Smali line): one pass over the file.
+            val before = TextFilePages.linesBefore(local, starts)
+            val (part, line) = TextFilePages.partOfLine(before, requestedLine)
+            requestedPart = part
+            lineInPart = line
+            requestedLine = 0
         }
         val index = requestedPart.coerceIn(0, starts.size - 1)
         requestedPart = index
@@ -751,6 +785,8 @@ class TextEditorViewModel(file: Path) : ViewModel() {
     companion object {
         const val MAX_FILE_SIZE = 20 * 1024 * 1024L
         const val AUTO_PAGE_THRESHOLD = 2 * 1024 * 1024L
+        // A line this long in a file over AUTO_PAGE_THRESHOLD: the file opens in parts.
+        const val LONG_LINE_PAGE_BYTES = 64_000
 
         internal fun autoPageThreshold(partSize: Long, maxLimit: Long = maxFileSize): Long =
             minOf(maxLimit, maxOf(partSize, AUTO_PAGE_THRESHOLD))

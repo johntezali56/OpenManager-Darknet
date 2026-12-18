@@ -5715,6 +5715,41 @@ else
 fi
 adb shell am force-stop $PKG; sleep 1
 
+log "=== Text editor: a line deep in a file opened in parts opens its part (3.6.8) ==="
+# Minified data (a 70 000-char first line) makes a 3 MB file open in 1 MB parts; a jump to a line
+# (search results, Smali) used to stay in part 1 and land on its last line.
+python3 - "$OUT/om_parts_goto.txt" <<'PY'
+import sys
+with open(sys.argv[1], "w") as f:
+    f.write("x" * 70000 + "\n")
+    for i in range(2, 60001):
+        f.write("goto %06d: a jump must open the part that holds this line\n" % i)
+PY
+adb shell mkdir -p /sdcard/om_editor_test
+adb push "$OUT/om_parts_goto.txt" /sdcard/om_editor_test/om_parts_goto.txt >/dev/null
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_editor_test/om_parts_goto.txt" \
+    --ei EXTRA_GOTO_LINE 50000 >/dev/null
+pg_seen=""
+for _ in $(seq 1 40); do
+    pg_seen=$(node_text_by_id codeEditor 2>/dev/null | grep -o "goto 050000" | head -1 || true)
+    [ -n "$pg_seen" ] && break
+    sleep 0.75
+done
+shot 62b_editor_parts_goto
+pg_part=$(node_text_by_id partLabel 2>/dev/null || true)
+log "      part label: ${pg_part:-none}; cursor: $(adb logcat -d -s OMEditor 2>/dev/null | grep -o 'cursor=[0-9:]*' | tail -1)"
+if [ -n "$pg_seen" ]; then
+    pass "a jump to line 50000 of a file in parts shows that line"
+else
+    fail "line 50000 is not on screen after the jump in a file opened in parts"
+fi
+adb logcat -d > "$OUT/logcat_parts_goto.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_parts_goto.txt"; then fail "crash jumping to a line in a file opened in parts"; fi
+adb shell am force-stop $PKG; sleep 1
+
 log "=== Text editor: typing fast while saving keeps every edit, no crash (Valknut_077, 3.2.0) ==="
 # A save used to hand the written bytes back to the editor: it decoded and colored the whole file
 # again, faded out and replaced the text, so what was typed meanwhile was lost (and fast editing

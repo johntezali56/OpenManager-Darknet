@@ -1992,7 +1992,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
     }
 
     fun goToLine(line: Int) {
-        if (this::binding.isInitialized) editor.post { if (this::binding.isInitialized) jumpToLine(line) }
+        if (!this::binding.isInitialized) return
+        // A file opened in parts: the line may be in another part (a search result deep in a big
+        // log); with unsaved edits in this part, stay in it.
+        if (viewModel.page.value != null && !viewModel.isTextChanged.value) {
+            viewModel.loadFileLine(line)
+            return
+        }
+        editor.post { if (this::binding.isInitialized) jumpToLine(line) }
     }
 
     fun hideKeyboard() {
@@ -2146,7 +2153,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                         hasHugeLine = huge
                         applyLanguage()
                     }
-                    val effectiveWrap = if (longest > AUTO_DISABLE_WRAP_LINE_CHARS) {
+                    // Word wrap of a huge line is laid out in the background (3.6.0); only a huge
+                    // line in text too big to open in parts (inside an archive, over SAF) skips it.
+                    val effectiveWrap = if (longest > AUTO_DISABLE_WRAP_LINE_CHARS &&
+                        newText.length > TextEditorViewModel.AUTO_PAGE_THRESHOLD
+                    ) {
                         if (isWordWrap && this::menuBinding.isInitialized) {
                             menuBinding.wordWrapItem.isChecked = false
                         }
@@ -2206,10 +2217,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                     viewModel.releaseLoaded()
                     pendingRestore?.let { restoreSelection(it[0], it[1]) }
                     pendingRestore = null
+                    val lineInPart = viewModel.takeLineInPart()
+                    if (lineInPart > 0) {
+                        editor.post { if (this::binding.isInitialized) jumpToLine(lineInPart) }
+                    }
                     val gotoLine = args.intent.getIntExtra("EXTRA_GOTO_LINE", -1)
                     if (gotoLine > 0) {
                         args.intent.removeExtra("EXTRA_GOTO_LINE")
-                        editor.post { if (this::binding.isInitialized) jumpToLine(gotoLine) }
+                        goToLine(gotoLine)
                     }
                 }
                 updateUndoRedoMenuItems()
@@ -2907,7 +2922,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         // Lines over 10 KB (minified JSON/JS): sora's basic display mode, and those lines alone
         // are left uncolored.
         const val HUGE_LINE_CHARS = FastSyntaxScanner.HUGE_LINE_CHARS
-        // Single lines longer than this skip word wrap to keep minified 1-4 MB JSON responsive.
+        // Single lines longer than this skip word wrap when the text is over AUTO_PAGE_THRESHOLD.
         const val AUTO_DISABLE_WRAP_LINE_CHARS = 64_000
 
         // Items shown on the toolbar itself keep the toolbar's icon color.

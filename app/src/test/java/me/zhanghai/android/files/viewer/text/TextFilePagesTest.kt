@@ -97,4 +97,36 @@ class TextFilePagesTest {
         val file = tempFile("hola\nmundo\n".toByteArray())
         assertArrayEquals(longArrayOf(0L), TextFilePages.partStarts(file, 1024))
     }
+
+    @Test
+    fun onlyAHugeLineMakesABigFileOpenInParts() {
+        // A 9 MB log loads whole with its real line numbers; minified JSON opens in parts (3.6.3).
+        val log = tempFile(sampleText(3000).toByteArray())
+        assertEquals(false, TextFilePages.hasLongLine(log, 64_000))
+        val json = tempFile(("{\"a\":\"" + "x".repeat(70_000) + "\"}\n").toByteArray())
+        assertEquals(true, TextFilePages.hasLongLine(json, 64_000))
+        // Line breaks reset the run, across read buffers too.
+        val manyShort = tempFile(("y".repeat(60_000) + "\n").repeat(5).toByteArray())
+        assertEquals(false, TextFilePages.hasLongLine(manyShort, 64_000))
+    }
+
+    @Test
+    fun aLineOfTheFileIsFoundInItsPart() {
+        val text = sampleText(5000)
+        val bytes = text.toByteArray()
+        val file = tempFile(bytes)
+        val starts = TextFilePages.partStarts(file, 4096)
+        val before = TextFilePages.linesBefore(file, starts)
+        assertEquals(0, before[0])
+        val lines = text.split('\n')
+        for (target in intArrayOf(1, 2, 777, 2500, 4999, 5000)) {
+            val (part, local) = TextFilePages.partOfLine(before, target)
+            val partText = String(
+                TextFilePages.readPart(file, starts[part], TextFilePages.partEnd(starts, part, bytes.size.toLong()))
+            )
+            assertEquals("line $target", lines[target - 1], partText.split('\n')[local - 1])
+        }
+        // Past the end: the last line of the last part.
+        assertEquals(starts.size - 1, TextFilePages.partOfLine(before, 999_999).first)
+    }
 }

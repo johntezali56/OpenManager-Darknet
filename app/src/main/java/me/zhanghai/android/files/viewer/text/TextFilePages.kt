@@ -68,6 +68,65 @@ object TextFilePages {
             (0 until maxOf(n, 0)).any { head[it] == 0.toByte() }
         }
 
+    /**
+     * True if [file] holds a line longer than [maxLineBytes] (minified JSON, inline base64): such
+     * a file opens in parts; ordinary text up to the editor's limit is loaded whole, as before.
+     */
+    fun hasLongLine(file: File, maxLineBytes: Int): Boolean =
+        java.io.FileInputStream(file).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            var run = 0L
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                for (i in 0 until n) {
+                    if (buffer[i] == '\n'.code.toByte()) {
+                        run = 0
+                    } else if (++run > maxLineBytes) {
+                        return@use true
+                    }
+                }
+            }
+            false
+        }
+
+    /** For each part start, how many line breaks come before it (part i begins after that many lines). */
+    fun linesBefore(file: File, starts: LongArray): IntArray =
+        java.io.FileInputStream(file).use { input ->
+            val result = IntArray(starts.size)
+            val buffer = ByteArray(64 * 1024)
+            var pos = 0L
+            var lines = 0
+            var next = 1
+            while (next < starts.size) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                for (i in 0 until n) {
+                    while (next < starts.size && pos + i == starts[next]) result[next++] = lines
+                    if (buffer[i] == '\n'.code.toByte()) lines++
+                }
+                pos += n
+            }
+            while (next < starts.size) result[next++] = lines
+            result
+        }
+
+    /**
+     * The part holding file line [line] (1-based) and the line's number inside that part, from
+     * [linesBefore]'s counts.
+     */
+    fun partOfLine(linesBefore: IntArray, line: Int): Pair<Int, Int> {
+        var index = linesBefore.size - 1
+        for (i in 0 until linesBefore.size - 1) {
+            // Lines 1..linesBefore[i + 1] end before part i + 1 starts.
+            if (linesBefore[i + 1] >= line) {
+                index = i
+                break
+            }
+        }
+        return index to (line - linesBefore[index]).coerceAtLeast(1)
+    }
+
     /** End offset (exclusive) of part [index]. */
     fun partEnd(starts: LongArray, index: Int, size: Long): Long =
         if (index + 1 < starts.size) starts[index + 1] else size
