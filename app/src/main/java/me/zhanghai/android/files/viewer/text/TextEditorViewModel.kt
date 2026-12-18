@@ -195,7 +195,7 @@ class TextEditorViewModel(file: Path) : ViewModel() {
         reload()
     }
 
-    /** The line to reveal in the part just loaded by [loadFileLine], once; 0 if none. */
+    /** The line to reveal in the text just loaded by [loadFileLine], once; 0 if none. */
     fun takeLineInPart(): Int = lineInPart.also { lineInPart = 0 }
 
     /** Cuts the file again (a new part size) and shows the part holding what is on screen now. */
@@ -266,7 +266,14 @@ class TextEditorViewModel(file: Path) : ViewModel() {
                 }
                 // A local file over the limit opens at once, one part at a time.
                 val pageBytes = readPageIfLarge(file, size, modTime)
-                if (pageBytes == null) page.value = null
+                if (pageBytes == null) {
+                    page.value = null
+                    // The file loads whole now (it shrank): the jump is to the file line itself.
+                    if (requestedLine > 0) {
+                        lineInPart = requestedLine
+                        requestedLine = 0
+                    }
+                }
                 if (pageBytes == null && size > maxFileSize && !partial) {
                     throw FileTooLargeException(size, maxFileSize)
                 }
