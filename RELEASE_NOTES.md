@@ -1,3 +1,14 @@
+# OpenManager v3.6.9: Borrar copias de boot.img sin aviso de DirtyFlag, búsqueda siempre visible en el editor y lista de videos en el orden del panel
+
+### 🛡️ DirtyFlag / DFRoot: una copia de boot.img en tu almacenamiento es tuya
+- Borrar o renombrar un `boot.img`, `vbmeta.img`, `init_boot.img`… guardado en el almacenamiento interno o en la SD (`/storage/emulated/0`, `/sdcard`) mostraba el aviso «Estás intentando algo peligroso para DirtyFlag». Una copia ahí no puede impedir que el teléfono arranque, así que ya no se pregunta (como en MT Manager). Las particiones reales (`/dev/block/…`), los archivos del sistema y flashear una imagen siguen protegidos.
+
+### 🔍 Buscar en el editor también mientras editas
+- Al editar (YAML, JSON, código…) la lupa solo estaba en la barra inferior, fuera de la pantalla hasta deslizarla. Ahora **Buscar** queda siempre en la barra superior, como en MT Manager.
+
+### 🎬 Lista de reproducción de videos en el orden del panel
+- Siguiente y Anterior siguen el orden que elegiste en el panel (por tamaño, fecha, invertido…), no el orden por nombre.
+
 # OpenManager v3.6.8: Editor de texto: ajuste de línea en líneas enormes otra vez, archivos de texto grandes enteros e Ir a línea en archivos por partes
 
 ### 📝 Ajuste de línea en JSON/Base64 de una sola línea (regresión de 3.6.3)

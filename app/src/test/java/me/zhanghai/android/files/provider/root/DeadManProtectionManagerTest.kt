@@ -208,7 +208,7 @@ class DeadManProtectionManagerTest {
             Pair("default.prop", "/default.prop"),
             Pair("libc.so", "/apex/com.android.runtime/lib64/bionic/libc.so"),
             Pair("boot.img", "/data/local/tmp/boot.img"),
-            Pair("vbmeta.img", "/sdcard/vbmeta.img")
+            Pair("vbmeta.img", "/system/vbmeta.img")
         )
 
         for ((name, path) in protectedPaths) {
@@ -343,5 +343,21 @@ class DeadManProtectionManagerTest {
                 DeadManProtectionManager.isProtectedFromModification(name, path)
             )
         }
+    }
+
+    @Test
+    fun aBootImageCopyInSharedStorageIsTheUsersFile() {
+        // Telegram 928: deleting /storage/emulated/0/boot.img asked to disable DirtyFlag protection.
+        for ((name, path) in listOf(
+            "boot.img" to "/storage/emulated/0/boot.img",
+            "vbmeta.img" to "/sdcard/vbmeta.img",
+            "init_boot_a.img" to "/storage/emulated/0/Download/init_boot_a.img",
+            "boot.img" to "/storage/1234-ABCD/backup/boot.img"
+        )) {
+            assertFalse("$path must not be protected", DeadManProtectionManager.isProtectedFromModification(name, path))
+        }
+        // The partitions themselves and images outside shared storage stay protected.
+        assertTrue(DeadManProtectionManager.isProtectedFromModification("boot", "/dev/block/by-name/boot"))
+        assertTrue(DeadManProtectionManager.isProtectedFromModification("boot.img", "/data/local/tmp/boot.img"))
     }
 }

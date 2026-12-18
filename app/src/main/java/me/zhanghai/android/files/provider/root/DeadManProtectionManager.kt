@@ -385,9 +385,13 @@ object DeadManProtectionManager {
             ""
         }
 
-        // 1. Critical boot images are ALWAYS protected anywhere (by original name or resolved name)
-        if (CRITICAL_BOOT_IMG_PATTERN.matcher(normName).matches() ||
-            (resolvedPath.isNotEmpty() && CRITICAL_BOOT_IMG_PATTERN.matcher(File(resolvedPath).name.lowercase(Locale.ROOT)).matches())
+        // 1. Critical boot images are protected (by original name or resolved name), except a copy
+        // in shared storage: deleting or renaming /sdcard/boot.img cannot stop the phone from
+        // booting, and MT Manager does not ask either (Telegram report, 3.6.8). Flashing it to a
+        // partition is still blocked by the command checks.
+        val sharedCopy = isSharedStorage(normPath) && (resolvedPath.isEmpty() || isSharedStorage(resolvedPath))
+        if (!sharedCopy && (CRITICAL_BOOT_IMG_PATTERN.matcher(normName).matches() ||
+            (resolvedPath.isNotEmpty() && CRITICAL_BOOT_IMG_PATTERN.matcher(File(resolvedPath).name.lowercase(Locale.ROOT)).matches()))
         ) {
             return true
         }
@@ -419,6 +423,7 @@ object DeadManProtectionManager {
             normPath.startsWith("/data/data/", ignoreCase = true) ||
             normPath.startsWith("/data/user/", ignoreCase = true)
         ) {
+            if (sharedCopy) return false
             // Check if it's a critical boot file inside tmp
             return isCriticalBootFile(normName, normPath) ||
                 (resolvedPath.isNotEmpty() && isCriticalBootFile(File(resolvedPath).name, resolvedPath))
@@ -431,6 +436,12 @@ object DeadManProtectionManager {
 
         return false
     }
+
+    /** Shared storage (internal storage, SD cards): the user's own files, never the OS. */
+    private fun isSharedStorage(path: String): Boolean =
+        path.startsWith("/storage/", ignoreCase = true) || path.equals("/sdcard", ignoreCase = true) ||
+            path.startsWith("/sdcard/", ignoreCase = true) || path.startsWith("/mnt/sdcard/", ignoreCase = true) ||
+            path.startsWith("/data/media/", ignoreCase = true)
 
     fun isProtectedFromModification(path: Path): Boolean {
         // Only the phone's own files can brick it: folders on a server (SFTP/VPS, SMB, FTP,

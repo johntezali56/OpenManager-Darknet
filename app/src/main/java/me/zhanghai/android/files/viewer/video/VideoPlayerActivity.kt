@@ -1589,7 +1589,8 @@ open class VideoPlayerActivity : AppActivity() {
         btnShuffle.visibility = View.VISIBLE
         updateShuffleUi()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
-            Log.i(TAG, "Playlist size=${list.size} index=${list.currentIndex} shuffled=${list.isShuffled}")
+            Log.i(TAG, "Playlist size=${list.size} index=${list.currentIndex} shuffled=${list.isShuffled} " +
+                "order=${list.items.take(10).joinToString(",") { it.fileName.toString() }}")
         }
     }
 

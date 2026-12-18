@@ -1811,12 +1811,13 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         menuBinding.menu.findItem(R.id.action_syntax_highlighting)?.isChecked =
             context?.let { TextEditorSettings.isSyntaxHighlighting(it) } ?: true
         menuBinding.readOnlyItem.isChecked = isReadOnly
-        // Undo, redo and search are keys of the bottom bar: in the menu only while it is hidden
-        // (read-only, or turned off in the preferences).
+        // Undo and redo are keys of the bottom bar: in the menu only while it is hidden (read-only,
+        // or turned off in the preferences). Search stays on the toolbar while editing too, as in
+        // MT Manager: its bar key is off screen until the bar is scrolled (Telegram report, YAML).
         val barShown = this::binding.isInitialized && binding.symbolBar.visibility == View.VISIBLE
         menuBinding.undoItem.isVisible = !barShown
         menuBinding.redoItem.isVisible = !barShown
-        menuBinding.searchItem.isVisible = !barShown
+        menuBinding.searchItem.isVisible = true
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             // E2E: what the ⋮ menu offers (its popup is not in uiautomator's dump).
             val shown = (0 until menu.size()).map { menu.getItem(it) }

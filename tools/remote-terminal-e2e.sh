@@ -2011,6 +2011,60 @@ else
     fail "missing test clip om_gestures_720p.mp4"
 fi
 
+log "=== Video playlist: Next follows the panel's sort order, by size descending (3.6.9) ==="
+# Telegram 930: the panel was sorted by Size, reversed, and the videos did not play in that order.
+# Name order is a, b, c; by size descending it is a, c, b: Next from a must play c, not b.
+if [ -f /tmp/om_gestures_720p.mp4 ]; then
+    PL=/sdcard/om_playlist_sort
+    adb shell rm -rf $PL; adb shell mkdir -p $PL
+    head -c 3000000 /dev/zero | cat /tmp/om_gestures_720p.mp4 - > "$OUT/pl_a.mp4"
+    head -c 1000000 /dev/zero | cat /tmp/om_gestures_720p.mp4 - > "$OUT/pl_c.mp4"
+    adb push /tmp/om_gestures_720p.mp4 $PL/b.mp4 >/dev/null
+    adb push "$OUT/pl_a.mp4" $PL/a.mp4 >/dev/null
+    adb push "$OUT/pl_c.mp4" $PL/c.mp4 >/dev/null
+    adb shell run-as $PKG rm -f shared_prefs/om_video_player.xml 2>/dev/null || true
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file://$PL" >/dev/null; sleep 4
+    demo more_menu; sleep 2
+    pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
+    pos=$(find_text "Size" "Tamaño") && adb shell input tap $pos; sleep 1
+    pos=$(find_contains "Reverse order" "Invertir orden") && adb shell input tap $pos; sleep 1
+    pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+    shot 12p_playlist_sorted_by_size
+    adb logcat -c
+    pos=$(find_text "a.mp4") && adb shell input tap $pos
+    sleep 5
+    pl_open=$(adb logcat -d -s OMVideoPlayer 2>/dev/null | grep "Playlist size=" | tail -1 | sed 's/.*OMVideoPlayer *: //')
+    adb shell input keyevent KEYCODE_MEDIA_NEXT; sleep 3
+    pl_next=$(adb logcat -d -s OMVideoPlayer 2>/dev/null | grep "Playlist switch" | tail -1 | sed 's/.*OMVideoPlayer *: //')
+    if [ -z "$pl_next" ]; then
+        adb shell input tap 540 1200; sleep 1
+        pos=$(node_center_by_id btnNext) && adb shell input tap $pos; sleep 3
+        pl_next=$(adb logcat -d -s OMVideoPlayer 2>/dev/null | grep "Playlist switch" | tail -1 | sed 's/.*OMVideoPlayer *: //')
+    fi
+    shot 12q_playlist_next
+    log "      opened: ${pl_open:-none}; next: ${pl_next:-none}"
+    if printf '%s' "$pl_open" | grep -q "size=3 index=0" && printf '%s' "$pl_next" | grep -q "name=c.mp4"; then
+        pass "the player's list follows the panel sorted by size, descending: Next after a.mp4 is c.mp4"
+    else
+        fail "the player's list does not follow the panel's sort order (opened: ${pl_open:-none}; next: ${pl_next:-none})"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+    # Back to name, ascending, for the sections after this one.
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file://$PL" >/dev/null; sleep 4
+    demo more_menu; sleep 2
+    pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
+    pos=$(find_text "Name" "Nombre") && adb shell input tap $pos; sleep 1
+    pos=$(find_contains "Reverse order" "Invertir orden") && adb shell input tap $pos; sleep 1
+    pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+    adb shell am force-stop $PKG; sleep 1
+    adb shell rm -rf $PL
+else
+    fail "missing test clip om_gestures_720p.mp4"
+fi
+
 log "=== AV1 4K in software: Android's decoder vs our dav1d on every core (user report: 6 fps) ==="
 if [ -f /tmp/om_4k_av1.mp4 ]; then
     adb push /tmp/om_4k_av1.mp4 /sdcard/Movies/om_4k_av1.mp4 >/dev/null
@@ -5098,6 +5152,15 @@ else
 fi
 
 log "=== Text editor: the ⋮ menu has word wrap, line numbers, invisibles and theme again ==="
+# 3.6.9: while editing (bottom bar shown) search is still a toolbar icon, not only a bar key
+# that is off screen until the bar is scrolled.
+search_at=$(find_text "Search" "Buscar")
+search_y=${search_at#* }
+if [ -n "$search_at" ] && [ "${search_y:-9999}" -lt 400 ]; then
+    pass "while editing, Search is on the toolbar ($search_at)"
+else
+    fail "while editing, no Search icon on the toolbar (${search_at:-none})"
+fi
 adb logcat -c
 at=$(find_text "More options" "Más opciones") && adb shell input tap $at
 sleep 2

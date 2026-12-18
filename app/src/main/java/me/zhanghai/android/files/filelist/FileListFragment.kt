@@ -3720,8 +3720,9 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             return
         }
         if (DeadManProtectionManager.isDfrootProtectionActive(requireContext())) {
+            val renamed = file.path.resolveSibling(newName)
             if (DeadManProtectionManager.isProtectedFromModification(file.path) ||
-                DeadManProtectionManager.isCriticalBootFile(newName)
+                DeadManProtectionManager.isProtectedFromModification(renamed)
             ) {
                 DeadManProtectionManager.showDirtyFlagProtectionDialog(requireActivity())
                 return

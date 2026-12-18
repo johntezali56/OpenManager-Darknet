@@ -59,7 +59,7 @@
         android:icon="@drawable/search_icon_control_normal_24dp"
         android:orderInCategory="40"
         android:title="@string/text_editor_search"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
 
     <item
         android:id="@+id/action_toggle_edit"
