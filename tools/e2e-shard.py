@@ -41,6 +41,9 @@ MOVED = {
     '=== Vault: the thumbnail is the frame at 60 s': 1,
     '=== Text editor: floating menu': 2,
     '=== Monkey: 4,000 random taps': 3,
+    # Part 3 runs longest (47 of its 70 minutes in 3.6.10): the two panel sections go to part 2.
+    '=== Each panel keeps its own sort order': 2,
+    '=== Resize the panels with the handle': 2,
 }
 
 HEADER = re.compile(r'^log "=== ')

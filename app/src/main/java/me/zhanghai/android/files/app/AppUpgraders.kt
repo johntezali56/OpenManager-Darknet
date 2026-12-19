@@ -630,3 +630,15 @@ private fun readWriteLengthPrefixedValue(oldParcel: Parcel, newParcel: Parcel, b
         newParcel.setDataPosition(endPosition)
     }
 }
+
+/**
+ * Each panel sorts on its own since 3.6.11 (#18): the right one starts from the order both
+ * shared until now, so nothing moves on the update.
+ */
+internal fun upgradeAppTo3_6_11() {
+    val leftKey = application.getString(R.string.pref_key_file_list_sort_options)
+    val rightKey = application.getString(R.string.pref_key_file_list_sort_options_right)
+    val shared = defaultSharedPreferences.getString(leftKey, null) ?: return
+    if (defaultSharedPreferences.contains(rightKey)) return
+    defaultSharedPreferences.edit { putString(rightKey, shared) }
+}

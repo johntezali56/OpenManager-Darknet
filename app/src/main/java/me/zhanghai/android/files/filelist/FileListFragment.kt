@@ -552,7 +552,10 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
     private val args by args<Args>()
     private val argsPath by lazy { args.intent.extraPath }
 
-    internal val viewModel by viewModels { { FileListViewModel() } }
+    // The right panel sorts on its own (#18); the tag is set before the first use.
+    internal val viewModel by viewModels {
+        { FileListViewModel(isRightPanel = tag == FileListActivity.TAG_PANEL_B) }
+    }
 
     private lateinit var binding: Binding
 
@@ -693,6 +696,12 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             }
         }
         binding.recyclerView.layoutManager = layoutManager
+        // The panel's width follows the resize handle (#19): the gallery's columns follow it.
+        binding.recyclerView.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && viewModel.viewType == FileViewType.GALLERY) {
+                binding.recyclerView.post { if (isAdded && view != null) updateSpanCount() }
+            }
+        }
         binding.recyclerView.setHasFixedSize(true)
         binding.recyclerView.setItemViewCacheSize(PerformanceModeManager.currentBudget.fileListViewCacheSize)
         binding.recyclerView.itemAnimator = null
@@ -2288,8 +2297,7 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             it.path.fileName?.toString()?.contains(filterText, ignoreCase = true) == true
         }
         val showHidden = Settings.FILE_LIST_SHOW_HIDDEN_FILES.valueCompat
-        val sortOptions = viewModel.sortOptionsLiveData.value
-            ?: Settings.FILE_LIST_SORT_OPTIONS.valueCompat
+        val sortOptions = viewModel.sortOptionsOrDefault
         val isSearching = viewModel.searchState.isSearching
         val path = currentPath
         val hasParent = !isHomeOrRootPath(path) && path.parentOrArchiveParent != null

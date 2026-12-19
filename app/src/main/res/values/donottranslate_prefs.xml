@@ -18,6 +18,8 @@
     <string name="pref_key_file_list_view_type">key_file_list_view_type</string>
     <string name="pref_default_value_file_list_view_type">0</string>
     <string name="pref_key_file_list_sort_options">key_file_list_sort_options</string>
+    <!-- The right panel keeps its own order (#18); the left one keeps the old key. -->
+    <string name="pref_key_file_list_sort_options_right">key_file_list_sort_options_right</string>
     <string name="pref_key_create_archive_type">key_create_archive_type</string>
     <string name="pref_key_create_archive_level">key_create_archive_level</string>
     <integer name="pref_default_value_create_archive_level">3</integer>
@@ -246,6 +248,11 @@
     <string name="pref_default_value_apk_extract_dir"></string>
     <string name="pref_key_single_panel">key_single_panel</string>
     <bool name="pref_default_value_single_panel">false</bool>
+    <!-- The handle that resizes the panels (#19); the split is panel A's share in thousandths. -->
+    <string name="pref_key_panel_split">key_panel_split</string>
+    <integer name="pref_default_value_panel_split">500</integer>
+    <string name="pref_key_panel_resize_handle">key_panel_resize_handle</string>
+    <bool name="pref_default_value_panel_resize_handle">true</bool>
     <string name="pref_key_vibrate_on_touch">key_vibrate_on_touch</string>
     <bool name="pref_default_value_vibrate_on_touch">true</bool>
     <string name="pref_key_vibrate_on_job_finished">key_vibrate_on_job_finished</string>

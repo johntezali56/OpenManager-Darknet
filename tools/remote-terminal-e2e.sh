@@ -8172,6 +8172,199 @@ adb shell am force-stop $PKG; sleep 1
 adb shell "run-as $PKG sed -i 's#<boolean name=\"key_single_panel\"[^>]*/>##' $PREFS"
 adb shell rm -rf /sdcard/om_single
 
+log "=== Each panel keeps its own sort order (GitHub #18) ==="
+# Sorting the left panel by size must leave the right one by name, and back: two orders at once.
+S18=/sdcard/om_sort18
+adb shell rm -rf $S18; adb shell mkdir -p $S18
+adb shell "dd if=/dev/zero of=$S18/a.bin bs=1000 count=1; dd if=/dev/zero of=$S18/b.bin bs=1000 count=300; dd if=/dev/zero of=$S18/c.bin bs=1000 count=60" >/dev/null 2>&1
+# panel_orders: the order of a/b/c.bin down each panel, as "A=bca B=abc".
+panel_orders() {
+    adb shell rm -f /data/local/tmp/ui.xml
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+nodes = re.findall(r"<node [^>]*>", xml)
+box = lambda n: tuple(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+panes = {}
+for n in nodes:
+    m = re.search(r'resource-id="[^"]*:id/containerPanel([AB])"', n)
+    if m:
+        panes[m.group(1)] = box(n)
+rows = {"A": [], "B": []}
+for n in nodes:
+    t = re.search(r' text="([abc])\.bin"', n)
+    if not t:
+        continue
+    x1, y1, x2, y2 = box(n)
+    for k, (px1, _, px2, _) in panes.items():
+        if px1 <= (x1 + x2) // 2 < px2:
+            rows[k].append((y1, t.group(1)))
+print(" ".join("%s=%s" % (k, "".join(c for _, c in sorted(rows[k]))) for k in ("A", "B")))
+PY2
+}
+# sort_by_size [reverse]: ⋮ > Sort and view > Size (> Reverse order) > OK, in the active panel.
+sort_by_size() {
+    demo more_menu; sleep 2
+    pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
+    pos=$(find_text "Size" "Tamaño") && adb shell input tap $pos; sleep 1
+    if [ -n "$1" ]; then
+        pos=$(find_contains "Reverse order" "Invertir orden") && adb shell input tap $pos; sleep 1
+    fi
+    pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
+}
+read -r sw sh <<< "$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr x ' ')"
+adb shell am force-stop $PKG; sleep 1
+# Both panels start by name, ascending, whatever the sections before left.
+adb shell "run-as $PKG sed -i 's#<string name=\"key_file_list_sort_options\">[^<]*</string>##; s#<string name=\"key_file_list_sort_options_right\">[^<]*</string>##' $PREFS"
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file://$S18" >/dev/null; sleep 4
+# ⇄ sends the other panel to the same folder; a tap below the left panel's rows makes it active.
+pos=$(node_center_by_id btnBottomSwap) && adb shell input tap $pos; sleep 2
+adb shell input tap $(( ${sw:-1080} / 4 )) $(( ${sh:-2400} * 3 / 5 )); sleep 1
+before=$(panel_orders)
+sort_by_size reverse
+shot 92s_sort_left_by_size
+after=$(panel_orders)
+log "      before: $before; left sorted by size, descending: $after"
+if [ "$before" = "A=abc B=abc" ] && [ "$after" = "A=bca B=abc" ]; then
+    pass "sorting the left panel by size leaves the right panel sorted by name"
+else
+    fail "the panels do not keep their own order (before: $before; after: $after)"
+fi
+# The right panel gets its own order: tap below its rows to make it active, then size, ascending.
+adb shell input tap $(( ${sw:-1080} * 3 / 4 )) $(( ${sh:-2400} * 3 / 5 )); sleep 1
+sort_by_size
+both=$(panel_orders)
+log "      right sorted by size, ascending: $both"
+if [ "$both" = "A=bca B=acb" ]; then
+    pass "the right panel sorts on its own, and the left one keeps its order"
+else
+    fail "sorting the right panel changed the left one, or did not apply ($both)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file://$S18" >/dev/null; sleep 4
+pos=$(node_center_by_id btnBottomSwap) && adb shell input tap $pos; sleep 2
+shot 92t_sort_orders_after_restart
+kept=$(panel_orders)
+log "      after a restart: $kept"
+if [ "$kept" = "A=bca B=acb" ]; then
+    pass "each panel's order is kept across a restart"
+else
+    fail "the panels' orders were not kept across a restart ($kept)"
+fi
+adb shell am force-stop $PKG; sleep 1
+# Back to name, ascending, in both panels, for the sections after this one.
+adb shell "run-as $PKG sed -i 's#<string name=\"key_file_list_sort_options\">[^<]*</string>##; s#<string name=\"key_file_list_sort_options_right\">[^<]*</string>##' $PREFS"
+adb shell rm -rf $S18
+
+log "=== Resize the panels with the handle above the bottom bar (GitHub #19) ==="
+R19=/sdcard/om_resize19
+adb shell rm -rf $R19; adb shell mkdir -p $R19/a_folder_with_a_rather_long_name_to_read
+# pane_state: "frameLeft frameWidth widthA widthB handleX handleY handleLeft handleRight" (0: not shown).
+pane_state() {
+    adb shell rm -f /data/local/tmp/ui.xml
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui.xml" 2>/dev/null
+    python3 - "$OUT/ui.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+def box(name):
+    for n in re.findall(r"<node [^>]*>", xml):
+        if re.search(r'resource-id="[^"]*:id/%s"' % name, n):
+            return tuple(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+    return (0, 0, 0, 0)
+f, a, b, h = box("panelsFrame"), box("containerPanelA"), box("containerPanelB"), box("paneResizeHandle")
+print(f[0], f[2] - f[0], a[2] - a[0], b[2] - b[0], (h[0] + h[2]) // 2, (h[1] + h[3]) // 2, h[0], h[2])
+PY2
+}
+# px_close <value> <expected> <tolerance>
+px_close() { d=$(( $1 - $2 )); [ "${d#-}" -le "$3" ]; }
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file://$R19" >/dev/null; sleep 4
+read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+log "      at start: frame=$FX+$FW A=$WA B=$WB handle=$HX,$HY [$HL,$HR]"
+if [ "${HX:-0}" -gt 0 ] && px_close "$HX" $(( FX + FW / 2 )) 6 && px_close "$WA" "$WB" 4; then
+    pass "a handle sits on the divider, above the bottom bar, between equal panels"
+else
+    fail "no resize handle on the divider (A=$WA B=$WB handle=$HX)"
+fi
+if [ "${HX:-0}" -gt 0 ]; then
+    # Three quarters for the left panel: its long names fit.
+    adb shell input swipe $HX $HY $(( FX + FW * 3 / 4 )) $HY 600; sleep 2
+    shot 92u_resized_three_quarters
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    split=$(adb logcat -d -s OMPanes 2>/dev/null | grep "split=" | tail -1 | sed 's/.*OMPanes *: //')
+    log "      dragged to 3/4: A=$WA B=$WB handle=$HX ($split)"
+    if px_close "$WA" $(( FW * 3 / 4 )) $(( FW / 40 )) && px_close "$HX" $(( FX + FW * 3 / 4 )) $(( FW / 40 )); then
+        pass "dragging the handle resizes the panels, and the handle follows the divider"
+    else
+        fail "the drag did not resize the panels to 3/4 (A=$WA B=$WB handle=$HX)"
+    fi
+    # All the way right: the right panel goes, the handle waits at the screen edge.
+    adb shell input swipe $HX $HY $(( FX + FW - 4 )) $HY 600; sleep 2
+    shot 92v_right_panel_hidden
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    log "      dragged to the right edge: A=$WA B=$WB handle=[$HL,$HR]"
+    if [ "${WB:-1}" = 0 ] && px_close "$WA" "$FW" 2 && px_close "$HR" $(( FX + FW )) 2; then
+        pass "dragged all the way, the other panel is hidden and the handle stays at the edge"
+    else
+        fail "the right panel was not hidden at the edge (A=$WA B=$WB handle=[$HL,$HR])"
+    fi
+    adb shell am force-stop $PKG; sleep 1
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file://$R19" >/dev/null; sleep 4
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    log "      after a restart: A=$WA B=$WB handle=[$HL,$HR]"
+    if [ "${WB:-1}" = 0 ] && px_close "$HR" $(( FX + FW )) 2; then
+        pass "the hidden panel stays hidden after a restart"
+    else
+        fail "the panels' sizes were not kept across a restart (A=$WA B=$WB)"
+    fi
+    # A tap gives equal halves back.
+    adb shell input tap $HX $HY; sleep 2
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    log "      after a tap: A=$WA B=$WB handle=$HX"
+    if [ "${WB:-0}" -gt 0 ] && px_close "$WA" "$WB" 4 && px_close "$HX" $(( FX + FW / 2 )) 6; then
+        pass "tapping the handle brings back equal halves"
+    else
+        fail "a tap on the handle did not give equal halves (A=$WA B=$WB)"
+    fi
+    # All the way left: the left panel goes and the right one becomes the active one.
+    adb shell input swipe $HX $HY $(( FX + 4 )) $HY 600; sleep 2
+    shot 92w_left_panel_hidden
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    split=$(adb logcat -d -s OMPanes 2>/dev/null | grep "split=" | tail -1 | sed 's/.*OMPanes *: //')
+    log "      dragged to the left edge: A=$WA B=$WB handle=[$HL,$HR] ($split)"
+    if [ "${WA:-1}" = 0 ] && px_close "$HL" "$FX" 2 && printf '%s' "$split" | grep -q "split=0 hidden=0 active=1"; then
+        pass "hiding the left panel makes the right one active"
+    else
+        fail "hiding the left panel: A=$WA handle=$HL ($split)"
+    fi
+    # The handle turned off in Settings: the panels share the width equally again.
+    adb shell am force-stop $PKG; sleep 1
+    adb shell "run-as $PKG sed -i 's#<boolean name=\"key_panel_resize_handle\"[^>]*/>##; s#</map>#<boolean name=\"key_panel_resize_handle\" value=\"false\" /></map>#' $PREFS"
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file://$R19" >/dev/null; sleep 4
+    shot 92x_resize_handle_off
+    read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+    log "      handle off: A=$WA B=$WB handle=$HX"
+    if [ "${HX:-1}" = 0 ] && [ "${WA:-0}" -gt 0 ] && px_close "$WA" "$WB" 4; then
+        pass "with the handle turned off there is no handle and both panels are equal"
+    else
+        fail "turning the handle off left it shown or a panel hidden (A=$WA B=$WB handle=$HX)"
+    fi
+fi
+adb logcat -d > "$OUT/logcat_resize_panels.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_resize_panels.txt"; then fail "crash while resizing the panels"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell "run-as $PKG sed -i 's#<boolean name=\"key_panel_resize_handle\"[^>]*/>##; s#<int name=\"key_panel_split\"[^>]*/>##' $PREFS"
+adb shell rm -rf $R19
+
 log "=== HTML preview, then Edit source: a 43 KB page of tables and box-drawing diagrams (user report: out of memory) ==="
 # A synthetic page shaped like the users' (their files are private): CSS with numbers such as .4em
 # (the cause: the highlighter looped on them until out of memory), CSS variables, 19 tables with

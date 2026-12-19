@@ -17,6 +17,7 @@ import me.zhanghai.android.files.filelist.FileSortOptions.By
 import me.zhanghai.android.files.filelist.FileSortOptions.Order
 import me.zhanghai.android.files.provider.archive.archiveRefresh
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.CloseableLiveData
 import me.zhanghai.android.files.util.Success
 import me.zhanghai.android.files.util.Stateful
@@ -24,7 +25,11 @@ import me.zhanghai.android.files.util.valueCompat
 import java.io.Closeable
 
 // TODO: Use SavedStateHandle to save state.
-class FileListViewModel : ViewModel() {
+/**
+ * One panel's state. [isRightPanel] picks the panel's own default order: the two panels used to
+ * share one, so sorting one re-sorted the other (#18).
+ */
+class FileListViewModel(isRightPanel: Boolean = false) : ViewModel() {
     private val trailLiveData = TrailLiveData()
     val hasTrail: Boolean
         get() = trailLiveData.value != null
@@ -151,10 +156,16 @@ class FileListViewModel : ViewModel() {
             _viewTypeLiveData.putValue(value)
         }
 
-    private val _sortOptionsLiveData = FileSortOptionsLiveData(currentPathLiveData)
+    private val globalSortOptionsLiveData = Settings.fileListSortOptions(isRightPanel)
+
+    private val _sortOptionsLiveData =
+        FileSortOptionsLiveData(currentPathLiveData, globalSortOptionsLiveData)
     val sortOptionsLiveData: LiveData<FileSortOptions> = _sortOptionsLiveData
     val sortOptions: FileSortOptions
         get() = _sortOptionsLiveData.valueCompat
+    /** [sortOptions], or the panel's default before the first folder is known. */
+    val sortOptionsOrDefault: FileSortOptions
+        get() = _sortOptionsLiveData.value ?: globalSortOptionsLiveData.valueCompat
 
     fun setSortBy(by: By) = _sortOptionsLiveData.putBy(by)
 
@@ -164,7 +175,7 @@ class FileListViewModel : ViewModel() {
         _sortOptionsLiveData.putIsDirectoriesFirst(isDirectoriesFirst)
 
     private val _viewSortPathSpecificLiveData =
-        FileViewSortPathSpecificLiveData(currentPathLiveData)
+        FileViewSortPathSpecificLiveData(currentPathLiveData, globalSortOptionsLiveData)
     val viewSortPathSpecificLiveData: LiveData<Boolean>
         get() = _viewSortPathSpecificLiveData
     var isViewSortPathSpecific: Boolean

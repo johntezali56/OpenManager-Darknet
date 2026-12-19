@@ -128,6 +128,14 @@ class FileListActivity : AppActivity() {
     private lateinit var containerA: FrameLayout
     private lateinit var containerB: FrameLayout
     private lateinit var paneDivider: View
+    private lateinit var panelsFrame: FrameLayout
+    private lateinit var paneResizeHandle: PaneResizeHandleView
+
+    /** Panel A's share of the width, set with the resize handle (#19); 0 or 1 hides a panel. */
+    private var panelSplit = PaneSplit.EQUAL
+    private var panelSplitAnimator: android.animation.ValueAnimator? = null
+    /** The touch now going on started on the resize handle: it focuses no panel. */
+    private var resizeHandleGesture = false
 
     private lateinit var bottomBarNormal: LinearLayout
     private lateinit var bottomBarSelection: LinearLayout
@@ -325,6 +333,12 @@ class FileListActivity : AppActivity() {
         containerA = findViewById(R.id.containerPanelA)
         containerB = findViewById(R.id.containerPanelB)
         paneDivider = findViewById(R.id.paneDivider)
+        panelsFrame = findViewById(R.id.panelsFrame)
+        paneResizeHandle = findViewById(R.id.paneResizeHandle)
+        paneResizeHandle.listener = paneResizeListener
+        panelsFrame.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) positionResizeHandle()
+        }
 
         containerA.setOnClickListener { onPanelUserAction(fragmentA) }
         containerB.setOnClickListener { onPanelUserAction(fragmentB) }
@@ -378,6 +392,11 @@ class FileListActivity : AppActivity() {
             fragmentA = supportFragmentManager.findFragmentByTag(TAG_PANEL_A) as FileListFragment
             fragmentB = supportFragmentManager.findFragmentByTag(TAG_PANEL_B) as FileListFragment
             activePanelIndex = savedInstanceState.getInt(KEY_ACTIVE_PANEL, 0)
+        }
+        panelSplit = PaneSplit.fromPermille(Settings.PANEL_SPLIT.valueCompat)
+        // The panel the handle hid last time stays hidden, so the other one starts active.
+        if (PaneSplit.hiddenPanel(shownPanelSplit) == activePanelIndex) {
+            activePanelIndex = 1 - activePanelIndex
         }
 
         if (!Settings.MOVE_TO_RECYCLE_BIN_ON_DELETE.valueCompat && Settings.ENABLE_RECYCLE_BIN.valueCompat) {
@@ -2885,29 +2904,159 @@ class FileListActivity : AppActivity() {
         android.util.Log.i("OMPanels", "Showing panel ${index + 1} single=$isSinglePanel")
     }
 
-    /** One panel at a time: only the active one is shown, at full width. */
+    /**
+     * One panel at a time: only the active one is shown, at full width. Otherwise the panels share
+     * the width as the resize handle left it, which may hide one of them (#19).
+     */
     private fun applyPanelLayout() {
         if (!this::containerA.isInitialized || !this::containerB.isInitialized) return
         val single = isSinglePanel
-        val showA = !single || activePanelIndex == 0
-        val showB = !single || activePanelIndex == 1
+        val split = shownPanelSplit
+        val hidden = PaneSplit.hiddenPanel(split)
+        val showA = if (single) activePanelIndex == 0 else hidden != 0
+        val showB = if (single) activePanelIndex == 1 else hidden != 1
         containerA.visibility = if (showA) View.VISIBLE else View.GONE
         containerB.visibility = if (showB) View.VISIBLE else View.GONE
-        paneDivider.visibility = if (single) View.GONE else View.VISIBLE
+        paneDivider.visibility = if (showA && showB) View.VISIBLE else View.GONE
+        // Weights split the width left after the 1 dp divider; a hidden panel's goes unused.
+        val weightA = if (hidden >= 0) 1f else split
+        val weightB = if (hidden >= 0) 1f else 1f - split
+        val lpA = containerA.layoutParams as LinearLayout.LayoutParams
+        val lpB = containerB.layoutParams as LinearLayout.LayoutParams
+        if (lpA.weight != weightA || lpB.weight != weightB) {
+            lpA.weight = weightA
+            lpB.weight = weightB
+            containerA.layoutParams = lpA
+            containerB.layoutParams = lpB
+        }
+        if (this::paneResizeHandle.isInitialized) {
+            paneResizeHandle.visibility =
+                if (!single && Settings.PANEL_RESIZE_HANDLE.valueCompat) View.VISIBLE else View.GONE
+            positionResizeHandle()
+        }
     }
 
-    private val isSecondPanelShown: Boolean
-        get() = this::containerB.isInitialized && containerB.isShown
+    private val isPanelsRtl: Boolean
+        get() = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+    /** The split on screen: equal halves one panel at a time, or with the handle turned off. */
+    private val shownPanelSplit: Float
+        get() = if (isSinglePanel || !Settings.PANEL_RESIZE_HANDLE.valueCompat) {
+            PaneSplit.EQUAL
+        } else {
+            panelSplit
+        }
+
+    /** A panel the resize handle hid cannot stay the active one: the other one takes over. */
+    private fun keepActivePanelShown() {
+        if (!this::fragmentA.isInitialized || !this::fragmentB.isInitialized) return
+        val hidden = PaneSplit.hiddenPanel(shownPanelSplit)
+        if (hidden >= 0 && hidden == activePanelIndex) onPanelFocused(panelFragment(1 - hidden))
+    }
+
+    /** Puts the handle on the divider, or at the screen edge while a panel is hidden. */
+    private fun positionResizeHandle() {
+        if (!this::paneResizeHandle.isInitialized || !this::panelsFrame.isInitialized) return
+        val width = panelsFrame.width.toFloat()
+        if (width <= 0f) return
+        val split = shownPanelSplit
+        val handleWidth = paneResizeHandle.width.takeIf { it > 0 }?.toFloat()
+            ?: (36 * resources.displayMetrics.density)
+        val left = PaneSplit.handleLeft(PaneSplit.dividerX(split, width, isPanelsRtl), handleWidth, width)
+        paneResizeHandle.translationX = left - paneResizeHandle.left
+    }
+
+    private fun panelSplitAt(rawX: Float): Float {
+        panelsFrame.getLocationOnScreen(panelLocation)
+        return PaneSplit.fromTouch(rawX - panelLocation[0], panelsFrame.width.toFloat(), isPanelsRtl)
+    }
+
+    /** Sets panel A's share; [persist] when it settled (end of a drag, a tap, an animation). */
+    private fun setPanelSplit(split: Float, persist: Boolean) {
+        panelSplit = split.coerceIn(0f, 1f)
+        applyPanelLayout()
+        if (!persist) return
+        Settings.PANEL_SPLIT.putValue(PaneSplit.toPermille(panelSplit))
+        keepActivePanelShown()
+        if (BuildConfig.DEBUG) {
+            val hidden = PaneSplit.hiddenPanel(panelSplit)
+            panelsFrame.post {
+                android.util.Log.d(
+                    "OMPanes",
+                    "split=${PaneSplit.toPermille(panelSplit)} hidden=$hidden active=$activePanelIndex " +
+                        "widthA=${containerA.width} widthB=${containerB.width} " +
+                        "handleX=${(paneResizeHandle.left + paneResizeHandle.translationX).toInt()}"
+                )
+            }
+        }
+    }
+
+    private fun animatePanelSplit(target: Float) {
+        panelSplitAnimator?.cancel()
+        val from = panelSplit
+        if (from == target) {
+            setPanelSplit(target, persist = true)
+            return
+        }
+        panelSplitAnimator = android.animation.ValueAnimator.ofFloat(from, target).apply {
+            duration = 160
+            addUpdateListener { setPanelSplit(it.animatedValue as Float, persist = false) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) setPanelSplit(target, persist = true)
+                }
+            })
+            start()
+        }
+    }
+
+    private val paneResizeListener = object : PaneResizeHandleView.Listener {
+        override fun onResizeStart() {
+            panelSplitAnimator?.cancel()
+        }
+
+        override fun onResizeMove(centerRawX: Float) {
+            setPanelSplit(panelSplitAt(centerRawX), persist = false)
+        }
+
+        override fun onResizeEnd(centerRawX: Float) {
+            val density = resources.displayMetrics.density
+            val target = PaneSplit.settle(
+                panelSplitAt(centerRawX), panelsFrame.width.toFloat(),
+                PaneSplit.MIN_PANEL_DP * density, PaneSplit.CENTER_SNAP_DP * density
+            )
+            if (PaneSplit.hiddenPanel(target) >= 0) Haptics.tap(paneResizeHandle)
+            animatePanelSplit(target)
+        }
+
+        override fun onResizeTap() {
+            // Equal halves again; brings back a hidden panel.
+            Haptics.tap(paneResizeHandle)
+            animatePanelSplit(PaneSplit.EQUAL)
+        }
+    }
+
+    /** Both panels are on screen (not one at a time, and none hidden by the resize handle). */
+    private val areBothPanelsShown: Boolean
+        get() = this::containerA.isInitialized && containerA.isShown &&
+            this::containerB.isInitialized && containerB.isShown
 
     /** Panel a bottom-bar swipe at [rawX] opens bookmarks for (see [BookmarkSwipe]). */
     private fun bookmarkPanelForSwipe(rawX: Float): Int =
         BookmarkSwipe.targetPanel(
             positionAware = Settings.BOOKMARK_SWIPE_AWARE.valueCompat,
-            bothPanelsShown = isSecondPanelShown,
+            bothPanelsShown = areBothPanelsShown,
             activePanel = activePanelIndex,
             touchX = rawX,
             screenWidth = window.decorView.width.toFloat(),
-            isRtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            isRtl = isPanelsRtl,
+            split = shownPanelSplit
         )
 
     /** Opens the bookmarks panel; a bookmark tapped there opens in panel [panelIndex]. */
@@ -2921,8 +3070,12 @@ class FileListActivity : AppActivity() {
     internal fun panelFragment(panelIndex: Int): FileListFragment =
         if (panelIndex == 1) fragmentB else fragmentA
 
+    /**
+     * In two panels there is always the other one: a panel hidden with the resize handle comes
+     * back to open the bookmark (#19). One panel at a time keeps its old rule.
+     */
     internal val canOpenInOtherPanel: Boolean
-        get() = isSecondPanelShown
+        get() = !isSinglePanel || (this::containerB.isInitialized && containerB.isShown)
 
     /** Opens [path] in panel [panelIndex] and makes that panel the active one. */
     internal fun openBookmark(path: Path, panelIndex: Int) {
@@ -2938,6 +3091,21 @@ class FileListActivity : AppActivity() {
      * error view left the other panel active and the back button acted on the wrong side.
      */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            resizeHandleGesture = this::paneResizeHandle.isInitialized &&
+                isTouchInside(paneResizeHandle, ev.rawX.toInt(), ev.rawY.toInt())
+        }
+        if (resizeHandleGesture) {
+            // The handle sits over both panels: dragging it must not make one of them active.
+            panelFocusGuard.reset()
+            val handled = super.dispatchTouchEvent(ev)
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+            ) {
+                resizeHandleGesture = false
+            }
+            return handled
+        }
         if (handleBookmarkSwipe(ev)) {
             panelFocusGuard.reset()
             return true
@@ -3027,6 +3195,11 @@ class FileListActivity : AppActivity() {
 
     fun onPanelFocused(fragment: FileListFragment) {
         val newIndex = if (fragment == fragmentA) 0 else 1
+        if (PaneSplit.hiddenPanel(shownPanelSplit) == newIndex) {
+            panelSplitAnimator?.cancel()
+            panelSplit = PaneSplit.EQUAL
+            Settings.PANEL_SPLIT.putValue(PaneSplit.toPermille(panelSplit))
+        }
         if (activePanelIndex != newIndex) {
             activePanelIndex = newIndex
             syncPanelColors()
@@ -3051,7 +3224,14 @@ class FileListActivity : AppActivity() {
             applyBackArrowColor()
         }
         Settings.UI_ICON_STYLE.observe(this) { applyUiIconStyle() }
-        Settings.SINGLE_PANEL.observe(this) { applyPanelLayout() }
+        Settings.SINGLE_PANEL.observe(this) {
+            applyPanelLayout()
+            keepActivePanelShown()
+        }
+        Settings.PANEL_RESIZE_HANDLE.observe(this) {
+            applyPanelLayout()
+            keepActivePanelShown()
+        }
     }
 
     /** The back arrow keeps the theme's icon color in every icon style (3.0.3: it was amber in 3D). */
@@ -3103,6 +3283,14 @@ class FileListActivity : AppActivity() {
         updateMainToolbarNavigationIcon()
 
         paneDivider.setBackgroundColor(palette.paneDivider)
+        if (this::paneResizeHandle.isInitialized) {
+            paneResizeHandle.setColors(
+                fill = palette.bottomBarBg,
+                stroke = palette.paneDivider,
+                grip = palette.textSecondary,
+                pressed = palette.accentColor
+            )
+        }
         syncPanelColors(palette)
 
         findViewById<View>(R.id.bottomBar)?.setBackgroundColor(palette.bottomBarBg)
@@ -4442,7 +4630,8 @@ class FileListActivity : AppActivity() {
         const val EXTRA_RETURN_ON_BACK_AT = "me.zhanghai.android.files.filelist.extra.RETURN_ON_BACK_AT"
         private const val EXTRA_HANDLED_ON_CREATE = "me.zhanghai.android.files.filelist.extra.HANDLED_ON_CREATE"
         private const val TAG_PANEL_A = "panel_a"
-        private const val TAG_PANEL_B = "panel_b"
+        /** Also tells a [FileListFragment] it is the right panel (its own order, #18). */
+        internal const val TAG_PANEL_B = "panel_b"
         private const val KEY_ACTIVE_PANEL = "active_panel"
         private const val ROLE_PRIMARY = "primary"
         private const val ROLE_SECONDARY = "secondary"

@@ -15,7 +15,14 @@ import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
 
-class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<FileSortOptions>() {
+/**
+ * The order of one panel's list: its folder's own order if it has one, else [globalLiveData],
+ * which is per panel (#18).
+ */
+class FileSortOptionsLiveData(
+    pathLiveData: LiveData<Path>,
+    private val globalLiveData: SettingLiveData<FileSortOptions> = Settings.FILE_LIST_SORT_OPTIONS
+) : MediatorLiveData<FileSortOptions>() {
     private lateinit var pathSortOptionsLiveData: SettingLiveData<FileSortOptions?>
 
     private fun loadValue() {
@@ -23,7 +30,7 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
             // Not yet initialized.
             return
         }
-        val value = pathSortOptionsLiveData.value ?: Settings.FILE_LIST_SORT_OPTIONS.valueCompat
+        val value = pathSortOptionsLiveData.value ?: globalLiveData.valueCompat
         if (this.value != value) {
             this.value = value
         }
@@ -45,12 +52,12 @@ class FileSortOptionsLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<F
         if (pathSortOptionsLiveData.value != null) {
             pathSortOptionsLiveData.putValue(value)
         } else {
-            Settings.FILE_LIST_SORT_OPTIONS.putValue(value)
+            globalLiveData.putValue(value)
         }
     }
 
     init {
-        addSource(Settings.FILE_LIST_SORT_OPTIONS) { loadValue() }
+        addSource(globalLiveData) { loadValue() }
         addSource(pathLiveData) { path: Path ->
             if (this::pathSortOptionsLiveData.isInitialized) {
                 removeSource(pathSortOptionsLiveData)

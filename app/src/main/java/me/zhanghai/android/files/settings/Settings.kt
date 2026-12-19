@@ -71,6 +71,17 @@ object Settings {
             FileSortOptions(FileSortOptions.By.NAME, FileSortOptions.Order.ASCENDING, true)
         )
 
+    /** The right panel's order: each panel sorts on its own, as MT's two windows do (#18). */
+    val FILE_LIST_SORT_OPTIONS_RIGHT: SettingLiveData<FileSortOptions> =
+        ParcelValueSettingLiveData(
+            R.string.pref_key_file_list_sort_options_right,
+            FileSortOptions(FileSortOptions.By.NAME, FileSortOptions.Order.ASCENDING, true)
+        )
+
+    /** The order a panel falls back to where its folder has none of its own. */
+    fun fileListSortOptions(isRightPanel: Boolean): SettingLiveData<FileSortOptions> =
+        if (isRightPanel) FILE_LIST_SORT_OPTIONS_RIGHT else FILE_LIST_SORT_OPTIONS
+
     val CREATE_ARCHIVE_TYPE: SettingLiveData<Int> =
         ResourceIdSettingLiveData(R.string.pref_key_create_archive_type, R.id.zipRadio)
 
@@ -401,6 +412,17 @@ object Settings {
     /** One panel uses the whole width; a sideways swipe on the list shows the other (user request). */
     val SINGLE_PANEL: SettingLiveData<Boolean> =
         BooleanSettingLiveData(R.string.pref_key_single_panel, R.bool.pref_default_value_single_panel)
+
+    /** Panel A's share of the width in thousandths, left by the resize handle (#19); 0 or 1000 hides a panel. */
+    val PANEL_SPLIT: SettingLiveData<Int> =
+        IntegerSettingLiveData(R.string.pref_key_panel_split, R.integer.pref_default_value_panel_split)
+
+    /** The handle between the panels that resizes them; off, they share the width equally (#19). */
+    val PANEL_RESIZE_HANDLE: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_panel_resize_handle,
+            R.bool.pref_default_value_panel_resize_handle
+        )
 
     val BOOKMARK_SWIPE_AWARE: SettingLiveData<Boolean> =
         BooleanSettingLiveData(

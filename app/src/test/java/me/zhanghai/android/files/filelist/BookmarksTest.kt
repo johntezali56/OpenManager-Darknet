@@ -24,6 +24,12 @@ class BookmarksTest {
         // Off, or a single panel on screen: always the active one.
         assertEquals(1, target(100f, aware = false))
         assertEquals(1, target(100f, both = false))
+        // Panels resized with the handle (#19): the divider, not the middle, splits the bar.
+        assertEquals(0, BookmarkSwipe.targetPanel(true, true, 1, 700f, 1080f, split = 0.75f))
+        assertEquals(1, BookmarkSwipe.targetPanel(true, true, 0, 850f, 1080f, split = 0.75f))
+        // Right to left the first panel's 75% is on the right, from x = 270.
+        assertEquals(0, BookmarkSwipe.targetPanel(true, true, 1, 300f, 1080f, isRtl = true, split = 0.75f))
+        assertEquals(1, BookmarkSwipe.targetPanel(true, true, 0, 200f, 1080f, isRtl = true, split = 0.75f))
     }
 
     @Test

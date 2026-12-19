@@ -6,6 +6,7 @@
 <androidx.drawerlayout.widget.DrawerLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/drawerLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -142,12 +143,17 @@
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
 
-        <!-- 2. Panels Container (Horizontal Split for Dual Pane) -->
+        <!-- 2. Panels Container (Horizontal Split for Dual Pane), with the resize handle on top -->
+        <FrameLayout
+            android:id="@+id/panelsFrame"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
         <LinearLayout
             android:id="@+id/panelsContainer"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:orientation="horizontal">
 
             <me.zhanghai.android.files.ui.ExactFrameLayout
@@ -170,6 +176,18 @@
                 android:layout_weight="1"
                 android:background="#242424" />
         </LinearLayout>
+
+            <!-- Drag sideways to resize the panels, to a side to hide one; tap for equal halves (#19).
+                 Placed by translationX on the divider, so its gravity stays physical. -->
+            <me.zhanghai.android.files.filelist.PaneResizeHandleView
+                android:id="@+id/paneResizeHandle"
+                android:layout_width="36dp"
+                android:layout_height="56dp"
+                android:layout_gravity="bottom|left"
+                android:layout_marginBottom="10dp"
+                android:contentDescription="@string/om_panel_resize_handle"
+                tools:ignore="RtlHardcoded" />
+        </FrameLayout>
 
         <!-- 3. MT-Style Bottom Bar -->
         <LinearLayout

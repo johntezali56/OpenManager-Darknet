@@ -1021,6 +1021,9 @@
     <string name="settings_dual_panel_contrast_title">Contraste entre paneles (A / B)</string>
     <string name="settings_single_panel_title">Un panel a la vez</string>
     <string name="settings_single_panel_summary">Cada panel ocupa toda la pantalla; desliza de lado sobre la lista para pasar al otro. Selecciona archivos tocando o deslizando sobre su icono.</string>
+    <string name="settings_panel_resize_handle_title">Tirador para redimensionar paneles</string>
+    <string name="settings_panel_resize_handle_summary">Un tirador sobre la barra inferior, entre los paneles: arrástralo de lado para ensanchar un panel, hasta el borde para ocultar el otro; tócalo para volver a mitades iguales.</string>
+    <string name="om_panel_resize_handle">Redimensionar paneles</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Estándar MT (Predeterminado)</item>
         <item>Alto contraste con separador de acento</item>

@@ -13,7 +13,12 @@ import me.zhanghai.android.files.settings.SettingLiveData
 import me.zhanghai.android.files.settings.Settings
 import me.zhanghai.android.files.util.valueCompat
 
-class FileViewSortPathSpecificLiveData(pathLiveData: LiveData<Path>) : MediatorLiveData<Boolean>() {
+class FileViewSortPathSpecificLiveData(
+    pathLiveData: LiveData<Path>,
+    /** The panel's own order, copied to the folder when it starts remembering one (#18). */
+    private val globalSortOptionsLiveData: SettingLiveData<FileSortOptions> =
+        Settings.FILE_LIST_SORT_OPTIONS
+) : MediatorLiveData<Boolean>() {
     private lateinit var pathViewTypeLiveData: SettingLiveData<FileViewType?>
     private lateinit var pathSortOptionsLiveData: SettingLiveData<FileSortOptions?>
 
@@ -30,7 +35,7 @@ class FileViewSortPathSpecificLiveData(pathLiveData: LiveData<Path>) : MediatorL
                 pathViewTypeLiveData.putValue(Settings.FILE_LIST_VIEW_TYPE.valueCompat)
             }
             if (pathSortOptionsLiveData.value == null) {
-                pathSortOptionsLiveData.putValue(Settings.FILE_LIST_SORT_OPTIONS.valueCompat)
+                pathSortOptionsLiveData.putValue(globalSortOptionsLiveData.valueCompat)
             }
         } else {
             if (pathViewTypeLiveData.value != null) {

@@ -1,3 +1,17 @@
+# OpenManager v3.6.11: Cada panel con su propio orden y tirador para redimensionar los paneles
+
+### 🔃 Cada panel con su propio orden (#18)
+- Ordenar un panel (⋮ → Ordenar y vista) cambiaba también el otro: los dos compartían el mismo orden. Ahora el panel izquierdo y el derecho guardan cada uno el suyo (nombre, tamaño, fecha, tipo, invertido, carpetas primero), como en MT Manager, y lo conservan al reiniciar la app.
+- Al actualizar, el panel derecho empieza con el orden que ya tenías, así que nada cambia hasta que ordenes uno de los dos.
+- Un orden guardado con «Sólo para esta carpeta» sigue teniendo prioridad en los dos paneles.
+
+### ↔️ Redimensionar los paneles (#19)
+- Hay un **tirador** pequeño sobre la barra inferior, en la línea entre los paneles. Arrástralo de lado para ensanchar un panel y leer los nombres largos enteros.
+- Llévalo hasta el borde para **ocultar el otro panel**: el tirador se queda en el borde de la pantalla, listo para sacarlo otra vez. Si ocultas el panel activo, el otro pasa a ser el activo.
+- Un toque en el tirador vuelve a **mitades iguales**. Cerca del centro se ajusta solo a la mitad. El tamaño se guarda al reiniciar.
+- Ir a un panel oculto, por ejemplo al abrir un marcador en él, lo vuelve a mostrar a mitades iguales. La vista en cuadrícula recalcula sus columnas con el nuevo ancho.
+- Se puede quitar en **Preferencias → Apariencia → Tirador para redimensionar paneles**. Sin él, los paneles vuelven a mitades iguales.
+
 # OpenManager v3.6.10: Abrir archivos con otras apps y traducción automática de archivos JSON (vietnamita incluido)
 
 ### 📂 Abrir archivos con otras apps (#17)

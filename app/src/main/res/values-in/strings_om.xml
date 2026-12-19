@@ -292,6 +292,9 @@
     <string name="settings_dual_panel_contrast_title">Kontras panel ganda (A / B)</string>
     <string name="settings_single_panel_title">Satu panel sekaligus</string>
     <string name="settings_single_panel_summary">Setiap panel memenuhi layar; geser ke samping pada daftar untuk pindah ke panel lain. Pilih file dengan mengetuk atau menggeser ikonnya.</string>
+    <string name="settings_panel_resize_handle_title">Pegangan ubah ukuran panel</string>
+    <string name="settings_panel_resize_handle_summary">Pegangan di atas bilah bawah, di antara panel: seret ke samping untuk melebarkan satu panel, sampai ke tepi untuk menyembunyikan panel lainnya; ketuk untuk kembali sama lebar.</string>
+    <string name="om_panel_resize_handle">Ubah ukuran panel</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Kontras standar MT (default)</item>
         <item>Kontras tinggi dengan garis aksen</item>

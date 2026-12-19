@@ -292,6 +292,9 @@
     <string name="settings_dual_panel_contrast_title">Contraste dos painéis (A / B)</string>
     <string name="settings_single_panel_title">Um painel por vez</string>
     <string name="settings_single_panel_summary">Cada painel ocupa a tela toda; deslize para o lado na lista para ir ao outro. Selecione arquivos tocando ou deslizando sobre o ícone deles.</string>
+    <string name="settings_panel_resize_handle_title">Alça para redimensionar painéis</string>
+    <string name="settings_panel_resize_handle_summary">Uma alça acima da barra inferior, entre os painéis: arraste para o lado para alargar um painel, até a borda para ocultar o outro; toque nela para voltar às metades iguais.</string>
+    <string name="om_panel_resize_handle">Redimensionar painéis</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Contraste padrão MT (padrão)</item>
         <item>Alto contraste com divisor colorido</item>

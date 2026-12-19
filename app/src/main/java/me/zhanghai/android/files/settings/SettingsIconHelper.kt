@@ -221,6 +221,7 @@ object SettingsIconHelper {
             "key_night_mode" -> IconSpec(R.drawable.ic_night_mode_24dp, COLOR_INDIGO)
             "key_black_night_mode" -> IconSpec(R.drawable.ic_amoled_oled_24dp, COLOR_VIOLET)
             "key_dual_panel_contrast" -> IconSpec(R.drawable.ic_dual_panels_24dp, COLOR_BLUE)
+            "key_panel_resize_handle" -> IconSpec(R.drawable.ic_dual_panels_24dp, COLOR_TEAL)
 
             // Visual Performance & File List Display
             "key_visual_performance_mode" -> IconSpec(R.drawable.ic_perf_bolt_24dp, COLOR_EMERALD)

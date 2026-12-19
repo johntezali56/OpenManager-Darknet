@@ -173,6 +173,13 @@
             android:defaultValue="@bool/pref_default_value_single_panel"
             app:iconSpaceReserved="true" />
 
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_panel_resize_handle"
+            android:title="@string/settings_panel_resize_handle_title"
+            android:summary="@string/settings_panel_resize_handle_summary"
+            android:defaultValue="@bool/pref_default_value_panel_resize_handle"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.IconMenuPreference
             android:key="@string/pref_key_dual_panel_contrast"
             android:title="@string/settings_dual_panel_contrast_title"
