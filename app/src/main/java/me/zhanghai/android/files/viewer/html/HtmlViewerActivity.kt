@@ -48,6 +48,7 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.app.clipboardManager
 import me.zhanghai.android.files.app.ensureWebViewDebuggingIfDebug
+import me.zhanghai.android.files.databinding.ReadAloudBarBinding
 import me.zhanghai.android.files.file.asMimeType
 import me.zhanghai.android.files.file.fileProviderUri
 import me.zhanghai.android.files.provider.common.newInputStream
@@ -63,6 +64,7 @@ import me.zhanghai.android.files.util.withChooser
 import me.zhanghai.android.files.viewer.text.CodeFormatter
 import me.zhanghai.android.files.viewer.text.SyntaxLanguage
 import me.zhanghai.android.files.viewer.text.TextEditorActivity
+import me.zhanghai.android.files.viewer.tts.WebViewReadAloud
 import org.json.JSONTokener
 import java.io.File
 
@@ -93,6 +95,7 @@ class HtmlViewerActivity : AppActivity() {
     private val consoleEntries = ArrayList<String>()
     private var activeInspectTab = 0
     private var fallbackSubtitle: String? = null
+    private var readAloud: WebViewReadAloud? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,6 +143,13 @@ class HtmlViewerActivity : AppActivity() {
             addView(toolbar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(searchBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        val readAloudBar = ReadAloudBarBinding.inflate(layoutInflater, root, false).apply {
+            this.root.visibility = View.GONE
+        }
+        readAloud = WebViewReadAloud(this, webView, readAloudBar)
+        root.apply {
+            addView(readAloudBar.root)
             addView(inspectPanel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(250)))
         }
         setContentView(root)
@@ -191,6 +201,7 @@ class HtmlViewerActivity : AppActivity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 progress.isVisible = true
+                readAloud?.pageChanged()
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -229,6 +240,7 @@ class HtmlViewerActivity : AppActivity() {
             override fun handleOnBackPressed() {
                 when {
                     inspectPanel.isVisible -> inspectPanel.isVisible = false
+                    readAloud?.isOpen == true -> readAloud?.close()
                     searchBar.isVisible -> closeSearchBar()
                     webView.canGoBack() -> webView.goBack()
                     else -> finish()
@@ -568,6 +580,7 @@ class HtmlViewerActivity : AppActivity() {
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, R.string.reload)
         menu.add(Menu.NONE, MENU_SEARCH, Menu.NONE, R.string.search)
+        menu.add(Menu.NONE, MENU_READ_ALOUD, Menu.NONE, R.string.om_tts_read_aloud)
         menu.add(Menu.NONE, MENU_INSPECT, Menu.NONE, R.string.om_html_inspect)
         menu.add(Menu.NONE, MENU_SOURCE, Menu.NONE, R.string.om_html_edit_source)
         menu.add(Menu.NONE, MENU_BROWSER, Menu.NONE, R.string.om_html_open_browser)
@@ -583,6 +596,10 @@ class HtmlViewerActivity : AppActivity() {
             }
             MENU_SEARCH -> {
                 toggleSearchBar()
+                true
+            }
+            MENU_READ_ALOUD -> {
+                readAloud?.start()
                 true
             }
             MENU_INSPECT -> {
@@ -606,6 +623,8 @@ class HtmlViewerActivity : AppActivity() {
     }
 
     override fun onDestroy() {
+        readAloud?.shutdown()
+        readAloud = null
         if (this::webView.isInitialized) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
@@ -622,6 +641,7 @@ class HtmlViewerActivity : AppActivity() {
         private const val MENU_BROWSER = 3
         private const val MENU_INSPECT = 4
         private const val MENU_SEARCH = 5
+        private const val MENU_READ_ALOUD = 6
         private const val EXTRA_UNSAVED_PREVIEW_PATH = "me.zhanghai.android.files.extra.HTML_UNSAVED_PREVIEW_PATH"
         private const val EXTRA_BASE_DIR_URI = "me.zhanghai.android.files.extra.HTML_BASE_DIR_URI"
 

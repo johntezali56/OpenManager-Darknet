@@ -216,6 +216,12 @@
                     tools:text="14.0 sp (100%)" />
             </FrameLayout>
 
+            <!-- Reading the text aloud: the same bar as the book and PDF viewers. -->
+            <include
+                android:id="@+id/readAloudBar"
+                layout="@layout/read_aloud_bar"
+                android:visibility="gone" />
+
             <!-- Search & Replace Panel (Compact, Theme-Adaptive above Keyboard) -->
             <LinearLayout
                 android:id="@+id/searchPanel"

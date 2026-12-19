@@ -108,6 +108,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     private var currentLanguage = SyntaxLanguage.PLAIN_TEXT
 
+    /** Reading the text aloud (a TXT book), from the cursor's paragraph. */
+    private var readAloud: TextReadAloud? = null
+
     /** A new document opened from the side bar: saved with "Save as". */
     private val isDraft: Boolean
         get() = args.intent.getBooleanExtra(TextEditorActivity.EXTRA_DRAFT, false)
@@ -174,6 +177,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 override fun handleOnBackPressed() {
                     if (binding.searchPanel.visibility == View.VISIBLE) {
                         closeSearchPanel()
+                        return
+                    }
+                    if (readAloud?.isOpen == true) {
+                        readAloud?.close()
                         return
                     }
                     if ((isDraft || TextEditorSettings.isConfirmOnExit(requireContext())) &&
@@ -345,6 +352,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
         }
 
+        readAloud = TextReadAloud(
+            requireContext(), editor, binding.readAloudBar,
+            reveal = { line -> selectAndReveal(line, 0) },
+            isAlive = { this::binding.isInitialized && view != null }
+        )
         editor.subscribeAlways(ContentChangeEvent::class.java) { event ->
             if (isSettingText || event.action == ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                 return@subscribeAlways
@@ -516,6 +528,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
 
     override fun onDestroyView() {
         super.onDestroyView()
+        readAloud?.shutdown()
+        readAloud = null
         stopFileChangeWatcher()
         if (this::binding.isInitialized) {
             binding.zoomIndicator.removeCallbacks(hideZoomIndicatorRunnable)
@@ -1937,6 +1951,11 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             }
             R.id.action_file_stats -> {
                 showFileStatsDialog()
+                true
+            }
+            R.id.action_read_aloud -> {
+                if (binding.searchPanel.visibility == View.VISIBLE) closeSearchPanel()
+                readAloud?.start()
                 true
             }
             R.id.action_line_endings_lf -> {

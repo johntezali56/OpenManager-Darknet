@@ -6504,6 +6504,74 @@ fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_scan
 
+log "=== Reading aloud an HTML page and a TXT book (user report, 3.6.14) ==="
+mkdir -p "$OUT/om_tts"
+cat > "$OUT/om_tts/page.html" <<'HTML'
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>OM TTS</title></head>
+<body><nav style="display:none"><p>Menú oculto que no se lee</p></nav>
+<h1>Título de la página</h1><p>Primer párrafo de la página.</p>
+<p>Segundo párrafo, con <b>negrita</b> dentro.</p><script>var x = 'no se lee';</script>
+</body></html>
+HTML
+printf 'Capítulo 1\nEra una noche oscura y tranquila.\n\nOtro párrafo del libro.\n\n* * *\n\nFin del libro.\n' > "$OUT/om_tts/book.txt"
+adb shell rm -rf /sdcard/om_tts; adb push "$OUT/om_tts" /sdcard/ >/dev/null
+rm -rf "$OUT/om_tts"
+# read_aloud_menu: More options, then Read aloud; the OMTts line it logs, or nothing.
+read_aloud_menu() {
+    local pos line=""
+    if pos=$(find_text "More options" "Más opciones"); then
+        adb shell input tap $pos; sleep 1
+        if pos=$(find_text "Read aloud" "Leer en voz alta"); then
+            adb shell input tap $pos
+            for _ in $(seq 1 20); do
+                line=$(adb logcat -d -s OMTts 2>/dev/null | grep "$1 paragraphs=" | tail -1 | sed "s/.*$1 //" | tr -d '\r')
+                [ -n "$line" ] && break
+                sleep 1
+            done
+        else
+            adb shell input keyevent KEYCODE_BACK
+        fi
+    fi
+    printf '%s' "$line"
+}
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "su 0 am start -n $PKG/me.zhanghai.android.files.viewer.html.HtmlViewerActivity \
+    --es $PKG.extra.PATH_URI file:///storage/emulated/0/om_tts/page.html" >/dev/null 2>&1
+sleep 5
+webread=$(read_aloud_menu web)
+sleep 2
+shot 78e_html_read_aloud
+log "      html: ${webread:-nothing logged}"
+adb logcat -d > "$OUT/logcat_tts_html.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_tts_html.txt"; then
+    fail "crash reading aloud an HTML page"
+elif printf '%s' "$webread" | grep -q "^paragraphs=3 "; then
+    pass "an HTML page is read aloud by its blocks, without what it hides or its scripts"
+else
+    fail "reading aloud an HTML page did not find its 3 blocks (${webread:-nothing logged})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.text.TextEditorActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_tts/book.txt" >/dev/null 2>&1
+sleep 4
+txtread=$(read_aloud_menu text)
+sleep 2
+shot 78f_txt_read_aloud
+log "      txt: ${txtread:-nothing logged}"
+adb logcat -d > "$OUT/logcat_tts_txt.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_tts_txt.txt"; then
+    fail "crash reading aloud a TXT book in the editor"
+elif printf '%s' "$txtread" | grep -q "^paragraphs=3 first=0"; then
+    pass "a TXT book is read aloud from the editor, paragraph by paragraph"
+else
+    fail "reading aloud a TXT book did not find its 3 paragraphs (${txtread:-nothing logged})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_tts
+
 log "=== payload.bin: its partitions without extracting (user request) ==="
 python3 - "$OUT/payload.bin" <<'PY2'
 import struct, sys

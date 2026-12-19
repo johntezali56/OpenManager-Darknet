@@ -1,3 +1,10 @@
+# OpenManager v3.6.14: Leer en voz alta páginas HTML y libros TXT
+
+### 🔊 Lectura en voz alta en más formatos
+- **HTML y MHTML:** el visor de páginas web tiene ⋮ → «Leer en voz alta», con la misma barra que los libros y los PDF (anterior, pausa, siguiente, velocidad y motor de voz). Lee la página bloque a bloque desde el primero que se ve en pantalla, resalta el que está leyendo y lo mantiene a la vista. Se salta lo que la página oculta (menús, diálogos) y sus scripts.
+- **TXT en el editor:** ⋮ → «Leer en voz alta» lee el texto párrafo a párrafo desde la línea del cursor, y el cursor sigue al párrafo que se lee. Las líneas seguidas forman un párrafo; las líneas en blanco los separan, y un bloque muy largo se lee en varias partes.
+- El idioma de la voz se elige según el texto de la página o del libro.
+
 # OpenManager v3.6.13: Leer en voz alta un PDF escaneado sin que se cierre la app
 
 ### 🔊 PDF escaneados y lectura en voz alta

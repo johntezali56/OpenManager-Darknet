@@ -64,10 +64,9 @@ import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.mediumAnimTime
 import me.zhanghai.android.files.util.startActivitySafe
 import me.zhanghai.android.files.util.withChooser
-import me.zhanghai.android.files.viewer.tts.ReadAloudPlayer
 import me.zhanghai.android.files.viewer.tts.ReadAloudText
+import me.zhanghai.android.files.viewer.tts.WebViewReadAloud
 import me.zhanghai.android.systemuihelper.SystemUiHelper
-import org.json.JSONTokener
 import java.io.File
 import java.io.FileOutputStream
 
@@ -92,11 +91,7 @@ class DocxViewerActivity : AppActivity() {
     private var isSearchOpen: Boolean = false
 
     // Reading aloud (ag14378883133075338): the document's paragraphs as the page shows them.
-    private var readAloud: ReadAloudPlayer? = null
-    private var readAloudPlaying = false
-    private var readAloudParagraph = 0
-    private var readAloudCount = 0
-    private var readAloudLanguage: String? = null
+    private var readAloud: WebViewReadAloud? = null
 
     // Auto-scroll (a869): the page moves down by itself; stops at the end.
     private var autoScrollRunning = false
@@ -128,7 +123,7 @@ class DocxViewerActivity : AppActivity() {
         loadPreferences()
         setupWebView()
         setupSearchBar()
-        setupReadAloudBar()
+        readAloud = WebViewReadAloud(this, binding.webView, binding.readAloudBar) { updateBottomInsets() }
         setupAutoScrollBar()
 
         currentPath = intent.extraPath
@@ -374,7 +369,8 @@ class DocxViewerActivity : AppActivity() {
         binding.rootView.setBackgroundColor(currentTheme.backgroundColor)
         binding.webView.setBackgroundColor(currentTheme.backgroundColor)
         binding.webView.visibility = View.VISIBLE
-        readAloudLanguage = ReadAloudText.languageTag(doc.plainText.take(LANGUAGE_SAMPLE_CHARS))
+        readAloud?.pageChanged()
+        readAloud?.language = ReadAloudText.languageTag(doc.plainText.take(LANGUAGE_SAMPLE_CHARS))
 
         binding.webView.loadDataWithBaseURL(
             "file:///android_asset/",
@@ -769,160 +765,11 @@ class DocxViewerActivity : AppActivity() {
 
     // --- Reading aloud ---
 
-    private fun setupReadAloudBar() {
-        val bar = binding.readAloudBar
-        bar.readAloudPlayPause.setOnClickListener { toggleReadAloud() }
-        bar.readAloudPrevious.setOnClickListener { moveReadAloud(-1) }
-        bar.readAloudNext.setOnClickListener { moveReadAloud(1) }
-        bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(ReadAloudPlayer.savedRate(this))
-        bar.readAloudSpeed.setOnClickListener {
-            val player = readAloud ?: return@setOnClickListener
-            val rate = ReadAloudPlayer.nextRate(player.rate)
-            player.changeRate(rate)
-            ReadAloudPlayer.save(this, rate, player.enginePackage)
-            bar.readAloudSpeed.text = ReadAloudPlayer.rateLabel(rate)
-        }
-        bar.readAloudEngine.setOnClickListener { showEngineDialog() }
-        bar.readAloudClose.setOnClickListener { closeReadAloud() }
-    }
-
     private fun startReadAloud() {
         if (currentDocument == null) return
         closeAutoScroll()
-        if (binding.readAloudBar.root.visibility == View.VISIBLE) {
-            if (!readAloudPlaying) toggleReadAloud()
-            return
-        }
-        binding.readAloudBar.root.visibility = View.VISIBLE
-        updateBottomInsets()
-        if (readAloud == null) {
-            readAloud = ReadAloudPlayer(
-                this, ReadAloudPlayer.savedEngine(this), ReadAloudPlayer.savedRate(this), readAloudCallback
-            )
-        }
-        binding.webView.evaluateJavascript(READ_ALOUD_JS) { countJson ->
-            if (isFinishing || isDestroyed) return@evaluateJavascript
-            readAloudCount = countJson?.toIntOrNull() ?: 0
-            if (readAloudCount <= 0) {
-                Toast.makeText(this, R.string.docx_error_empty, Toast.LENGTH_SHORT).show()
-                closeReadAloud()
-                return@evaluateJavascript
-            }
-            // From the first paragraph on screen.
-            binding.webView.evaluateJavascript("window.__omTts.first()") { firstJson ->
-                if (isFinishing || isDestroyed) return@evaluateJavascript
-                readAloudPlaying = true
-                updateReadAloudUi()
-                speakParagraph(firstJson?.toIntOrNull() ?: 0)
-            }
-        }
+        readAloud?.start()
     }
-
-    private val readAloudCallback = object : ReadAloudPlayer.Callback {
-        override fun onReadAloudReady() {
-            if (readAloudPlaying) readAloud?.resume()
-        }
-
-        override fun onReadAloudUnavailable() {
-            Toast.makeText(this@DocxViewerActivity, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
-            readAloudPlaying = false
-            updateReadAloudUi()
-        }
-
-        override fun onReadAloudUnitDone(unit: Int) {
-            if (readAloudPlaying && unit == readAloudParagraph) speakParagraph(unit + 1)
-        }
-    }
-
-    /** Highlights paragraph [index], brings it on screen and, while playing, speaks it. */
-    private fun speakParagraph(index: Int) {
-        if (index >= readAloudCount) {
-            readAloudPlaying = false
-            readAloud?.stop()
-            updateReadAloudUi()
-            Toast.makeText(this, R.string.om_tts_finished, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val target = index.coerceAtLeast(0)
-        readAloudParagraph = target
-        updateReadAloudUi()
-        binding.webView.evaluateJavascript("window.__omTts.go($target)") { textJson ->
-            if (isFinishing || isDestroyed || target != readAloudParagraph) return@evaluateJavascript
-            val text = parseJsString(textJson)
-            val player = readAloud ?: return@evaluateJavascript
-            if (!readAloudPlaying) {
-                player.stop()
-                return@evaluateJavascript
-            }
-            player.speak(target, ReadAloudText.chunks(text), 0, readAloudLanguage)
-        }
-    }
-
-    private fun toggleReadAloud() {
-        val player = readAloud ?: return
-        if (readAloudPlaying) {
-            readAloudPlaying = false
-            player.pause()
-        } else {
-            readAloudPlaying = true
-            if (player.unit == readAloudParagraph) player.resume() else speakParagraph(readAloudParagraph)
-        }
-        updateReadAloudUi()
-    }
-
-    private fun moveReadAloud(delta: Int) {
-        if (readAloudCount <= 0) return
-        val target = (readAloudParagraph + delta).coerceIn(0, readAloudCount - 1)
-        if (!readAloudPlaying) readAloud?.stop()
-        speakParagraph(target)
-    }
-
-    private fun closeReadAloud() {
-        readAloudPlaying = false
-        readAloud?.stop()
-        binding.readAloudBar.root.visibility = View.GONE
-        updateBottomInsets()
-        binding.webView.evaluateJavascript("window.__omTts && window.__omTts.clear()", null)
-    }
-
-    private fun updateReadAloudUi() {
-        val bar = binding.readAloudBar
-        bar.readAloudPlayPause.setImageResource(
-            if (readAloudPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp
-        )
-        bar.readAloudPlayPause.contentDescription = getString(
-            if (readAloudPlaying) R.string.om_video_pip_pause else R.string.om_video_pip_play
-        )
-        bar.readAloudStatus.text = if (readAloudCount > 0) {
-            getString(R.string.om_tts_paragraph_format, readAloudParagraph + 1, readAloudCount)
-        } else {
-            ""
-        }
-    }
-
-    private fun showEngineDialog() {
-        val player = readAloud ?: return
-        val engines = player.engines()
-        if (engines.isEmpty()) {
-            Toast.makeText(this, R.string.om_tts_no_engine, Toast.LENGTH_LONG).show()
-            return
-        }
-        val current = player.currentEngine()
-        val checked = engines.indexOfFirst { it.first == current }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.om_tts_engine)
-            .setSingleChoiceItems(engines.map { it.second }.toTypedArray(), checked) { dialog, which ->
-                val pkg = engines[which].first
-                player.changeEngine(pkg)
-                ReadAloudPlayer.save(this, player.rate, pkg)
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun parseJsString(json: String?): String =
-        runCatching { JSONTokener(json ?: "null").nextValue() as? String }.getOrNull().orEmpty()
 
     // --- Auto-scroll ---
 
@@ -949,7 +796,7 @@ class DocxViewerActivity : AppActivity() {
 
     private fun openAutoScroll() {
         if (currentDocument == null) return
-        if (binding.readAloudBar.root.visibility == View.VISIBLE) closeReadAloud()
+        if (readAloud?.isOpen == true) readAloud?.close()
         binding.autoScrollBar.visibility = View.VISIBLE
         updateBottomInsets()
         startAutoScroll()
@@ -1044,7 +891,6 @@ class DocxViewerActivity : AppActivity() {
 
     override fun onDestroy() {
         readAloud?.shutdown()
-        readAloud = null
         autoScrollRunning = false
         Choreographer.getInstance().removeFrameCallback(autoScrollFrame)
         binding.webView.apply {
@@ -1083,71 +929,7 @@ class DocxViewerActivity : AppActivity() {
          * (paragraph, heading, list item, table cell…), in page order. `go(i)` highlights one,
          * scrolls it into view and returns its text.
          */
-        private val READ_ALOUD_JS = """
-(function () {
-  if (window.__omTts) return window.__omTts.list.length;
-  var BLOCK = /^(P|H[1-6]|LI|BLOCKQUOTE|TD|TH|PRE|DT|DD|FIGCAPTION|CAPTION|DIV|SECTION|ARTICLE|BODY|HEADER|FOOTER|ASIDE|TABLE|UL|OL|DL)$/;
-  var WORD = /[0-9A-Za-z\u00C0-\u1FFF\u2070-\u2FFF\u3040-\uFFEF]/;
-  var root = document.querySelector('.doc-paper') || document.body;
-  var style = document.createElement('style');
-  style.textContent = '.om-tts-active{background-color:rgba(124,108,242,.22)!important;border-radius:6px;' +
-    'box-shadow:0 0 0 4px rgba(124,108,242,.22);}';
-  document.head.appendChild(style);
-  var walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: function (n) {
-      var name = n.nodeName;
-      return (name === 'SCRIPT' || name === 'STYLE' || name === 'NOSCRIPT')
-        ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
-    }
-  });
-  var list = [], last = null, node;
-  while ((node = walker.nextNode())) {
-    if (node.nodeType === 1) {
-      if (node.nodeName === 'BR' && last) last.t += ' ';
-      continue;
-    }
-    var v = node.nodeValue;
-    if (!v) continue;
-    var el = node.parentNode;
-    while (el && el !== root && !BLOCK.test(el.nodeName)) el = el.parentNode;
-    if (!el) el = root;
-    if (last && last.e === el) { last.t += v; continue; }
-    if (!/\S/.test(v)) continue;
-    last = { e: el, t: v };
-    list.push(last);
-  }
-  list = list.filter(function (x) {
-    x.t = x.t.replace(/\s+/g, ' ').trim();
-    return WORD.test(x.t);
-  });
-  var tts = { list: list, cur: -1 };
-  tts.clear = function () {
-    if (tts.cur >= 0 && tts.list[tts.cur]) tts.list[tts.cur].e.classList.remove('om-tts-active');
-    tts.cur = -1;
-  };
-  tts.first = function () {
-    for (var i = 0; i < tts.list.length; i++) {
-      if (tts.list[i].e.getBoundingClientRect().bottom > 0) return i;
-    }
-    return 0;
-  };
-  tts.go = function (i) {
-    var item = tts.list[i];
-    if (!item) return null;
-    tts.clear();
-    tts.cur = i;
-    item.e.classList.add('om-tts-active');
-    var r = item.e.getBoundingClientRect(), h = window.innerHeight;
-    if (r.top < h * 0.08 || r.bottom > h * 0.85) {
-      var top = r.height > h * 0.6 ? r.top - h * 0.08 : r.top - h * 0.3;
-      window.scrollTo({ top: window.pageYOffset + top, behavior: 'smooth' });
-    }
-    return item.t;
-  };
-  window.__omTts = tts;
-  return list.length;
-})();
-""".trimIndent()
+
 
         fun start(context: Context, path: Path) {
             val intent = Intent(context, DocxViewerActivity::class.java).apply {

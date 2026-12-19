@@ -185,6 +185,13 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_read_aloud"
+        android:icon="@drawable/ic_play_arrow_24dp"
+        android:orderInCategory="65"
+        android:title="@string/om_tts_read_aloud"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_file_stats"
         android:icon="@drawable/information_icon_white_24dp"
         android:orderInCategory="95"
