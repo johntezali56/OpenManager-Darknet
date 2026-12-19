@@ -4884,11 +4884,14 @@ adb shell am start -W -n $EDITOR --es "$PKG.extra.PATH_URI" \
 hide_keyboard
 shot 62_editor_app_theme
 timeout 30 adb exec-out screencap > "$OUT/docs_editor.raw" 2>/dev/null
-# Empty space low in the page: the explorer's background and the editor's (no text there).
-app_bg=$(raw_pixel "$OUT/docs_list.raw" 540 1200)
+# Empty space low in the page: the explorer's background and the editor's (no text there). With two
+# panels the middle of the screen is the divider, so look inside each panel: the one showing the
+# folder is the active one, and the editor takes its background.
+app_bg=$(raw_pixel "$OUT/docs_list.raw" 270 1200)
+app_bg_b=$(raw_pixel "$OUT/docs_list.raw" 810 1200)
 editor_bg=$(raw_pixel "$OUT/docs_editor.raw" 900 1200)
-log "      explorer background ($app_bg) · editor background ($editor_bg)"
-if [ -n "$app_bg" ] && near "$app_bg" "$editor_bg"; then
+log "      explorer background ($app_bg | $app_bg_b) · editor background ($editor_bg)"
+if [ -n "$app_bg" ] && { near "$app_bg" "$editor_bg" || near "$app_bg_b" "$editor_bg"; }; then
     pass "the editor takes the app's background, not a fixed editor theme"
 else
     fail "the editor background ($editor_bg) differs from the app's ($app_bg), see 62"
@@ -8209,7 +8212,7 @@ sort_by_size() {
     demo more_menu; sleep 2
     pos=$(find_contains "Sort and view" "Ordenar y vista") && adb shell input tap $pos; sleep 2
     pos=$(find_text "Size" "Tamaño") && adb shell input tap $pos; sleep 1
-    if [ -n "$1" ]; then
+    if [ -n "${1:-}" ]; then
         pos=$(find_contains "Reverse order" "Invertir orden") && adb shell input tap $pos; sleep 1
     fi
     pos=$(find_text "OK" "Aceptar") && adb shell input tap $pos; sleep 2
@@ -8280,8 +8283,11 @@ f, a, b, h = box("panelsFrame"), box("containerPanelA"), box("containerPanelB"),
 print(f[0], f[2] - f[0], a[2] - a[0], b[2] - b[0], (h[0] + h[2]) // 2, (h[1] + h[3]) // 2, h[0], h[2])
 PY2
 }
-# px_close <value> <expected> <tolerance>
-px_close() { d=$(( $1 - $2 )); [ "${d#-}" -le "$3" ]; }
+# px_close <value> <expected> <tolerance>: false (not a script abort) when a value is missing.
+px_close() {
+    for v in "$1" "$2" "$3"; do case "$v" in ''|*[!0-9-]*) return 1 ;; esac; done
+    d=$(( $1 - $2 )); [ "${d#-}" -le "$3" ]
+}
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
