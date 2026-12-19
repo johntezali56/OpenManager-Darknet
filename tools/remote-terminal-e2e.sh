@@ -1754,7 +1754,7 @@ for clip in om_4k_h264.mp4 om_1080p_hevc.mp4; do
     adb shell input keyevent KEYCODE_HOME; sleep 2
     adb logcat -d -s OMVideoPlayer > "$OUT/video_${clip%.mp4}.log" 2>/dev/null || true
     adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 >> "$OUT/video_${clip%.mp4}.log" || true
-    decoder=$(grep -m1 "Video decoder:" "$OUT/video_${clip%.mp4}.log" | sed 's/.*Video decoder: //')
+    decoder=$(grep "Video decoder:" "$OUT/video_${clip%.mp4}.log" | tail -n1 | sed 's/.*Video decoder: //')
     dropped=$(grep -oE "Dropped [0-9]+ frames" "$OUT/video_${clip%.mp4}.log" | awk '{s+=$2} END {print s+0}')
     if [ -n "$decoder" ]; then
         pass "$clip plays (decoder: $decoder, dropped frames reported: $dropped)"
@@ -2097,7 +2097,8 @@ if [ -f /tmp/om_4k_av1.mp4 ]; then
         adb shell input keyevent KEYCODE_HOME; sleep 2
         adb logcat -d -s OMVideoPlayer > "$OUT/av1_$dec.log" 2>/dev/null || true
         adb logcat -d | grep -iE "dav1d|FATAL EXCEPTION" | head -20 >> "$OUT/av1_$dec.log" || true
-        decoder=$(grep -m1 "Video decoder:" "$OUT/av1_$dec.log" | sed 's/.*Video decoder: //')
+        # The last one: logcat -c on the emulator can leave the previous clip's lines in front.
+        decoder=$(grep "Video decoder:" "$OUT/av1_$dec.log" | tail -n1 | sed 's/.*Video decoder: //')
         summary=$(grep "Summary decoder=" "$OUT/av1_$dec.log" | tail -n1 | sed 's/.*Summary //')
         rendered=$(echo "$summary" | grep -oE "rendered=[0-9]+" | cut -d= -f2)
         position=$(echo "$summary" | grep -oE "positionMs=[0-9]+" | cut -d= -f2)
@@ -6362,6 +6363,61 @@ else
 fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_html
+
+log "=== FictionBook: a 40 MB book with its pictures opens (user report, 3.6.12) ==="
+mkdir -p "$OUT/om_fb2"
+python3 - "$OUT/om_fb2/big.fb2" <<'PY2'
+import base64, os, struct, sys, zlib
+def png(w, h, rgb):
+    raw = b"".join(b"\0" + bytes(rgb) * w for _ in range(h))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+with open(sys.argv[1], "wb") as f:
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
+            'xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>OM большая книга</book-title>'
+            '<coverpage><image l:href="#cover.png"/></coverpage></title-info></description><body><section>'
+            '<title><p>Глава 1</p></title>\n'.encode())
+    for i in range(3000):
+        f.write(("<p>Строка %d: съешь же ещё этих мягких французских булок&nbsp;да выпей чаю.</p>\n" % i).encode())
+    f.write(b'<image l:href="#pic.png"/><p>OM FB2 END</p></section></body>\n')
+    for n in range(150):
+        f.write(('<binary id="noise%d.png" content-type="image/png">' % n).encode())
+        f.write(base64.encodebytes(os.urandom(200 * 1024)))
+        f.write(b"</binary>\n")
+    for name, rgb in (("pic.png", (0, 128, 255)), ("cover.png", (255, 140, 0))):
+        f.write(('<binary id="%s" content-type="image/png">' % name).encode())
+        f.write(base64.b64encode(png(320, 200, rgb)) + b"</binary>\n")
+    f.write(b"</FictionBook>\n")
+PY2
+log "      book size: $(du -m "$OUT/om_fb2/big.fb2" | cut -f1) MB"
+adb shell rm -rf /sdcard/om_fb2; adb push "$OUT/om_fb2" /sdcard/ >/dev/null
+rm -rf "$OUT/om_fb2"
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -W -n $PKG/me.zhanghai.android.files.viewer.docx.DocxViewerActivity \
+    --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_fb2/big.fb2" >/dev/null 2>&1
+fb2log=""
+for _ in $(seq 1 60); do
+    fb2log=$(adb logcat -d -s OMEbook 2>/dev/null | grep -E "loaded |error " | tail -1 | sed 's/.*OMEbook *: //' | tr -d '\r')
+    [ -n "$fb2log" ] && break
+    sleep 1
+done
+sleep 3
+shot 78b_fb2_big
+log "      viewer: ${fb2log:-nothing logged}"
+fb2images=$(printf '%s' "$fb2log" | grep -oE "images=[0-9]+" | cut -d= -f2)
+if printf '%s' "$fb2log" | grep -q "^loaded format=FictionBook" && printf '%s' "$fb2log" | grep -q "truncated=false" \
+    && [ "${fb2images:-0}" -ge 2 ]; then
+    pass "a 40 MB FictionBook opens whole, with its cover and picture (${fb2images} pictures)"
+else
+    fail "the 40 MB FictionBook did not open as expected (${fb2log:-nothing logged})"
+fi
+adb logcat -d > "$OUT/logcat_fb2.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_fb2.txt"; then fail "crash opening the large FictionBook"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_fb2
 
 log "=== payload.bin: its partitions without extracting (user request) ==="
 python3 - "$OUT/payload.bin" <<'PY2'

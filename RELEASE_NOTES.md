@@ -1,3 +1,15 @@
+# OpenManager v3.6.12: Libros FictionBook grandes y un visor PDF más robusto
+
+### 📚 Libros FB2 de 40 MB que no abrían
+- Un libro FictionBook (`.fb2`) muy grande, con muchas imágenes incrustadas, no se abría: el archivo entero se cargaba en memoria. Ahora se lee por partes y solo se guardan las imágenes que el libro muestra, empezando por la portada.
+- Los FB2 con marcado roto (entidades HTML como `&nbsp;`, etiquetas cruzadas o sin cerrar, `&` sueltos, atributos repetidos) se abren en lugar de dar error. Se respeta la codificación declarada (windows-1251, KOI8-R…).
+- Si un libro no cabe entero en la memoria del teléfono, se muestra su primera parte con un aviso, en lugar de un error.
+
+### 📄 Visor PDF
+- Buscar o «Copiar todas las páginas» leía y analizaba el archivo entero una vez por página. Ahora se analiza una sola vez y se recuerda el texto de cada página: la segunda búsqueda es inmediata.
+- Si una página no cabe en memoria a la máxima nitidez, se muestra a menor resolución en lugar de quedar en blanco con error.
+- Un PDF dañado ya no puede cerrar la app al extraer su texto.
+
 # OpenManager v3.6.11: Cada panel con su propio orden y tirador para redimensionar los paneles
 
 ### 🔃 Cada panel con su propio orden (#18)

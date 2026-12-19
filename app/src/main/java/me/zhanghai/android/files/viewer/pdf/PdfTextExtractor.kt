@@ -22,7 +22,7 @@ object PdfTextExtractor {
     private const val MAX_STREAM_DECOMPRESSED_BYTES = 4 * 1024 * 1024
     private const val MAX_RANGE_ENTRIES = 4096
 
-    private data class RawPdfObject(
+    internal data class RawPdfObject(
         val id: Int,
         val header: String,
         val streamStart: Int,
@@ -30,13 +30,13 @@ object PdfTextExtractor {
         val virtualText: String? = null
     )
 
-    private data class PageEntry(
+    internal data class PageEntry(
         val id: Int,
         val dict: String,
         val resources: String
     )
 
-    private class CMap(
+    internal class CMap(
         val oneByte: Map<Int, String>,
         val twoByte: Map<Int, String>
     ) {
@@ -75,29 +75,81 @@ object PdfTextExtractor {
         }
     }
 
+    /**
+     * A document parsed once, so that the text of every page (search, copy all pages) does not
+     * read and parse the whole file again. Use it from one thread at a time: its font maps are
+     * filled in as pages ask for them.
+     */
+    class ParsedPdf internal constructor(
+        internal val bytes: ByteArray,
+        internal val objects: Map<Int, RawPdfObject>,
+        internal val pages: List<PageEntry>
+    ) {
+        internal val cmaps = HashMap<Int, CMap?>()
+        /** Each page's text once read: searching again does not inflate its streams again. */
+        internal val texts = arrayOfNulls<String>(pages.size)
+        val pageCount: Int
+            get() = pages.size
+    }
+
     fun extractPageText(file: File, pageIndex: Int): String {
-        if (pageIndex < 0 || !file.canRead()) return ""
-        val len = file.length()
-        if (len <= 0L || len > MAX_PDF_BYTES) return ""
-        return runCatching { extractPageText(file.readBytes(), pageIndex) }.getOrDefault("")
+        if (pageIndex < 0) return ""
+        val parsed = parse(file) ?: return ""
+        return extractPageText(parsed, pageIndex)
     }
 
     fun extractPageText(bytes: ByteArray, pageIndex: Int): String {
-        if (pageIndex < 0 || bytes.size < 8) return ""
-        val raw = String(bytes, Charsets.ISO_8859_1)
-        val objects = parseIndirectObjects(raw, bytes)
-        if (objects.isEmpty()) return ""
+        if (pageIndex < 0) return ""
+        val parsed = parse(bytes) ?: return ""
+        return extractPageText(parsed, pageIndex)
+    }
 
-        expandObjectStreams(objects, bytes)
+    fun parse(file: File): ParsedPdf? {
+        if (!file.canRead()) return null
+        val len = file.length()
+        if (len <= 0L || len > MAX_PDF_BYTES) return null
+        return try {
+            parse(file.readBytes())
+        } catch (_: Throwable) {
+            null
+        }
+    }
 
-        val pages = collectPages(raw, objects)
-        if (pageIndex >= pages.size) return ""
-        val page = pages[pageIndex]
+    /** Null when there is nothing to read in it, or it does not fit in memory. */
+    fun parse(bytes: ByteArray): ParsedPdf? {
+        if (bytes.size < 8) return null
+        return try {
+            val raw = String(bytes, Charsets.ISO_8859_1)
+            val objects = parseIndirectObjects(raw, bytes)
+            if (objects.isEmpty()) return null
+            expandObjectStreams(objects, bytes)
+            val pages = collectPages(raw, objects)
+            if (pages.isEmpty()) return null
+            ParsedPdf(bytes, objects, pages)
+        } catch (_: Throwable) {
+            // OutOfMemoryError or a stack overflow on a broken file: no text rather than a crash.
+            null
+        }
+    }
 
+    fun extractPageText(parsed: ParsedPdf, pageIndex: Int): String {
+        if (pageIndex !in parsed.pages.indices) return ""
+        parsed.texts[pageIndex]?.let { return it }
+        return try {
+            extractParsedPageText(parsed, parsed.pages[pageIndex]).also { parsed.texts[pageIndex] = it }
+        } catch (_: Throwable) {
+            // Not kept: with more memory free, the next try may read it.
+            ""
+        }
+    }
+
+    private fun extractParsedPageText(parsed: ParsedPdf, page: PageEntry): String {
+        val objects = parsed.objects
+        val bytes = parsed.bytes
         val contentIds = extractContentObjectIds(page.dict)
         if (contentIds.isEmpty()) return ""
 
-        val fontCmaps = extractFontCmaps(page.resources, objects, bytes)
+        val fontCmaps = extractFontCmaps(page.resources, parsed)
         val combined = StringBuilder()
         for (cid in contentIds) {
             val obj = objects[cid] ?: continue
@@ -360,11 +412,9 @@ object PdfTextExtractor {
         return emptyList()
     }
 
-    private fun extractFontCmaps(
-        resources: String,
-        objects: Map<Int, RawPdfObject>,
-        bytes: ByteArray
-    ): Map<String, CMap> {
+    private fun extractFontCmaps(resources: String, parsed: ParsedPdf): Map<String, CMap> {
+        val objects = parsed.objects
+        val bytes = parsed.bytes
         if (resources.isBlank()) return emptyMap()
         val fontSection = run {
             val refMatch = Regex("""/Font\s+(\d+)\s+\d+\s+R""").find(resources)
@@ -382,12 +432,17 @@ object PdfTextExtractor {
         for (m in Regex("""/([A-Za-z0-9_+.\-]+)\s+(\d+)\s+\d+\s+R""").findAll(fontSection)) {
             val fontName = m.groupValues[1]
             val fontObjId = m.groupValues[2].toIntOrNull() ?: continue
-            val fontDict = objects[fontObjId]?.header ?: continue
-            val toUnicodeId = Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""")
-                .find(fontDict)?.groupValues?.get(1)?.toIntOrNull() ?: continue
-            val cmapObj = objects[toUnicodeId] ?: continue
-            val cmapBytes = readStreamBytes(cmapObj, objects, bytes) ?: continue
-            result[fontName] = parseToUnicodeCMap(String(cmapBytes, Charsets.ISO_8859_1))
+            // Pages share their fonts: each map is read once per document.
+            val cmap = (if (parsed.cmaps.containsKey(fontObjId)) parsed.cmaps[fontObjId] else run {
+                val fontDict = objects[fontObjId]?.header
+                val toUnicodeId = fontDict?.let {
+                    Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""").find(it)?.groupValues?.get(1)?.toIntOrNull()
+                }
+                val cmapBytes = toUnicodeId?.let { id -> objects[id]?.let { readStreamBytes(it, objects, bytes) } }
+                cmapBytes?.let { parseToUnicodeCMap(String(it, Charsets.ISO_8859_1)) }
+                    .also { parsed.cmaps[fontObjId] = it }
+            }) ?: continue
+            result[fontName] = cmap
         }
         return result
     }

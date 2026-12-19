@@ -980,6 +980,7 @@
     <string name="docx_info_size">Kích thước tệp</string>
     <string name="docx_info_path">Vị trí</string>
     <string name="docx_error_open">Không mở được tài liệu Word</string>
+    <string name="om_ebook_truncated">Cuốn sách này rất lớn: chỉ hiển thị phần đầu.</string>
     <string name="docx_error_empty">Tài liệu trống hoặc không có văn bản đọc được.</string>
     <string name="docx_text_copied">Đã sao chép văn bản</string>
     <string name="docx_link_open_title">Liên kết ngoài</string>

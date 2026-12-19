@@ -8,10 +8,12 @@ package me.zhanghai.android.files.viewer.docx
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
+import org.xml.sax.InputSource
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import java.io.StringReader
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.zip.ZipEntry
@@ -408,10 +410,8 @@ object EbookParser {
         file: File,
         defaultTheme: DocxReadingTheme,
         displayName: String = file.name
-    ): DocxDocument {
-        val raw = FileInputStream(file).use { it.readBytesBounded(MAX_FB2_BYTES) }
-        return parseFb2Bytes(raw, defaultTheme, displayName, file.length(), file.absolutePath)
-    }
+    ): DocxDocument =
+        parseFb2Stream({ FileInputStream(file) }, defaultTheme, displayName, file.length(), file.absolutePath)
 
     fun parseFb2Zip(
         file: File,
@@ -421,12 +421,50 @@ object EbookParser {
         ZipFile(file).use { zip ->
             val fb2Entry = findFirstFb2Entry(zip)
                 ?: throw IllegalArgumentException("Not a valid .fb2.zip archive (no .fb2 entry)")
-            val raw = zip.getInputStream(fb2Entry).use { it.readBytesBounded(MAX_FB2_BYTES) }
-            return parseFb2Bytes(raw, defaultTheme, displayName, file.length(), file.absolutePath)
+            return parseFb2Stream(
+                { zip.getInputStream(fb2Entry) }, defaultTheme, displayName, file.length(), file.absolutePath
+            )
         }
     }
 
-    private fun parseFb2Bytes(
+    /**
+     * Reads the book in one pass over the file ([Fb2Prepass]), so its size is not bound by the
+     * heap: a book of tens of megabytes is almost all pictures, and only those the text shows are
+     * kept. Out of memory, it tries again keeping less; a file the pass cannot read (UTF-16, say)
+     * goes the old way, whole in memory.
+     */
+    internal fun parseFb2Stream(
+        open: () -> InputStream,
+        defaultTheme: DocxReadingTheme,
+        displayName: String,
+        fileSize: Long,
+        filePath: String,
+        limits: Fb2Limits = Fb2Limits.forHeap(Runtime.getRuntime().maxMemory())
+    ): DocxDocument {
+        var attempt = limits
+        while (true) {
+            try {
+                val pre = open().use { Fb2Prepass(attempt).run(it) } ?: break
+                val doc = try {
+                    pre.xml.inputStream().use { parseXmlSafe(it) }
+                } catch (_: Exception) {
+                    break
+                } finally {
+                    pre.xml.clear()
+                }
+                return renderFb2(
+                    doc, pre.binaries, defaultTheme, displayName, fileSize, filePath, pre.truncated
+                )
+            } catch (e: OutOfMemoryError) {
+                attempt = attempt.smaller() ?: throw e
+            }
+        }
+        val raw = open().use { it.readBytesBounded(MAX_FB2_BYTES) }
+        return parseFb2Bytes(raw, defaultTheme, displayName, fileSize, filePath)
+    }
+
+    /** The old way: the whole file in memory, parsed as it is, then with HTML entities replaced. */
+    internal fun parseFb2Bytes(
         rawBytes: ByteArray,
         defaultTheme: DocxReadingTheme,
         displayName: String,
@@ -436,21 +474,22 @@ object EbookParser {
         val doc = try {
             parseXmlSafe(ByteArrayInputStream(rawBytes))
         } catch (_: Exception) {
-            // Many real-world FB2 files contain stray HTML entities without a DOCTYPE.
-            val sanitized = replaceCommonHtmlEntitiesForXml(decodeXmlOrHtmlBytes(rawBytes))
-            parseXmlSafe(ByteArrayInputStream(sanitized.toByteArray(StandardCharsets.UTF_8)))
+            // Many real-world FB2 files contain stray HTML entities without a DOCTYPE. The text is
+            // decoded already, so the parser reads characters and not the declared encoding's bytes.
+            val sanitized = replaceHtmlEntitiesForXml(decodeXmlOrHtmlBytes(rawBytes))
+            parseXmlSafe(InputSource(StringReader(sanitized)))
         }
 
         val root = doc.documentElement
         val binaries = HashMap<String, String>()
         var totalImageBytes = 0
-        var imageCount = 0
         for (bin in findDescendants(root, "binary")) {
-            if (imageCount >= MAX_IMAGES) break
+            if (binaries.size >= MAX_IMAGES) break
             val id = bin.getAttribute("id").trim()
-            if (id.isEmpty()) continue
-            val contentType = bin.getAttribute("content-type").trim().ifEmpty { "image/jpeg" }
-            val b64 = (bin.textContent ?: "").replace(WHITESPACE_REGEX, "")
+            if (id.isEmpty() || binaries.containsKey(id)) continue
+            val contentType = sanitizeDataUriType(bin.getAttribute("content-type"))
+            // Only base64: anything else could end the page's src attribute.
+            val b64 = (bin.textContent ?: "").replace(NON_BASE64_REGEX, "")
             if (b64.isEmpty()) continue
             val estimatedBytes = (b64.length * 3) / 4
             if (estimatedBytes > MAX_SINGLE_IMAGE_BYTES ||
@@ -460,9 +499,20 @@ object EbookParser {
             }
             binaries[id] = "data:$contentType;base64,$b64"
             totalImageBytes += estimatedBytes
-            imageCount++
         }
+        return renderFb2(doc, binaries, defaultTheme, displayName, fileSize, filePath, truncated = false)
+    }
 
+    private fun renderFb2(
+        doc: Document,
+        binaries: Map<String, String>,
+        defaultTheme: DocxReadingTheme,
+        displayName: String,
+        fileSize: Long,
+        filePath: String,
+        truncated: Boolean
+    ): DocxDocument {
+        val root = doc.documentElement
         val htmlBuilder = StringBuilder()
         val textBuilder = StringBuilder()
         val stats = Fb2Stats()
@@ -537,14 +587,15 @@ object EbookParser {
             charCount = plainText.length,
             paragraphCount = maxOf(1, stats.paragraphs),
             tableCount = stats.tables,
-            imageCount = imageCount,
+            imageCount = binaries.size,
             readingTimeMinutes = maxOf(1, ceil(words / 200.0).toInt()),
             formatLabel = "FictionBook (FB2)"
         )
         return DocxDocument(
             metadata = metadata,
             htmlContent = DocxDocumentEngine.buildFullHtml(bookTitle, htmlBuilder.toString(), defaultTheme),
-            plainText = plainText
+            plainText = plainText,
+            truncated = truncated
         )
     }
 
@@ -695,6 +746,12 @@ object EbookParser {
                     html.append(DocxDocumentEngine.escapeHtml(text))
                     plain.append(text)
                 }
+                // An entity the book's DOCTYPE defines, left unexpanded by the parser.
+                Node.ENTITY_REFERENCE_NODE -> {
+                    val text = child.textContent.orEmpty()
+                    html.append(DocxDocumentEngine.escapeHtml(text))
+                    plain.append(text)
+                }
                 Node.ELEMENT_NODE -> {
                     val el = child as Element
                     when (el.localOrNodeName.lowercase()) {
@@ -805,6 +862,9 @@ object EbookParser {
     private fun parseXmlSafe(input: InputStream): Document =
         configureXmlFactory(DocumentBuilderFactory.newInstance()).newDocumentBuilder().parse(input)
 
+    private fun parseXmlSafe(input: InputSource): Document =
+        configureXmlFactory(DocumentBuilderFactory.newInstance()).newDocumentBuilder().parse(input)
+
     private fun findDirectChild(parent: Element, localName: String): Element? {
         val children = parent.childNodes ?: return null
         for (i in 0 until children.length) {
@@ -852,14 +912,16 @@ object EbookParser {
         return String(bytes, charset)
     }
 
-    private fun replaceCommonHtmlEntitiesForXml(text: String): String =
-        text.replace("&nbsp;", "&#160;")
-            .replace("&mdash;", "&#8212;")
-            .replace("&ndash;", "&#8211;")
-            .replace("&laquo;", "&#171;")
-            .replace("&raquo;", "&#187;")
-            .replace("&hellip;", "&#8230;")
-            .replace("&copy;", "&#169;")
+    /** HTML's named characters as numbers; XML's own five, and any other name, stay. */
+    private fun replaceHtmlEntitiesForXml(text: String): String =
+        NAMED_ENTITY_REGEX.replace(text) { match ->
+            val name = match.groupValues[1]
+            if (name in XML_PREDEFINED_ENTITIES) {
+                match.value
+            } else {
+                Fb2Entities.codeOf(name)?.let { "&#$it;" } ?: match.value
+            }
+        }
 
     private fun extractPlainTextFromHtml(html: String): String {
         val withBreaks = html
@@ -977,7 +1039,9 @@ object EbookParser {
         Regex("(<img\\b[^>]*?\\bsrc\\s*=\\s*)([\"'])([^\"']+)\\2([^>]*>)", RegexOption.IGNORE_CASE)
     private val SVG_IMAGE_HREF_REGEX =
         Regex("(<image\\b[^>]*?\\b(?:xlink:)?href\\s*=\\s*)([\"'])([^\"']+)\\2([^>]*>)", RegexOption.IGNORE_CASE)
-    private val WHITESPACE_REGEX = Regex("\\s+")
+    private val NON_BASE64_REGEX = Regex("[^A-Za-z0-9+/=]+")
+    private val NAMED_ENTITY_REGEX = Regex("&([A-Za-z][A-Za-z0-9]{0,31});")
+    private val XML_PREDEFINED_ENTITIES = setOf("lt", "gt", "amp", "quot", "apos")
     private val XML_ENCODING_REGEX = Regex("encoding\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
     private val BLOCK_END_REGEX = Regex("</(?:p|div|h[1-6]|li|blockquote|section|tr)>|<br\\s*/?>", RegexOption.IGNORE_CASE)
     private val TAG_REGEX = Regex("<[^>]+>")

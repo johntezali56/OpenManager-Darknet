@@ -372,12 +372,26 @@ class DocxViewerActivity : AppActivity() {
             "UTF-8",
             null
         )
+        if (doc.truncated) {
+            Toast.makeText(this, R.string.om_ebook_truncated, Toast.LENGTH_LONG).show()
+        }
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d(
+                LOG_TAG,
+                "loaded format=${doc.metadata.formatLabel} words=${doc.metadata.wordCount} " +
+                    "images=${doc.metadata.imageCount} truncated=${doc.truncated} " +
+                    "heapMb=${Runtime.getRuntime().maxMemory() / (1024 * 1024)}"
+            )
+        }
     }
 
     private fun showError(error: Throwable) {
         binding.errorLayout.visibility = View.VISIBLE
         binding.webView.visibility = View.GONE
         binding.tvErrorMessage.text = getString(R.string.docx_error_open)
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            android.util.Log.d(LOG_TAG, "error ${error.javaClass.name}: ${error.message}")
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -1040,6 +1054,9 @@ class DocxViewerActivity : AppActivity() {
         private const val KEY_AUTO_SCROLL_LEVEL = "auto_scroll_level"
 
         private const val LANGUAGE_SAMPLE_CHARS = 20_000
+
+        /** What the E2E reads to see that a book opened (debug builds only). */
+        private const val LOG_TAG = "OMEbook"
 
         /** Auto-scroll speeds (dp per second) for levels 1 to 10. */
         private val AUTO_SCROLL_DP_PER_SECOND = floatArrayOf(8f, 14f, 20f, 28f, 38f, 50f, 65f, 85f, 110f, 140f)

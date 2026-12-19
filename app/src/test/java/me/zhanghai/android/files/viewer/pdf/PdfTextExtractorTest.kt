@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.viewer.pdf
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -112,5 +113,51 @@ class PdfTextExtractorTest {
 
         val text = PdfTextExtractor.extractPageText(pdf, 0)
         assertTrue("Expected CMap decoded 'HiABC', got '$text'", text == "HiABC")
+    }
+
+    @Test
+    fun parsedDocumentServesEveryPageAndReadsASharedFontOnce() {
+        val cmap = """
+            begincmap
+            1 beginbfrange
+            <0010> <0012> <0041>
+            endbfrange
+            endcmap
+        """.trimIndent()
+        val page1 = "BT /F1 12 Tf 40 700 Td <001000110012> Tj ET"
+        val page2 = "BT /F1 12 Tf 40 700 Td <00120011> Tj ET"
+        val pdf = buildPdf(
+            listOf(
+                1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                2 to "<< /Type /Pages /Kids [3 0 R 7 0 R] /Resources << /Font << /F1 5 0 R >> >> /Count 2 >>".toByteArray(),
+                3 to "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".toByteArray(),
+                4 to "<< /Length ${page1.length} >>\nstream\n$page1\nendstream".toByteArray(),
+                5 to "<< /Type /Font /Subtype /Type0 /ToUnicode 6 0 R >>".toByteArray(),
+                6 to "<< /Length ${cmap.length} >>\nstream\n$cmap\nendstream".toByteArray(),
+                7 to "<< /Type /Page /Parent 2 0 R /Contents 8 0 R >>".toByteArray(),
+                8 to "<< /Length ${page2.length} >>\nstream\n$page2\nendstream".toByteArray()
+            )
+        )
+
+        val parsed = requireNotNull(PdfTextExtractor.parse(pdf))
+        assertEquals(2, parsed.pageCount)
+        assertEquals("ABC", PdfTextExtractor.extractPageText(parsed, 0))
+        assertEquals("CB", PdfTextExtractor.extractPageText(parsed, 1))
+        // The inherited font was read once, for both pages.
+        assertEquals(setOf(5), parsed.cmaps.keys)
+        // A page asked again comes from what was kept, the same as reading the file again.
+        assertEquals("ABC", parsed.texts[0])
+        assertEquals("ABC", PdfTextExtractor.extractPageText(parsed, 0))
+        assertEquals("CB", PdfTextExtractor.extractPageText(pdf, 1))
+        assertEquals("", PdfTextExtractor.extractPageText(parsed, 2))
+        assertEquals("", PdfTextExtractor.extractPageText(parsed, -1))
+    }
+
+    @Test
+    fun nothingToParseGivesNoDocument() {
+        assertNull(PdfTextExtractor.parse(ByteArray(0)))
+        assertNull(PdfTextExtractor.parse("%PDF-1.4\n%%EOF\n".toByteArray()))
+        assertNull(PdfTextExtractor.parse(buildPdf(listOf(1 to "<< /Type /Catalog >>".toByteArray()))))
+        assertEquals("", PdfTextExtractor.extractPageText(ByteArray(3), 0))
     }
 }

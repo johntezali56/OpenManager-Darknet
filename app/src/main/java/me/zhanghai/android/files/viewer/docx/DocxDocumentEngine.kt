@@ -33,7 +33,9 @@ data class DocxMetadata(
 data class DocxDocument(
     val metadata: DocxMetadata,
     val htmlContent: String,
-    val plainText: String
+    val plainText: String,
+    /** Only the start of the book is here: the rest does not fit in memory (FictionBook). */
+    val truncated: Boolean = false
 )
 
 private data class Relationship(

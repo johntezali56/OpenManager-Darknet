@@ -1866,6 +1866,7 @@
     <string name="docx_info_size">File Size</string>
     <string name="docx_info_path">Location</string>
     <string name="docx_error_open">Failed to open Word document</string>
+    <string name="om_ebook_truncated">This book is very large: only its first part is shown.</string>
     <string name="docx_error_empty">The document is empty or contains no readable text.</string>
     <string name="docx_text_copied">Text copied to clipboard</string>
     <string name="docx_link_open_title">External Link</string>

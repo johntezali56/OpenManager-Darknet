@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.Closeable
 import java.io.File
+import java.lang.ref.SoftReference
 
 data class PageDimension(val width: Int, val height: Int) {
     val aspectRatio: Float
@@ -42,6 +43,11 @@ class PdfDocumentEngine private constructor(
         get() = if (isClosed) 0 else renderer.pageCount
 
     private val dimensionsCache = mutableMapOf<Int, PageDimension>()
+
+    /** The file parsed for its text, kept while memory allows (search and copy go page by page). */
+    private var parsedText: SoftReference<PdfTextExtractor.ParsedPdf>? = null
+    /** It had no text we can read: do not parse it again for every page. */
+    private var parsedTextUnavailable = false
 
     init {
         // Read page 0 dimension synchronously to avoid initial jump
@@ -92,13 +98,16 @@ class PdfDocumentEngine private constructor(
                     scale = minOf(maxDim.toFloat() / naturalWidth, maxDim.toFloat() / naturalHeight)
                 }
 
-                val targetWidth = (naturalWidth * scale).toInt().coerceAtLeast(1)
-                val targetHeight = (naturalHeight * scale).toInt().coerceAtLeast(1)
-
-                val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                canvas.drawColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                // Out of memory for a sharp page: a softer one rather than a blank page.
+                var bitmap: Bitmap? = null
+                while (bitmap == null) {
+                    try {
+                        bitmap = renderAt(page, naturalWidth, naturalHeight, scale)
+                    } catch (_: OutOfMemoryError) {
+                        if (scale <= MIN_RETRY_SCALE) break
+                        scale = (scale / 2).coerceAtLeast(MIN_RETRY_SCALE)
+                    }
+                }
                 bitmap
             } finally {
                 page.close()
@@ -109,23 +118,53 @@ class PdfDocumentEngine private constructor(
         }
     }
 
+    private fun renderAt(page: PdfRenderer.Page, naturalWidth: Int, naturalHeight: Int, scale: Float): Bitmap {
+        val targetWidth = (naturalWidth * scale).toInt().coerceAtLeast(1)
+        val targetHeight = (naturalHeight * scale).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        } catch (e: Throwable) {
+            bitmap.recycle()
+            throw e
+        }
+        return bitmap
+    }
+
     suspend fun extractPageText(pageIndex: Int): String = mutex.withLock {
         if (isClosed || pageIndex !in 0 until pageCount) return ""
         if (Build.VERSION.SDK_INT >= 35) {
             val platformText = extractWithRendererApi35(pageIndex)
             if (platformText.isNotEmpty()) return platformText
         }
-        sourceFile?.let { file ->
-            return PdfTextExtractor.extractPageText(file, pageIndex)
-        }
-        val size = pfd.statSize
-        if (size in 1..(32L * 1024 * 1024)) {
-            val bytes = readPfdBytesSafely(size.toInt())
-            if (bytes != null) {
-                return PdfTextExtractor.extractPageText(bytes, pageIndex)
+        val parsed = parsedTextDocument() ?: return ""
+        return PdfTextExtractor.extractPageText(parsed, pageIndex)
+    }
+
+    private fun parsedTextDocument(): PdfTextExtractor.ParsedPdf? {
+        parsedText?.get()?.let { return it }
+        if (parsedTextUnavailable) return null
+        val parsed = runCatching {
+            val file = sourceFile
+            if (file != null) {
+                PdfTextExtractor.parse(file)
+            } else {
+                val size = pfd.statSize
+                if (size in 1..MAX_PFD_TEXT_BYTES) {
+                    readPfdBytesSafely(size.toInt())?.let { PdfTextExtractor.parse(it) }
+                } else {
+                    null
+                }
             }
+        }.getOrNull()
+        if (parsed == null) {
+            parsedTextUnavailable = true
+            return null
         }
-        return ""
+        parsedText = SoftReference(parsed)
+        return parsed
     }
 
     @RequiresApi(35)
@@ -192,6 +231,9 @@ class PdfDocumentEngine private constructor(
     }
 
     companion object {
+        private const val MIN_RETRY_SCALE = 0.5f
+        private const val MAX_PFD_TEXT_BYTES = 32L * 1024 * 1024
+
         fun open(file: File): Result<PdfDocumentEngine> = runCatching {
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {
