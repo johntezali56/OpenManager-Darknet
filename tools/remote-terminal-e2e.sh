@@ -6406,6 +6406,11 @@ for _ in $(seq 1 60); do
 done
 sleep 3
 shot 78b_fb2_big
+# A long page is painted in tiles: give the top, with the cover, time to show.
+sleep 5
+adb shell input keyevent KEYCODE_MOVE_HOME
+sleep 2
+shot 78c_fb2_big_cover
 log "      viewer: ${fb2log:-nothing logged}"
 fb2images=$(printf '%s' "$fb2log" | grep -oE "images=[0-9]+" | cut -d= -f2)
 if printf '%s' "$fb2log" | grep -q "^loaded format=FictionBook" && printf '%s' "$fb2log" | grep -q "truncated=false" \
@@ -7414,7 +7419,12 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
     if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "Clean Toasts"); }; then
         bpos=$(node_center_by_id button1)
         adb shell input tap ${bpos:-$pos}; sleep 2
-        if cpos=$(find_text "Cancel" "Cancelar"); then
+        # The tap can land before the dialog takes input: its own Cancel would then be found.
+        if find_text_prefix "Clean all Toasts" >/dev/null; then
+            bpos=$(node_center_by_id button1)
+            adb shell input tap ${bpos:-$pos}; sleep 2
+        fi
+        if ! find_text_prefix "Clean all Toasts" >/dev/null && cpos=$(find_text "Cancel" "Cancelar"); then
             cancel_seen=1
             adb shell input tap $cpos; sleep 4
             shot 88j_toast_clean_cancelled
