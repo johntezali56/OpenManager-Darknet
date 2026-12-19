@@ -154,6 +154,53 @@ class PdfTextExtractorTest {
     }
 
     @Test
+    fun aScannedPagesPictureDataIsSkippedWhenLookingForObjects() {
+        // Picture bytes as a scanner writes them, with an "N 0 obj" header in them by chance.
+        val picture = ByteArrayOutputStream()
+        for (i in 0 until 600) picture.write(0x80 + i % 128)
+        picture.write("\n3 0 obj\n<< /Type /Page /Contents 6 0 R >>\nendobj\n/Root 9 0 R\n".toByteArray())
+        for (i in 0 until 600) picture.write(0xFF - i % 100)
+        val data = picture.toByteArray()
+        val content = "q 100 0 0 100 0 0 cm /Im1 Do Q BT 40 700 Td (Hola) Tj ET"
+        val image = ByteArrayOutputStream()
+        image.write("<< /Type /XObject /Subtype /Image /Length ${data.size} >>\nstream\n".toByteArray())
+        image.write(data)
+        image.write("\nendstream".toByteArray())
+        val pdf = buildPdf(
+            listOf(
+                1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray(),
+                3 to "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Im1 5 0 R >> >> >>"
+                    .toByteArray(),
+                4 to "<< /Length ${content.length} >>\nstream\n$content\nendstream".toByteArray(),
+                5 to image.toByteArray()
+            )
+        )
+
+        val parsed = requireNotNull(PdfTextExtractor.parse(pdf))
+        assertEquals(1, parsed.pageCount)
+        assertTrue(parsed.objects.getValue(3).header.contains("/XObject"))
+        assertEquals("Hola", PdfTextExtractor.extractPageText(parsed, 0))
+        val raw = PdfTextExtractor.Latin1Text(pdf)
+        // The trailer's /Root is the one read, not the one in the picture.
+        assertEquals(1, PdfTextExtractor.findLastRootId(raw))
+    }
+
+    @Test
+    fun objectHeadersAreFoundAsTheRegexFoundThem() {
+        val raw = PdfTextExtractor.Latin1Text("12 0 obj x\n7  3\tobj\nobjx 4 0 objects a5 0 obj\r9 0 obj".toByteArray())
+        val first = requireNotNull(PdfTextExtractor.findObjHeader(raw, 0))
+        assertEquals(12, first.id)
+        assertEquals(0, first.start)
+        val second = requireNotNull(PdfTextExtractor.findObjHeader(raw, first.end))
+        assertEquals(7, second.id)
+        val third = requireNotNull(PdfTextExtractor.findObjHeader(raw, second.end))
+        assertEquals(9, third.id)
+        assertNull(PdfTextExtractor.findObjHeader(raw, third.end))
+        assertEquals("A\u00e9\u00ff", PdfTextExtractor.Latin1Text(byteArrayOf(0x41, 0xE9.toByte(), 0xFF.toByte())).toString())
+    }
+
+    @Test
     fun nothingToParseGivesNoDocument() {
         assertNull(PdfTextExtractor.parse(ByteArray(0)))
         assertNull(PdfTextExtractor.parse("%PDF-1.4\n%%EOF\n".toByteArray()))

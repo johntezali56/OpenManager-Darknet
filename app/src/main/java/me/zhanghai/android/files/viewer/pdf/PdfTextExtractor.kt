@@ -119,7 +119,7 @@ object PdfTextExtractor {
     fun parse(bytes: ByteArray): ParsedPdf? {
         if (bytes.size < 8) return null
         return try {
-            val raw = String(bytes, Charsets.ISO_8859_1)
+            val raw = Latin1Text(bytes)
             val objects = parseIndirectObjects(raw, bytes)
             if (objects.isEmpty()) return null
             expandObjectStreams(objects, bytes)
@@ -166,17 +166,21 @@ object PdfTextExtractor {
         return normalizeWhitespace(combined.toString())
     }
 
-    private fun parseIndirectObjects(raw: String, bytes: ByteArray): MutableMap<Int, RawPdfObject> {
+    private fun parseIndirectObjects(raw: Latin1Text, bytes: ByteArray): MutableMap<Int, RawPdfObject> {
         val map = LinkedHashMap<Int, RawPdfObject>()
-        val objPattern = Regex("""(?:^|[\r\n\s])(\d+)\s+(\d+)\s+obj\b""")
-        val matches = objPattern.findAll(raw).toList()
-        for ((idx, m) in matches.withIndex()) {
-            val id = m.groupValues[1].toIntOrNull() ?: continue
-            val bodyStart = m.range.last + 1
-            val nextLimit = if (idx + 1 < matches.size) matches[idx + 1].range.first else raw.length
+        var m = findObjHeader(raw, 0)
+        while (m != null) {
+            var next = findObjHeader(raw, m.end)
+            val id = m.id
+            if (id == null) {
+                m = next
+                continue
+            }
+            val bodyStart = m.end
+            val nextLimit = next?.start ?: raw.length
             val dictEnd = findDictionaryEnd(raw, bodyStart, nextLimit)
             val searchFrom = if (dictEnd > 0) dictEnd else bodyStart
-            val endObjBeforeStream = raw.indexOf("endobj", bodyStart).takeIf { it in 0 until nextLimit }
+            val endObjBeforeStream = raw.indexOf("endobj", bodyStart, nextLimit).takeIf { it >= 0 }
             val streamTokenIdx = findStreamKeyword(raw, searchFrom, endObjBeforeStream ?: nextLimit)
 
             if (streamTokenIdx >= 0) {
@@ -188,15 +192,131 @@ object PdfTextExtractor {
                     .find(header)?.groupValues?.get(1)?.toIntOrNull()
                 val streamEnd = findStreamEnd(raw, bytes.size, dataStart, declaredLen, nextLimit)
                 map[id] = RawPdfObject(id, header, dataStart, streamEnd)
+                // Picture data can hold "1 0 obj" by chance: what its length covers is not a header.
+                if (next != null && next.start < streamEnd) next = findObjHeader(raw, streamEnd)
             } else {
                 val endObj = endObjBeforeStream ?: nextLimit
                 map[id] = RawPdfObject(id, raw.substring(bodyStart, endObj), -1, -1)
             }
+            m = next
         }
         return map
     }
 
-    private fun findDictionaryEnd(raw: String, start: Int, limit: Int): Int {
+    /**
+     * The file's bytes read as ISO-8859-1 characters without a copy: as a String, a scanned
+     * PDF's picture data takes two bytes a character, three times the file in memory at once.
+     * Only plain loops read it, as Android's regex turns any other CharSequence into a String.
+     */
+    internal class Latin1Text(private val bytes: ByteArray) : CharSequence {
+        override val length: Int
+            get() = bytes.size
+
+        override fun get(index: Int): Char = (bytes[index].toInt() and 0xFF).toChar()
+
+        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = substring(startIndex, endIndex)
+
+        fun substring(startIndex: Int, endIndex: Int): String =
+            String(bytes, startIndex, endIndex - startIndex, Charsets.ISO_8859_1)
+
+        override fun toString(): String = substring(0, bytes.size)
+
+        fun startsWithAt(index: Int, token: String): Boolean {
+            if (index < 0 || index + token.length > bytes.size) return false
+            for (k in token.indices) {
+                if ((bytes[index + k].toInt() and 0xFF) != token[k].code) return false
+            }
+            return true
+        }
+
+        /** Where [token] starts at [from] or later and before [limit], or -1. */
+        fun indexOf(token: String, from: Int, limit: Int = bytes.size): Int {
+            var i = maxOf(from, 0)
+            val last = minOf(bytes.size - token.length, limit - 1)
+            while (i <= last) {
+                if (startsWithAt(i, token)) return i
+                i++
+            }
+            return -1
+        }
+
+        fun lastIndexOf(token: String, from: Int): Int {
+            var i = minOf(from, bytes.size - token.length)
+            while (i >= 0) {
+                if (startsWithAt(i, token)) return i
+                i--
+            }
+            return -1
+        }
+    }
+
+    /** An `N G obj` header, where the regex `(?:^|\s)(\d+)\s+(\d+)\s+obj\b` would match it. */
+    internal class ObjHeader(val id: Int?, val start: Int, val end: Int)
+
+    private fun isPdfSpace(c: Char): Boolean =
+        c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\u000C' || c == '\u000B'
+
+    private fun isWordChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
+
+    internal fun findObjHeader(raw: Latin1Text, from: Int): ObjHeader? {
+        var at = raw.indexOf("obj", from)
+        while (at >= 0) {
+            val header = objHeaderEndingAt(raw, at)
+            if (header != null && header.start >= from) return header
+            at = raw.indexOf("obj", at + 3)
+        }
+        return null
+    }
+
+    private fun objHeaderEndingAt(raw: Latin1Text, objAt: Int): ObjHeader? {
+        val end = objAt + 3
+        if (end < raw.length && isWordChar(raw[end])) return null
+        var i = objAt - 1
+        if (i < 0 || !isPdfSpace(raw[i])) return null
+        while (i >= 0 && isPdfSpace(raw[i])) i--
+        val genEnd = i + 1
+        while (i >= 0 && raw[i] in '0'..'9') i--
+        if (i + 1 == genEnd || i < 0 || !isPdfSpace(raw[i])) return null
+        while (i >= 0 && isPdfSpace(raw[i])) i--
+        val idEnd = i + 1
+        while (i >= 0 && raw[i] in '0'..'9') i--
+        val idStart = i + 1
+        if (idStart == idEnd || (i >= 0 && !isPdfSpace(raw[i]))) return null
+        return ObjHeader(raw.substring(idStart, idEnd).toIntOrNull(), maxOf(i, 0), end)
+    }
+
+    /** The object number of the last `/Root N G R` in the file, as the regex's last match. */
+    internal fun findLastRootId(raw: Latin1Text): Int? {
+        var at = raw.lastIndexOf("/Root", raw.length)
+        while (at >= 0) {
+            val digits = rootReferenceAt(raw, at + 5)
+            if (digits != null) return digits.toIntOrNull()
+            at = raw.lastIndexOf("/Root", at - 1)
+        }
+        return null
+    }
+
+    private fun rootReferenceAt(raw: Latin1Text, start: Int): String? {
+        var i = start
+        fun skipSpaces(): Boolean {
+            val from = i
+            while (i < raw.length && isPdfSpace(raw[i])) i++
+            return i > from
+        }
+        fun skipDigits(): Boolean {
+            val from = i
+            while (i < raw.length && raw[i] in '0'..'9') i++
+            return i > from
+        }
+        if (!skipSpaces()) return null
+        val idStart = i
+        if (!skipDigits()) return null
+        val idEnd = i
+        if (!skipSpaces() || !skipDigits() || !skipSpaces()) return null
+        return if (i < raw.length && raw[i] == 'R') raw.substring(idStart, idEnd) else null
+    }
+
+    private fun findDictionaryEnd(raw: CharSequence, start: Int, limit: Int): Int {
         var i = start
         while (i < limit && raw[i].isWhitespace()) i++
         if (i + 1 >= limit || raw[i] != '<' || raw[i + 1] != '<') return -1
@@ -223,7 +343,7 @@ object PdfTextExtractor {
         return -1
     }
 
-    private fun skipLiteralString(raw: String, start: Int, limit: Int): Int {
+    private fun skipLiteralString(raw: CharSequence, start: Int, limit: Int): Int {
         var i = start + 1
         var parens = 1
         while (i < limit && parens > 0) {
@@ -238,10 +358,10 @@ object PdfTextExtractor {
         return i
     }
 
-    private fun findStreamKeyword(raw: String, from: Int, limit: Int): Int {
+    private fun findStreamKeyword(raw: Latin1Text, from: Int, limit: Int): Int {
         var i = from
         while (i < limit && raw[i].isWhitespace()) i++
-        if (i + 6 < limit && raw.regionMatches(i, "stream", 0, 6)) {
+        if (i + 6 < limit && raw.startsWithAt(i, "stream")) {
             val after = raw[i + 6]
             if (after == '\r' || after == '\n') return i
         }
@@ -249,7 +369,7 @@ object PdfTextExtractor {
     }
 
     private fun findStreamEnd(
-        raw: String,
+        raw: Latin1Text,
         totalBytes: Int,
         dataStart: Int,
         declaredLen: Int?,
@@ -263,7 +383,7 @@ object PdfTextExtractor {
                 return candidate
             }
         }
-        val endStreamIdx = raw.indexOf("endstream", dataStart)
+        val endStreamIdx = raw.indexOf("endstream", dataStart, nextLimit)
         if (endStreamIdx in dataStart until nextLimit) {
             var end = endStreamIdx
             if (end > dataStart && raw[end - 1] == '\n') end--
@@ -302,10 +422,9 @@ object PdfTextExtractor {
         }
     }
 
-    private fun collectPages(raw: String, objects: Map<Int, RawPdfObject>): List<PageEntry> {
+    private fun collectPages(raw: Latin1Text, objects: Map<Int, RawPdfObject>): List<PageEntry> {
         val result = ArrayList<PageEntry>()
-        val rootMatches = Regex("""/Root\s+(\d+)\s+\d+\s+R""").findAll(raw).toList()
-        val rootId = rootMatches.lastOrNull()?.groupValues?.get(1)?.toIntOrNull()
+        val rootId = findLastRootId(raw)
             ?: objects.values.firstOrNull { Regex("""/Type\s*/Catalog\b""").containsMatchIn(it.header) }?.id
 
         if (rootId != null) {

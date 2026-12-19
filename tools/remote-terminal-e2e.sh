@@ -6412,6 +6412,16 @@ adb shell input keyevent KEYCODE_MOVE_HOME
 sleep 2
 shot 78c_fb2_big_cover
 log "      viewer: ${fb2log:-nothing logged}"
+# The emulator's software WebView does not always paint a picture into a screenshot, so the
+# debug build reports how many pictures the page itself decoded.
+fb2painted=$(adb logcat -d -s OMEbook 2>/dev/null | grep "painted " | tail -1 | sed 's/.*painted //' | tr -d '\r')
+log "      page: ${fb2painted:-nothing logged}"
+fb2ok=${fb2painted#images=}; fb2ok=${fb2ok%%/*}; fb2all=${fb2painted#*/}; fb2all=${fb2all%% *}
+if [[ "$fb2ok" =~ ^[0-9]+$ && "$fb2all" =~ ^[0-9]+$ ]] && [ "$fb2ok" -ge 2 ] && [ "$fb2ok" -eq "$fb2all" ]; then
+    pass "the large FictionBook's cover and picture decode in the page (${fb2painted%% *})"
+else
+    fail "the large FictionBook's pictures did not decode in the page (${fb2painted:-nothing logged})"
+fi
 fb2images=$(printf '%s' "$fb2log" | grep -oE "images=[0-9]+" | cut -d= -f2)
 if printf '%s' "$fb2log" | grep -q "^loaded format=FictionBook" && printf '%s' "$fb2log" | grep -q "truncated=false" \
     && [ "${fb2images:-0}" -ge 2 ]; then
@@ -6423,6 +6433,76 @@ adb logcat -d > "$OUT/logcat_fb2.txt" 2>/dev/null || true
 if app_crashed "$OUT/logcat_fb2.txt"; then fail "crash opening the large FictionBook"; fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_fb2
+
+log "=== PDF: reading aloud a large scanned PDF says it has no text, without closing (user report, 3.6.13) ==="
+mkdir -p "$OUT/om_scan"
+python3 - "$OUT/om_scan/scan.pdf" <<'PY'
+import os, sys, zlib
+# A scanner's PDF: every page one big picture (noise, so it hardly compresses) and no text.
+w, h, pages = 1240, 1754, 7
+objs = {1: b"<< /Type /Catalog /Pages 2 0 R >>"}
+kids = []
+for p in range(pages):
+    page, content, image = 3 + p * 3, 4 + p * 3, 5 + p * 3
+    kids.append(b"%d 0 R" % page)
+    objs[page] = (b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R"
+                  b" /Resources << /XObject << /Im1 %d 0 R >> >> >>" % (content, image))
+    draw = b"q 595 0 0 842 0 0 cm /Im1 Do Q"
+    objs[content] = b"<< /Length %d >>\nstream\n" % len(draw) + draw + b"\nendstream"
+    data = zlib.compress(os.urandom(w * h * 3), 1)
+    objs[image] = (b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB"
+                   b" /BitsPerComponent 8 /Filter /FlateDecode /Length %d >>\nstream\n" % (w, h, len(data))
+                   + data + b"\nendstream")
+objs[2] = b"<< /Type /Pages /Kids [" + b" ".join(kids) + b"] /Count %d >>" % pages
+out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+offsets = {}
+for i in sorted(objs):
+    offsets[i] = len(out)
+    out += b"%d 0 obj\n" % i + objs[i] + b"\nendobj\n"
+xref = len(out)
+n = max(objs) + 1
+out += b"xref\n0 %d\n0000000000 65535 f \n" % n
+for i in range(1, n):
+    out += b"%010d 00000 n \n" % offsets[i]
+out += b"trailer << /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (n, xref)
+open(sys.argv[1], "wb").write(out)
+PY
+log "      scanned PDF: $(( $(stat -c %s "$OUT/om_scan/scan.pdf") / 1048576 )) MB"
+adb shell rm -rf /sdcard/om_scan; adb push "$OUT/om_scan" /sdcard/ >/dev/null
+rm -rf "$OUT/om_scan"
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell am start -a android.intent.action.VIEW -t application/pdf \
+    -d file:///sdcard/om_scan/scan.pdf -n $PKG/me.zhanghai.android.files.filelist.SmartOpenActivity >/dev/null
+sleep 8
+scanread=""
+if pos=$(find_text "More options" "Más opciones"); then
+    adb shell input tap $pos; sleep 1
+    if pos=$(find_text "Read aloud" "Leer en voz alta"); then
+        adb shell input tap $pos
+        for _ in $(seq 1 45); do
+            scanread=$(adb logcat -d -s OMPdf 2>/dev/null | grep "read aloud " | tail -1 | sed 's/.*read aloud //' | tr -d '\r')
+            [ -n "$scanread" ] && break
+            sleep 1
+        done
+    else
+        adb shell input keyevent KEYCODE_BACK
+    fi
+fi
+sleep 2
+shot 78d_pdf_scan_read_aloud
+log "      text: $(adb logcat -d -s OMPdf 2>/dev/null | grep "text parse " | tail -1 | sed 's/.*text parse //' | tr -d '\r')"
+log "      read aloud: ${scanread:-nothing logged}"
+adb logcat -d > "$OUT/logcat_pdf_scan.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_pdf_scan.txt"; then
+    fail "crash reading aloud a large scanned PDF"
+elif printf '%s' "$scanread" | grep -q "paragraphs=0"; then
+    pass "reading aloud a large scanned PDF says it has no text and keeps it open"
+else
+    fail "reading aloud a large scanned PDF did not end as expected (${scanread:-nothing logged})"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf /sdcard/om_scan
 
 log "=== payload.bin: its partitions without extracting (user request) ==="
 python3 - "$OUT/payload.bin" <<'PY2'

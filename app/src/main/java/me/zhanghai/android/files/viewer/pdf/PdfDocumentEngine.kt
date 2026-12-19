@@ -146,6 +146,7 @@ class PdfDocumentEngine private constructor(
     private fun parsedTextDocument(): PdfTextExtractor.ParsedPdf? {
         parsedText?.get()?.let { return it }
         if (parsedTextUnavailable) return null
+        val startNanos = System.nanoTime()
         val parsed = runCatching {
             val file = sourceFile
             if (file != null) {
@@ -159,6 +160,13 @@ class PdfDocumentEngine private constructor(
                 }
             }
         }.getOrNull()
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+            val runtime = Runtime.getRuntime()
+            android.util.Log.i(
+                "OMPdf", "text parse pages=${parsed?.pageCount ?: -1} ms=${(System.nanoTime() - startNanos) / 1_000_000}" +
+                    " heapMb=${(runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)}"
+            )
+        }
         if (parsed == null) {
             parsedTextUnavailable = true
             return null

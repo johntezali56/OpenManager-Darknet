@@ -220,6 +220,17 @@ class DocxViewerActivity : AppActivity() {
                     // Block javascript:, file:, content:, data:, etc.
                     return true
                 }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (me.zhanghai.android.files.BuildConfig.DEBUG) {
+                        // Emulator check: the pictures really decoded, which a screenshot of a
+                        // software-drawn WebView cannot always show.
+                        view.evaluateJavascript(DEBUG_PAINTED_JS) { result ->
+                            android.util.Log.d(LOG_TAG, "painted ${result.trim('"')}")
+                        }
+                    }
+                }
             }
 
             setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
@@ -1057,6 +1068,10 @@ class DocxViewerActivity : AppActivity() {
 
         /** What the E2E reads to see that a book opened (debug builds only). */
         private const val LOG_TAG = "OMEbook"
+        private const val DEBUG_PAINTED_JS =
+            "(function(){var im=document.images,ok=0;for(var i=0;i<im.length;i++)" +
+                "{if(im[i].complete&&im[i].naturalWidth>0)ok++;}" +
+                "return 'images='+ok+'/'+im.length+' height='+document.body.scrollHeight;})()"
 
         /** Auto-scroll speeds (dp per second) for levels 1 to 10. */
         private val AUTO_SCROLL_DP_PER_SECOND = floatArrayOf(8f, 14f, 20f, 28f, 38f, 50f, 65f, 85f, 110f, 140f)

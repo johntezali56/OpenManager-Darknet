@@ -1008,6 +1008,9 @@ class PdfViewerActivity : AppActivity() {
                 page += direction
                 checked++
             }
+            if (BuildConfig.DEBUG) {
+                android.util.Log.i("OMPdf", "read aloud from=$index page=$page paragraphs=${paragraphs.size} checked=$checked")
+            }
             if (!isUiAlive) return@launch
             if (paragraphs.isEmpty()) {
                 readAloudPlaying = false

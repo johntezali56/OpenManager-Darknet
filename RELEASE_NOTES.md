@@ -1,3 +1,9 @@
+# OpenManager v3.6.13: Leer en voz alta un PDF escaneado sin que se cierre la app
+
+### 🔊 PDF escaneados y lectura en voz alta
+- Pedir «Leer en voz alta» en un PDF escaneado grande (páginas que son solo imágenes) podía cerrar la app: para buscar texto se leía el archivo entero varias veces y la copia en memoria ocupaba hasta tres veces su tamaño. Ahora se lee una sola vez, sin copias, y se saltan los datos de las imágenes. La app avisa de que el PDF no tiene texto que leer porque sus páginas son imágenes.
+- Los datos de una imagen que por casualidad contienen algo parecido a la cabecera de un objeto PDF ya no se confunden con una página: el texto de esas páginas se sigue leyendo bien.
+
 # OpenManager v3.6.12: Libros FictionBook grandes y un visor PDF más robusto
 
 ### 📚 Libros FB2 de 40 MB que no abrían
