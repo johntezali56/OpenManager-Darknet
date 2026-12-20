@@ -294,6 +294,8 @@
     <string name="settings_single_panel_summary">Каждая панель занимает весь экран; проведите по списку вбок, чтобы перейти к другой. Выбирайте файлы нажатием на значок или проведением по нему.</string>
     <string name="settings_panel_resize_handle_title">Ручка изменения размера панелей</string>
     <string name="settings_panel_resize_handle_summary">Ручка над нижней панелью, между панелями: тяните её в сторону, чтобы расширить одну панель, до края — чтобы скрыть другую; нажмите, чтобы вернуть равные половины.</string>
+    <string name="settings_active_panel_line_title">Линия под активной панелью</string>
+    <string name="settings_active_panel_line_summary">Линия цвета темы вдоль нижнего края активной панели, чтобы сразу видеть, с какой панелью работает нижняя панель действий.</string>
     <string name="om_panel_resize_handle">Изменить размер панелей</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Стандартный контраст MT (по умолчанию)</item>

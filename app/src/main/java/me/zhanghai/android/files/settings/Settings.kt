@@ -424,6 +424,13 @@ object Settings {
             R.bool.pref_default_value_panel_resize_handle
         )
 
+    /** A line in the theme color along the bottom of the active panel, to tell it at a glance (#21). */
+    val ACTIVE_PANEL_LINE: SettingLiveData<Boolean> =
+        BooleanSettingLiveData(
+            R.string.pref_key_active_panel_line,
+            R.bool.pref_default_value_active_panel_line
+        )
+
     val BOOKMARK_SWIPE_AWARE: SettingLiveData<Boolean> =
         BooleanSettingLiveData(
             R.string.pref_key_bookmark_swipe_aware,

@@ -25,6 +25,7 @@ import kotlinx.parcelize.Parcelize
 import kotlinx.parcelize.WriteWith
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.DialogDexOpenChoiceBinding
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.isUiAlive
@@ -85,7 +86,8 @@ class DexActionDialogFragment : AppCompatDialogFragment() {
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
-                val sizeStr = if (fileSize > 0) String.format("%.2f MB", fileSize / (1024.0 * 1024.0)) else ""
+                // As the file list shows it: "0.05 MB" for a small DEX, and "1,50 MB" in some languages.
+                val sizeStr = if (fileSize > 0) formatBinaryFileSize(fileSize.toLong()) else ""
                 val text = appContext.getString(R.string.om_dex_action_details_format, version, sizeStr, classCount, methodCount)
                 val foundSiblings = findSiblingDexPaths(path)
                 text to foundSiblings

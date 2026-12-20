@@ -294,6 +294,8 @@
     <string name="settings_single_panel_summary">Mỗi bảng chiếm toàn màn hình; vuốt ngang trên danh sách để sang bảng kia. Chọn tệp bằng cách chạm hoặc vuốt qua biểu tượng của tệp.</string>
     <string name="settings_panel_resize_handle_title">Tay kéo đổi kích thước bảng</string>
     <string name="settings_panel_resize_handle_summary">Một tay kéo phía trên thanh dưới, giữa hai bảng: kéo sang ngang để mở rộng một bảng, kéo hết cỡ để ẩn bảng kia; chạm vào để chia đều lại.</string>
+    <string name="settings_active_panel_line_title">Đường kẻ dưới bảng đang dùng</string>
+    <string name="settings_active_panel_line_summary">Một đường màu chủ đề ở mép dưới bảng đang dùng, để nhìn qua là biết thanh dưới đang thao tác trên bảng nào.</string>
     <string name="om_panel_resize_handle">Đổi kích thước bảng</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Tương phản chuẩn MT (mặc định)</item>

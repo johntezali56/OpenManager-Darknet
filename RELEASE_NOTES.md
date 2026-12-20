@@ -1,3 +1,32 @@
+# OpenManager v3.6.15: Una terminal más rápida y estable, tamaños en unidades de 1024 y escribir sobre la lista para filtrar
+
+### ⚡ Terminal más rápida
+- Procesar la salida de un comando es mucho más rápido. En una prueba con 60000 líneas (medida en un PC, no en el teléfono), el texto chino tarda 19 veces menos, los acentos combinados 5 veces menos, el dibujo de cajas 3 veces menos y el texto ASCII la mitad.
+- El ancho de cada carácter (chino, japonés, coreano, emoji, acentos, dibujo de cajas) sale ahora de una tabla en lugar de dos búsquedas por carácter. La terminal lo consulta por cada carácter que recibe y por cada celda que pinta.
+- Las líneas con caracteres anchos o combinados ya no se recorren desde el principio por cada celda que se escribe en ellas.
+- Una línea de ideogramas, kana o hangul, de dibujo de cajas o de Braille (las gráficas de `btop` y similares) se pinta de una vez y no carácter a carácter. El ancho de los caracteres que no son ASCII se recuerda entre fotogramas.
+- Abrir una pestaña nueva ya no consulta el root en el hilo principal. Con `su` instalado pero sin conceder, la pestaña se quedaba esperando al aviso de root.
+- Volver a la terminal ya no vuelve a medir la fuente.
+
+### 🛡️ Terminal más estable
+- Se corrigen secuencias que cerraban la app:
+  - restablecer un color con una palabra o con un número fuera de la tabla (`\e]104;x\a`);
+  - cambiar los atributos de un área con el modo origen y márgenes;
+  - un carácter ancho a la derecha del margen derecho;
+  - una imagen sixel con un tamaño inventado en la cabecera, que pedía gigabytes de memoria.
+- Si una secuencia falla, la terminal se salta solo ese byte y sigue mostrando el resto de la salida, en lugar de cerrar la app.
+- Al agrandar una imagen sixel se reservaba cuatro veces la memoria necesaria.
+
+### 📏 Tamaños en unidades de 1024 en toda la app (#20)
+- Propiedades decía 1,07 GB de un archivo que la lista mostraba como 1,00 GB: Android cuenta en unidades de 1000 y la lista en unidades de 1024. Ahora toda la app usa 1024: Propiedades, menús, operaciones, apps, bóveda y visores. Propiedades añade además los bytes exactos, por ejemplo «1.00 MB (1048576 B)».
+- Con varios archivos seleccionados, el menú de pulsación larga cuenta las carpetas aparte («12 MB + 2 carpetas»), como la barra de selección, en vez de sumar el tamaño de su entrada.
+
+### ⌨️ Teclado físico, búsqueda y panel activo (#21)
+- Escribir con un teclado sobre la lista abre el filtro rápido con esas letras y filtra al instante, como en MT Manager. La tecla «/» abre el filtro vacío.
+- «Saltar a ruta» y «Buscar archivos» se abren con el teclado ya visible, e Intro confirma (antes pasaba al campo siguiente). En «Saltar a ruta» basta con escribir el nombre de una carpeta de la actual y pulsar Intro.
+- En los diálogos de nombre (crear, renombrar), de contraseña de un archivo comprimido y en el campo de crear archivo, soltar Intro ya no mueve el foco a otro campo.
+- Nuevo ajuste en Apariencia: «Línea bajo el panel activo». Muestra una línea del color del tema en el borde inferior del panel activo, para ver de un vistazo sobre cuál actúa la barra inferior. Viene desactivado.
+
 # OpenManager v3.6.14: Leer en voz alta páginas HTML y libros TXT
 
 ### 🔊 Lectura en voz alta en más formatos

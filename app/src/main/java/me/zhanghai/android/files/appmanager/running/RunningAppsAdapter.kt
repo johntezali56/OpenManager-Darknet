@@ -8,7 +8,6 @@ package me.zhanghai.android.files.appmanager.running
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.text.format.Formatter
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.appmanager.NativeAppIconLoader
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.settings.PerformanceModeManager
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 
@@ -134,7 +134,7 @@ class RunningAppsAdapter(
 
         val memStr = if (item.memoryBytes > 0) {
             // RSS (shared pages counted in full) only when PSS could not be read: say so.
-            Formatter.formatFileSize(context, item.memoryBytes) + if (item.memoryIsPss) "" else " RSS"
+            formatBinaryFileSize(item.memoryBytes) + if (item.memoryIsPss) "" else " RSS"
         } else {
             "- RAM"
         }

@@ -1023,6 +1023,8 @@
     <string name="settings_single_panel_summary">Cada panel ocupa toda la pantalla; desliza de lado sobre la lista para pasar al otro. Selecciona archivos tocando o deslizando sobre su icono.</string>
     <string name="settings_panel_resize_handle_title">Tirador para redimensionar paneles</string>
     <string name="settings_panel_resize_handle_summary">Un tirador sobre la barra inferior, entre los paneles: arrástralo de lado para ensanchar un panel, hasta el borde para ocultar el otro; tócalo para volver a mitades iguales.</string>
+    <string name="settings_active_panel_line_title">Línea bajo el panel activo</string>
+    <string name="settings_active_panel_line_summary">Una línea del color del tema en el borde inferior del panel activo, para ver de un vistazo sobre qué panel actúa la barra inferior.</string>
     <string name="om_panel_resize_handle">Redimensionar paneles</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Estándar MT (Predeterminado)</item>

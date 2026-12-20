@@ -253,6 +253,9 @@
     <integer name="pref_default_value_panel_split">500</integer>
     <string name="pref_key_panel_resize_handle">key_panel_resize_handle</string>
     <bool name="pref_default_value_panel_resize_handle">true</bool>
+    <!-- A line in the theme color under the active panel (#21). -->
+    <string name="pref_key_active_panel_line">key_active_panel_line</string>
+    <bool name="pref_default_value_active_panel_line">false</bool>
     <string name="pref_key_vibrate_on_touch">key_vibrate_on_touch</string>
     <bool name="pref_default_value_vibrate_on_touch">true</bool>
     <string name="pref_key_vibrate_on_job_finished">key_vibrate_on_job_finished</string>

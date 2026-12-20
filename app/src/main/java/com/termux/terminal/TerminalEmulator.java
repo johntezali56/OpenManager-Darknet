@@ -436,6 +436,8 @@ public final class TerminalEmulator {
     private byte mUtf8ToFollow, mUtf8Index;
     private final byte[] mUtf8InputBuffer = new byte[4];
     private int mLastEmittedCodePoint = -1;
+    /** Errors {@link #append} skipped and logged: a few lines tell what failed, not a flood. */
+    private int mAppendErrorsLogged;
 
     public final TerminalColors mColors = new TerminalColors();
 
@@ -686,8 +688,31 @@ public final class TerminalEmulator {
      * @param length the number of bytes in the array to process
      */
     public void append(byte[] buffer, int length) {
-        for (int i = 0; i < length; i++)
-            processByte(buffer[i]);
+        int i = 0;
+        while (i < length) {
+            try {
+                for (; i < length; i++)
+                    processByte(buffer[i]);
+            } catch (RuntimeException e) {
+                // A sequence the emulator gets wrong must not close the app, nor swallow the rest
+                // of the output: skip that byte, drop the sequence and go on with the next one.
+                if (mAppendErrorsLogged < 5) {
+                    mAppendErrorsLogged++;
+                    Logger.logStackTraceWithMessage(mClient, LOG_TAG, "Skipped a byte the terminal failed on", e);
+                }
+                recoverFromAppendError();
+                i++;
+            }
+        }
+    }
+
+    /** Leaves the emulator able to go on after an exception in the middle of a byte. */
+    private void recoverFromAppendError() {
+        mUtf8Index = mUtf8ToFollow = 0;
+        clearTerminalControlArgs();
+        finishSequence();
+        mCursorRow = Math.max(0, Math.min(mCursorRow, mRows - 1));
+        mCursorCol = Math.max(0, Math.min(mCursorCol, mColumns - 1));
     }
 
     private void processByte(byte byteToProcess) {
@@ -969,6 +994,9 @@ public final class TerminalEmulator {
                                 int left = Math.min(getArg(1, 1, true) - 1, effectiveRightMargin) + effectiveLeftMargin;
                                 int bottom = Math.min(getArg(2, mRows, true) + 1, effectiveBottomMargin - 1) + effectiveTopMargin;
                                 int right = Math.min(getArg(3, mColumns, true) + 1, effectiveRightMargin - 1) + effectiveLeftMargin;
+                                // With origin mode and a top margin the sums went past the screen.
+                                bottom = Math.min(bottom, mRows);
+                                right = Math.min(right, mColumns);
                                 if (mArgIndex >= 4) {
                                     if (mArgIndex >= mArgs.length) mArgIndex = mArgs.length - 1;
                                     for (int i = 4; i <= mArgIndex; i++) {
@@ -1629,12 +1657,16 @@ public final class TerminalEmulator {
                     int sixelHeight = args[3]; // `Pv`
                     if (sixelWidth > 0 && sixelHeight > 0) {
                         // 2% extra for sixel commands/parameters in addition to image data.
-                        int sixelArgsExpectedLength = (int) (sixelWidth * sixelHeight * 1.02);
+                        // In double: the width times the height overflowed an int.
+                        double sixelArgsExpectedLength = (double) sixelWidth * sixelHeight * 1.02;
                         // If sixel commands are too long, they are divided into parts, and if a
                         // new command starts near `mTerminalControlArgsMaxLength / 2`, it could
                         // contain image data for 1 pixel line of image width, so add that.
-                        int sixelArgsPartsExpectedLength = (int) ((((double) mTerminalControlArgsMaxLength / 2) + sixelWidth) * 1.02);
-                        int sixelArgsExpectedCapacity = Math.min(sixelArgsPartsExpectedLength, sixelArgsExpectedLength);
+                        double sixelArgsPartsExpectedLength = (((double) mTerminalControlArgsMaxLength / 2) + sixelWidth) * 1.02;
+                        // Never more than a command may hold: a made-up size in the header
+                        // ("\eP0;1;q\"1;1;1000000000;1") asked for gigabytes and closed the app.
+                        int sixelArgsExpectedCapacity = (int) Math.min(mTerminalControlArgsMaxLength,
+                            Math.min(sixelArgsPartsExpectedLength, sixelArgsExpectedLength));
                         if (sixelArgsExpectedCapacity > SIXEL_ARGS__INITIAL_CAPACITY) {
                             mSixelArgsCapacity = sixelArgsExpectedCapacity;
                         }
@@ -2865,22 +2897,22 @@ public final class TerminalEmulator {
                     mColors.reset();
                     mSession.onColorsChanged();
                 } else {
-                    int lastIndex = 0;
-                    for (int charIndex = 0; ; charIndex++) {
-                        boolean endOfInput = charIndex == textParameter.length();
-                        if (endOfInput || textParameter.charAt(charIndex) == ';') {
-                            try {
-                                int colorToReset = Integer.parseInt(textParameter.substring(lastIndex, charIndex));
+                    // A part that is not a color number of the table is skipped: before, a word
+                    // ("\e]104;x\a") read past the end of the text and closed the app, and so did
+                    // a number past the table ("\e]104;300\a").
+                    boolean colorsReset = false;
+                    for (String part : textParameter.split(";", -1)) {
+                        try {
+                            int colorToReset = Integer.parseInt(part);
+                            if (colorToReset >= 0 && colorToReset < TextStyle.NUM_INDEXED_COLORS) {
                                 mColors.reset(colorToReset);
-                                mSession.onColorsChanged();
-                                if (endOfInput) break;
-                                charIndex++;
-                                lastIndex = charIndex;
-                            } catch (NumberFormatException e) {
-                                // Ignore.
+                                colorsReset = true;
                             }
+                        } catch (NumberFormatException e) {
+                            // Ignore.
                         }
                     }
+                    if (colorsReset) mSession.onColorsChanged();
                 }
                 break;
             case 110: // Reset foreground color.
@@ -3211,7 +3243,13 @@ public final class TerminalEmulator {
      * @param capacity The new capacity.
      */
     private void ensureTerminalControlArgsCapacity(int capacity) {
-        mTerminalControlArgs.ensureCapacity(capacity);
+        try {
+            mTerminalControlArgs.ensureCapacity(capacity);
+        } catch (OutOfMemoryError e) {
+            // Only room asked for ahead of time, on the main thread where an error closed the app:
+            // the args still grow as they come, and collecting them handles running out of memory.
+            Logger.logError(mClient, LOG_TAG, "Could not reserve " + capacity + " chars for terminal control args");
+        }
     }
 
     /**
@@ -3425,6 +3463,9 @@ public final class TerminalEmulator {
         // so was mCursorCol changed after the offsetDueToCombiningChar conditional by another thread?
         // TODO: Check if there are thread synchronization issues with mCursorCol and mCursorRow, possibly causing others bugs too.
         if (column < 0) column = 0;
+        // Right of the right margin the checks above do not see the last column of the screen,
+        // where a wide character does not fit: it is left out, as when autowrap is off.
+        if (displayWidth == 2 && column >= mColumns - 1) return;
         mScreen.setChar(column, mCursorRow, codePoint, getStyle());
 
         if (autoWrap && displayWidth > 0)

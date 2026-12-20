@@ -1128,6 +1128,8 @@
     <string name="settings_single_panel_summary">Each panel uses the whole screen; swipe sideways on the list to go to the other. Select files by tapping or swiping across their icon.</string>
     <string name="settings_panel_resize_handle_title">Panel resize handle</string>
     <string name="settings_panel_resize_handle_summary">A handle above the bottom bar, between the panels: drag it sideways to widen a panel, all the way to hide the other one; tap it for equal halves.</string>
+    <string name="settings_active_panel_line_title">Line under the active panel</string>
+    <string name="settings_active_panel_line_summary">A line in the theme color along the bottom of the active panel, to tell at a glance which panel the bottom bar works on.</string>
     <string name="om_panel_resize_handle">Resize panels</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Standard MT contrast (Default)</item>

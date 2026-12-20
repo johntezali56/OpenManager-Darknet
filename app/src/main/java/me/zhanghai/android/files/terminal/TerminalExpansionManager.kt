@@ -253,10 +253,14 @@ object TerminalExpansionManager {
                 } catch (_: Throwable) {}
             }
         }
-        if (isRootAvailable()) {
+        // Root only for a legacy file the loop above could not delete: this ran on the main thread
+        // for every new tab, and with su present but not granted yet it waited for the root prompt.
+        val remaining = binDir.list()?.toSet() ?: emptySet()
+        val leftovers = listOf("rm", "rmdir", "om_tracer").filter { it in remaining }
+        if (leftovers.isNotEmpty() && isRootAvailable()) {
             try {
                 com.topjohnwu.superuser.Shell.cmd(
-                    "rm -f '${binDir.absolutePath}/rm' '${binDir.absolutePath}/rmdir' '${binDir.absolutePath}/om_tracer' 2>/dev/null || true"
+                    "rm -f " + leftovers.joinToString(" ") { "'${binDir.absolutePath}/$it'" } + " 2>/dev/null || true"
                 ).exec()
             } catch (_: Throwable) {}
         }

@@ -22,9 +22,9 @@ import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isVisible
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
-import me.zhanghai.android.files.file.asFileSize
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatMtDate
+import me.zhanghai.android.files.file.formatSelectionSize
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.bindToLifecycle
@@ -102,8 +102,8 @@ object MtFileMenuHelper {
                     if (dateStr.isNotEmpty()) "$sizeStr • $dateStr" else sizeStr
                 }
             } else {
-                val totalSize = targetFiles.sumOf { it.attributes.size() }
-                val sizeStr = totalSize.asFileSize().formatHumanReadable(context)
+                // Folders' own entry size is not their size: they are counted instead, as in the bar.
+                val sizeStr = formatSelectionSize(context, targetFiles)
                 context.getString(R.string.om_size_items_selected, sizeStr, targetFiles.size)
             }
         }

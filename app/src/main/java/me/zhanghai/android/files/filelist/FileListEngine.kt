@@ -8,6 +8,7 @@ package me.zhanghai.android.files.filelist
 import androidx.recyclerview.widget.DiffUtil
 import java8.nio.file.Path
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.file.formatBinaryFileSize
 
 /**
  * Pure Kotlin helper holding the fast-path sorting, filtering, counting, size formatting,
@@ -139,27 +140,8 @@ object FileListEngine {
         )
     }
 
-    fun formatCompactFileSize(bytes: Long): String {
-        val safeBytes = if (bytes < 0L) 0L else bytes
-        return when {
-            safeBytes < 1024L -> "$safeBytes B"
-            safeBytes < 1_048_576L -> {
-                val tenths = (safeBytes * 10L + 512L) / 1024L
-                "${tenths / 10L}.${tenths % 10L} KB"
-            }
-            safeBytes < 1_073_741_824L -> {
-                val hundredths = (safeBytes * 100L + 524_288L) / 1_048_576L
-                val frac = (hundredths % 100L).toInt()
-                "${hundredths / 100L}.${if (frac < 10) "0$frac" else frac} MB"
-            }
-            else -> {
-                val kbScaled = safeBytes / 1024L
-                val hundredths = (kbScaled * 100L + 524_288L) / 1_048_576L
-                val frac = (hundredths % 100L).toInt()
-                "${hundredths / 100L}.${if (frac < 10) "0$frac" else frac} GB"
-            }
-        }
-    }
+    /** The size a file row shows; Properties and the rest show the same (issue #20). */
+    fun formatCompactFileSize(bytes: Long): String = formatBinaryFileSize(bytes)
 
     fun shouldDeferThumbnailsDuringFling(
         thumbnailLoadMode: Int,

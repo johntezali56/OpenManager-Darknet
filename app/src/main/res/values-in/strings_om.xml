@@ -294,6 +294,8 @@
     <string name="settings_single_panel_summary">Setiap panel memenuhi layar; geser ke samping pada daftar untuk pindah ke panel lain. Pilih file dengan mengetuk atau menggeser ikonnya.</string>
     <string name="settings_panel_resize_handle_title">Pegangan ubah ukuran panel</string>
     <string name="settings_panel_resize_handle_summary">Pegangan di atas bilah bawah, di antara panel: seret ke samping untuk melebarkan satu panel, sampai ke tepi untuk menyembunyikan panel lainnya; ketuk untuk kembali sama lebar.</string>
+    <string name="settings_active_panel_line_title">Garis di bawah panel aktif</string>
+    <string name="settings_active_panel_line_summary">Garis berwarna tema di tepi bawah panel aktif, agar sekilas terlihat panel mana yang dikenai bilah bawah.</string>
     <string name="om_panel_resize_handle">Ubah ukuran panel</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Kontras standar MT (default)</item>

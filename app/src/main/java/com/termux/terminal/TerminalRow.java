@@ -51,6 +51,16 @@ public final class TerminalRow {
     boolean mHasNonOneWidthOrSurrogateChars;
     /** If this row has a {@link TerminalBitmap}. Used for performance only. */
     public boolean mHasTerminalBitmap;
+    /**
+     * Where a walk along {@link #mText} may start instead of column 0, as column << 16 | index:
+     * the text before that index fills exactly that many columns. {@link #setChar} puts it at the
+     * cell it writes, so writing a row with wide or combining characters left to right, as the
+     * emulator does, no longer walks the row again from its start for every cell. One int, so a
+     * reader on another thread never sees half of a pair; 0, column 0 at index 0, when unknown.
+     */
+    private int mWalkStart;
+    /** The biggest column and index {@link #mWalkStart} holds. */
+    private static final int WALK_START_MAX = 0xFFFF;
 
     /** Construct a blank row (containing only whitespace, ' ') with a specified style. */
     public TerminalRow(int columns, long style) {
@@ -93,9 +103,23 @@ public final class TerminalRow {
     /** Note that the column may end of second half of wide character. */
     public int findStartOfColumn(int column) {
         if (column == mColumns) return getSpaceUsed();
+        // One java char of width 1 for every column.
+        if (!mHasNonOneWidthOrSurrogateChars && column >= 0 && column < mColumns) return column;
+        return (int) walkToColumn(column);
+    }
 
-        int currentColumn = 0;
-        int currentCharIndex = 0;
+    /**
+     * {@link #findStartOfColumn} by walking the text, from {@link #mWalkStart} when the column is
+     * not left of it; the columns the text before the index fills are in the high half.
+     */
+    private long walkToColumn(int column) {
+        final int walkStart = mWalkStart;
+        int currentColumn = walkStart >>> 16;
+        int currentCharIndex = walkStart & WALK_START_MAX;
+        if (column < currentColumn) {
+            currentColumn = 0;
+            currentCharIndex = 0;
+        }
         while (true) { // 0<2 1 < 2
             int newCharIndex = currentCharIndex;
             char c = mText[newCharIndex++]; // cci=1, cci=2
@@ -119,10 +143,10 @@ public final class TerminalRow {
                             break;
                         }
                     }
-                    return newCharIndex;
+                    return ((long) column << 32) | newCharIndex;
                 } else if (currentColumn > column) {
                     // Wide column going past end.
-                    return currentCharIndex;
+                    return ((long) (currentColumn - wcwidth) << 32) | currentCharIndex;
                 }
             }
             currentCharIndex = newCharIndex;
@@ -130,7 +154,15 @@ public final class TerminalRow {
     }
 
     private boolean wideDisplayCharacterStartingAt(int column) {
-        for (int currentCharIndex = 0, currentColumn = 0; currentCharIndex < mSpaceUsed; ) {
+        if (!mHasNonOneWidthOrSurrogateChars) return false;
+        final int walkStart = mWalkStart;
+        int currentColumn = walkStart >>> 16;
+        int currentCharIndex = walkStart & WALK_START_MAX;
+        if (column < currentColumn) {
+            currentColumn = 0;
+            currentCharIndex = 0;
+        }
+        while (currentCharIndex < mSpaceUsed) {
             char c = mText[currentCharIndex++];
             int codePoint = Character.isHighSurrogate(c) ? Character.toCodePoint(c, mText[currentCharIndex++]) : c;
             int wcwidth = WcWidth.width(codePoint);
@@ -149,6 +181,7 @@ public final class TerminalRow {
         mSpaceUsed = mColumns;
         mHasNonOneWidthOrSurrogateChars = false;
         mHasTerminalBitmap = false;
+        mWalkStart = 0;
     }
 
     // https://github.com/steven676/Android-Terminal-Emulator/commit/9a47042620bec87617f0b4f5d50568535668fe26
@@ -190,7 +223,12 @@ public final class TerminalRow {
         }
 
         char[] text = mText;
-        final int oldStartOfColumnIndex = findStartOfColumn(columnToSet);
+        final long walk = walkToColumn(columnToSet);
+        final int oldStartOfColumnIndex = (int) walk;
+        // Only the text from here on changes, so the walks may start here, now and after it.
+        final int walkColumn = (int) (walk >>> 32);
+        mWalkStart = (walkColumn <= WALK_START_MAX && oldStartOfColumnIndex <= WALK_START_MAX)
+            ? (walkColumn << 16) | oldStartOfColumnIndex : 0;
         final int oldCodePointDisplayWidth = WcWidth.width(text, oldStartOfColumnIndex);
 
         // Get the number of elements in the mText array this column uses now

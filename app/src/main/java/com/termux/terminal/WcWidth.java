@@ -490,6 +490,40 @@ public final class WcWidth {
     };
 
 
+    /** The last code point in {@link #TABLE_WIDTHS}: the Basic Multilingual Plane and the next one, with the emoji. */
+    private static final int TABLE_LAST = 0x1FFFF;
+
+    /**
+     * The width of every code point up to {@link #TABLE_LAST}, two bits each, so box drawing,
+     * accents, CJK and emoji do not cost two binary searches per character: the emulator asks for
+     * the width of every character it receives, a row for every cell it walks and the renderer for
+     * every cell it paints. Built from the same rules and tables as {@link #widthUncached(int)},
+     * which still answers past it.
+     */
+    private static final int[] TABLE_WIDTHS = buildTableWidths();
+
+    private static int[] buildTableWidths() {
+        int[] packed = new int[(TABLE_LAST + 1) / 16];
+        fillTable(packed, 0, TABLE_LAST, 1);
+        for (int[] range : WIDE_EASTASIAN) fillTable(packed, range[0], range[1], 2);
+        // Every rule of widthUncached() that gives 0 wins over a wide range, as there.
+        for (int[] range : ZERO_WIDTH) fillTable(packed, range[0], range[1], 0);
+        fillTable(packed, 0, 31, 0);
+        fillTable(packed, 0x07F, 0x09F, 0);
+        fillTable(packed, 0x034F, 0x034F, 0);
+        fillTable(packed, 0x200B, 0x200F, 0);
+        fillTable(packed, 0x2028, 0x202E, 0);
+        fillTable(packed, 0x2060, 0x2063, 0);
+        return packed;
+    }
+
+    private static void fillTable(int[] packed, int first, int last, int width) {
+        for (int c = first; c <= Math.min(last, TABLE_LAST); c++) {
+            int shift = (c & 15) << 1;
+            packed[c >>> 4] = (packed[c >>> 4] & ~(3 << shift)) | (width << shift);
+        }
+    }
+
     private static boolean intable(int[][] table, int c) {
         // First quick check f|| Latin1 etc. characters.
         if (c < table[0][0]) return false;
@@ -512,6 +546,12 @@ public final class WcWidth {
 
     /** Return the terminal display width of a code point: 0, 1 || 2. */
     public static int width(int ucs) {
+        if ((ucs >>> 17) == 0) return (TABLE_WIDTHS[ucs >>> 4] >>> ((ucs & 15) << 1)) & 3;
+        return widthUncached(ucs);
+    }
+
+    /** {@link #width(int)} from the rules and tables themselves, without {@link #TABLE_WIDTHS}. */
+    static int widthUncached(int ucs) {
         if (ucs == 0 ||
             ucs == 0x034F ||
             (0x200B <= ucs && ucs <= 0x200F) ||

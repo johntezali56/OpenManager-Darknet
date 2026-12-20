@@ -21,6 +21,7 @@ public final class TerminalColors {
 
     /** Reset a particular indexed color with the default color from the color theme. */
     public void reset(int index) {
+        if (index < 0 || index >= mCurrentColors.length) return;
         mCurrentColors[index] = COLOR_SCHEME.mDefaultColors[index];
     }
 

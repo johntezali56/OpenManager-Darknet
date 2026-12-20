@@ -6281,6 +6281,161 @@ adb shell run-as $PKG rm -f shared_prefs/om_search_options.xml shared_prefs/om_s
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_qf
 
+log "=== Typing over the list filters it, Enter in Jump to path and Search, a line under the active panel (GitHub #21) ==="
+T21=/sdcard/om_type21
+adb shell rm -rf $T21; adb shell mkdir -p $T21/inner
+for f in alpha.txt beta.txt alphabet.log gamma.txt inner/deep_file.txt; do adb shell "echo x > $T21/$f"; done
+# t21_listed: the test names on screen, sorted (the other panel shows another folder).
+t21_listed() {
+    adb shell rm -f /data/local/tmp/ui.xml
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_t21.xml" 2>/dev/null
+    grep -o 'text="[^"]*"' "$OUT/ui_t21.xml" | sed 's/text="//; s/"$//' \
+        | grep -E "^(alpha\.txt|beta\.txt|alphabet\.log|gamma\.txt|inner)$" | sort | tr '\n' ' '
+}
+# t21_close_filter: Back closes the quick filter (a second one if the first only hid the keyboard).
+t21_close_filter() {
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    node_center_by_id etQuickFilter >/dev/null && { adb shell input keyevent KEYCODE_BACK; sleep 1; }
+    sleep 1
+}
+# t21_start: the app opened fresh on the test folder, in the left panel (the active one).
+t21_start() {
+    adb shell am force-stop $PKG; sleep 1
+    adb logcat -c
+    adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+        --es "$PKG.extra.PATH_URI" "file:///storage/emulated/0/om_type21" >/dev/null; sleep 4
+    wait_text 15 "gamma.txt" >/dev/null || true
+}
+# t21_panel_bottoms: "xA yA xB yB", the middle of each panel 2 px above its bottom edge.
+t21_panel_bottoms() {
+    adb shell rm -f /data/local/tmp/ui.xml
+    timeout 45 adb shell uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1
+    timeout 30 adb shell cat /data/local/tmp/ui.xml > "$OUT/ui_t21.xml" 2>/dev/null
+    python3 - "$OUT/ui_t21.xml" <<'PY2'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+out = []
+for name in ("containerPanelA", "containerPanelB"):
+    for n in re.findall(r"<node [^>]*>", xml):
+        if re.search(r'resource-id="[^"]*:id/%s"' % name, n):
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups())
+            out += [(x1 + x2) // 2, y2 - 2]
+            break
+    else:
+        out += [0, 0]
+print(*out)
+PY2
+}
+t21_start
+# Keys typed over the list (adb's input text sends a keyboard's keys) open the quick filter with them.
+adb shell input text gam; sleep 2
+shot 75b_type_to_filter
+filter=$(node_text_by_id etQuickFilter || echo "(none)")
+shown=$(t21_listed)
+log "      typed 'gam' over the list: filter '$filter', listed = $shown"
+if [ "$filter" = "gam" ] && [ "$shown" = "gamma.txt " ]; then
+    pass "typing on a keyboard over the list opens the quick filter with the letters and filters at once (#21)"
+else
+    fail "typing over the list did not filter it (filter '$filter', listed: $shown)"
+fi
+t21_close_filter
+# "/" opens it empty: the slash is the key to start a search, not part of the name.
+adb shell input keyevent KEYCODE_SLASH; sleep 1
+adb shell input text bet; sleep 2
+shot 75c_slash_opens_filter
+filter=$(node_text_by_id etQuickFilter || echo "(none)")
+shown=$(t21_listed)
+opened=$(adb logcat -d -s OMQuickFilter 2>/dev/null | grep -c "Opened by a typed key" || true)
+log "      '/' then 'bet': filter '$filter', listed = $shown(opened by a key $opened times)"
+if [ "$filter" = "bet" ] && [ "$shown" = "beta.txt " ] && [ "${opened:-0}" -eq 2 ]; then
+    pass "'/' over the list opens the quick filter empty, and what follows filters (#21)"
+else
+    fail "'/' did not open an empty quick filter (filter '$filter', listed: $shown, opened $opened)"
+fi
+t21_close_filter
+# Jump to path: the keyboard is up with the dialog, and a folder's name with Enter opens it from here.
+demo jump_to_path; sleep 3
+kb=$(adb shell dumpsys input_method 2>/dev/null | grep -c "mInputShown=true" || true)
+adb shell input keyevent KEYCODE_MOVE_END
+for _ in $(seq 1 40); do adb shell input keyevent KEYCODE_DEL; done
+adb shell input text inner; sleep 1
+adb shell input keyevent KEYCODE_ENTER; sleep 3
+shot 75d_jump_by_name_with_enter
+title=$(path_title)
+log "      Jump to path: keyboard up at once: $kb; 'inner' and Enter: path now '$title'"
+if [ "${kb:-0}" -ge 1 ]; then
+    pass "Jump to path opens with the keyboard up (#21)"
+else
+    fail "Jump to path opened without the keyboard"
+fi
+if printf '%s' "$title" | grep -q "om_type21/inner/\?$" && find_text "deep_file.txt" >/dev/null; then
+    pass "in Jump to path a folder's name and Enter open that folder from the current one (#21)"
+else
+    fail "'inner' and Enter in Jump to path did not open it (path '$title')"
+fi
+# Search files: Enter in the name field searches, as the Search button does.
+t21_start
+demo more_menu; sleep 2
+if pos=$(find_text "Search files..." "Buscar archivos..."); then
+    adb shell input tap $pos; sleep 2
+    adb shell input text gam; sleep 1
+    adb shell input keyevent KEYCODE_ENTER; sleep 5
+    shot 75e_search_with_enter
+    started=$(adb logcat -d -s OMSearch 2>/dev/null | grep -c "Search start" || true)
+    log "      'gam' and Enter in Search files: searches started $started"
+    if [ "${started:-0}" -ge 1 ] && find_contains "1 results" >/dev/null && ! find_text "Search subfolders" >/dev/null; then
+        pass "Enter in Search files searches at once, as the Search button (#21)"
+    else
+        fail "Enter in Search files did not search (searches started: $started)"
+    fi
+else
+    fail "no 'Search files' entry in the ⋮ menu"
+fi
+adb shell run-as $PKG rm -f shared_prefs/om_search_options.xml shared_prefs/om_search_history.xml 2>/dev/null || true
+# A line in the theme color under the active panel, when turned on in Settings (off by default).
+t21_start
+read -r AX AY BX BY <<< "$(t21_panel_bottoms)"
+log "      under the panels: A at $AX,$AY, B at $BX,$BY"
+if [ "${AY:-0}" -gt 0 ] && [ "${BY:-0}" -gt 0 ]; then
+    timeout 30 adb exec-out screencap > "$OUT/t21_line_off_a.raw" 2>/dev/null
+    demo active_panel_line_on; sleep 2
+    timeout 30 adb exec-out screencap > "$OUT/t21_line_on_a.raw" 2>/dev/null
+    shot 75f_active_panel_line_left
+    a_off=$(raw_pixel "$OUT/t21_line_off_a.raw" $AX $AY); a_on=$(raw_pixel "$OUT/t21_line_on_a.raw" $AX $AY)
+    b_off=$(raw_pixel "$OUT/t21_line_off_a.raw" $BX $BY); b_on=$(raw_pixel "$OUT/t21_line_on_a.raw" $BX $BY)
+    line_log=$(adb logcat -d -s OMPanels 2>/dev/null | grep "Active panel line" | tail -1 | sed 's/.*OMPanels *: //')
+    log "      line on, left panel active ($line_log): A $a_off -> $a_on, B $b_off -> $b_on"
+    if ! near "$a_off" "$a_on" && near "$b_off" "$b_on" && printf '%s' "$line_log" | grep -q "under panel 1"; then
+        pass "turned on, a line in the theme color runs under the active panel only (#21)"
+    else
+        fail "no line under the active left panel alone (A $a_off -> $a_on, B $b_off -> $b_on, $line_log)"
+    fi
+    # A swipe in the right panel makes it the active one (a scroll opens nothing): the line follows.
+    adb shell input swipe $BX $(( BY * 2 / 3 )) $BX $(( BY / 2 )) 400; sleep 2
+    timeout 30 adb exec-out screencap > "$OUT/t21_line_on_b.raw" 2>/dev/null
+    shot 75g_active_panel_line_right
+    demo active_panel_line_off; sleep 2
+    timeout 30 adb exec-out screencap > "$OUT/t21_line_off_b.raw" 2>/dev/null
+    a_on2=$(raw_pixel "$OUT/t21_line_on_b.raw" $AX $AY); a_off2=$(raw_pixel "$OUT/t21_line_off_b.raw" $AX $AY)
+    b_on2=$(raw_pixel "$OUT/t21_line_on_b.raw" $BX $BY); b_off2=$(raw_pixel "$OUT/t21_line_off_b.raw" $BX $BY)
+    line_log=$(adb logcat -d -s OMPanels 2>/dev/null | grep "Active panel line" | tail -2 | sed 's/.*OMPanels *: //' | tr '\n' '|')
+    log "      right panel active: B $b_off2 -> $b_on2 with the line, A $a_off2 -> $a_on2 ($line_log)"
+    if ! near "$b_off2" "$b_on2" && near "$a_off2" "$a_on2" && near "$a_on" "$b_on2" \
+        && [ "$line_log" = "Active panel line under panel 2|Active panel line off|" ]; then
+        pass "the line moves to the panel made active, in the same color, and goes when turned off (#21)"
+    else
+        fail "the line did not follow the active panel (B $b_off2 -> $b_on2, A $a_off2 -> $a_on2, $line_log)"
+    fi
+    rm -f "$OUT"/t21_line_*.raw
+else
+    fail "the two panels were not found on screen (A $AX,$AY, B $BX,$BY)"
+fi
+adb logcat -d > "$OUT/logcat_type21.txt" 2>/dev/null || true
+if app_crashed "$OUT/logcat_type21.txt"; then fail "crash while typing over the list or with the active panel line"; fi
+adb shell am force-stop $PKG; sleep 1
+adb shell rm -rf $T21
+
 log "=== HTML viewer: a page with its CSS and script, and the DOCX subtitle (user requests) ==="
 mkdir -p "$OUT/om_html"
 cat > "$OUT/om_html/page.html" <<'HTML'
@@ -6796,6 +6951,28 @@ if find_contains "$w_files" >/dev/null; then
     pass "the Properties dialog shows the native count"
 else
     fail "the Properties dialog does not show $w_files files"
+fi
+# Properties gave sizes in units of 1000 (1.05 MB for 1 MiB) and the list in units of 1024
+# (issue #20): both say 1.00 MB now, and so does the long-press menu.
+adb shell "dd if=/dev/zero of=/sdcard/om_walk/one_mib.bin bs=1024 count=1024" >/dev/null 2>&1
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG folder_properties \
+    --es DEMO_FILE /storage/emulated/0/om_walk/one_mib.bin >/dev/null 2>&1; sleep 5
+shot 97b_file_properties_binary_size
+if find_contains "1.00 MB (1048576 B)" >/dev/null; then
+    pass "Properties gives a 1 MiB file as 1.00 MB, as the list does (issue #20)"
+else
+    grep -o 'text="[^"]*B)"' "$OUT/ui.xml" | head -3 | while read -r l; do log "      $l"; done
+    fail "Properties does not give a 1 MiB file as 1.00 MB (1048576 B)"
+fi
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n "$MAIN" --es SHOW_DEMO_DIALOG file_menu \
+    --es DEMO_FILE /storage/emulated/0/om_walk/one_mib.bin >/dev/null 2>&1; sleep 5
+if find_contains "1.00 MB •" >/dev/null; then
+    pass "the long-press menu gives the same 1.00 MB"
+else
+    grep -o 'text="[^"]*MB[^"]*"' "$OUT/ui.xml" | head -3 | while read -r l; do log "      $l"; done
+    fail "the long-press menu does not give the 1 MiB file as 1.00 MB"
 fi
 adb shell am force-stop $PKG; sleep 1
 adb shell rm -rf /sdcard/om_walk

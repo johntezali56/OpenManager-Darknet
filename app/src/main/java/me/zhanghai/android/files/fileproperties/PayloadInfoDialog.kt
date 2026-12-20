@@ -8,7 +8,6 @@ package me.zhanghai.android.files.fileproperties
 import android.content.DialogInterface
 import android.graphics.Typeface
 import android.text.TextUtils
-import android.text.format.Formatter
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -32,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.isArchivePath
@@ -176,7 +176,7 @@ object PayloadInfoDialog {
                 R.string.om_payload_selected_summary,
                 count,
                 partitions.size,
-                Formatter.formatShortFileSize(context, totalBytes)
+                formatBinaryFileSize(totalBytes, short = true)
             )
             val allVisibleChecked = visibleIndices.isNotEmpty() && visibleIndices.all { checked[it] }
             toggleAllButton.setText(if (allVisibleChecked) R.string.om_payload_clear_all else R.string.select_all)
@@ -205,7 +205,7 @@ object PayloadInfoDialog {
                 val p = partitions[realIdx]
                 val cb = holder.itemView as CheckBox
                 cb.setOnCheckedChangeListener(null)
-                cb.text = "${p.name}  (${Formatter.formatShortFileSize(context, p.size)})"
+                cb.text = "${p.name}  (${formatBinaryFileSize(p.size, short = true)})"
                 cb.isChecked = checked[realIdx]
                 cb.setOnCheckedChangeListener { _, isChecked ->
                     checked[realIdx] = isChecked
@@ -281,7 +281,7 @@ object PayloadInfoDialog {
                 fragment.showToast(context.getString(R.string.om_payload_not_payload))
                 return@launch
             }
-            val fmt = { bytes: Long -> Formatter.formatShortFileSize(context, bytes) }
+            val fmt = { bytes: Long -> formatBinaryFileSize(bytes, short = true) }
             val nameWidth = (manifest.partitions.maxOfOrNull { it.name.length } ?: 8).coerceIn(8, 24)
             val table = manifest.partitions.joinToString("\n") { p ->
                 p.name.padEnd(nameWidth) + "  " + fmt(p.size).padStart(9) + "  " +

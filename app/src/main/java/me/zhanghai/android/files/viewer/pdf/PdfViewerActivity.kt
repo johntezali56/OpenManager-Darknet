@@ -10,6 +10,7 @@ import android.content.DialogInterface
 import android.content.Intent
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.app.clipboardManager
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.util.copyText
 import android.view.MotionEvent
 import android.content.res.Configuration
@@ -19,7 +20,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
-import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
@@ -851,7 +851,7 @@ class PdfViewerActivity : AppActivity() {
             append("• ").append(getString(R.string.pdf_info_filename)).append(": ").append(fileName).append("\n\n")
             append("• ").append(getString(R.string.pdf_info_pages)).append(": ").append(totalPages).append("\n\n")
             if (fileSize > 0) {
-                val formatted = Formatter.formatFileSize(this@PdfViewerActivity, fileSize)
+                val formatted = formatBinaryFileSize(fileSize)
                 val exact = String.format("%,d", fileSize)
                 append("• ").append(getString(R.string.pdf_info_size)).append(": ").append(formatted)
                     .append(" (").append(exact).append(" bytes)\n\n")

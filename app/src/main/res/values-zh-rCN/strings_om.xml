@@ -295,6 +295,8 @@
     <string name="settings_single_panel_summary">每个面板占满整个屏幕；在列表上左右滑动切换到另一个面板。点击或滑动文件图标即可选择文件。</string>
     <string name="settings_panel_resize_handle_title">面板调整手柄</string>
     <string name="settings_panel_resize_handle_summary">底部栏上方、两个面板之间的手柄：左右拖动可加宽一个面板，拖到边缘可隐藏另一个；轻点可恢复等宽。</string>
+    <string name="settings_active_panel_line_title">活动面板下划线</string>
+    <string name="settings_active_panel_line_summary">在活动面板底部显示一条主题色线条，一眼就能看出底部栏操作的是哪个面板。</string>
     <string name="om_panel_resize_handle">调整面板大小</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>标准 MT 对比度（默认）</item>
