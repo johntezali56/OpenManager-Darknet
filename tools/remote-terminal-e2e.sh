@@ -7734,6 +7734,24 @@ if pos=$(find_text_prefix "Clean Toasts") || { sleep 4; pos=$(find_text_prefix "
     else
         fail "cleaning Toasts did not finish in 240 s ($result)"
     fi
+    # a973: the cleaned DEX came out as 040, which Android 10 and older refuse: it keeps its format.
+    if adb pull /sdcard/om_toast/tc_cleaned.apk "$OUT/tc_cleaned.apk" >/dev/null 2>&1; then
+        dex_versions() {
+            python3 -I -c '
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+print(" ".join(n + ":" + z.open(n).read(8)[4:7].decode("ascii", "replace")
+               for n in sorted(z.namelist()) if n.startswith("classes") and n.endswith(".dex")))
+' "$1" 2>/dev/null
+        }
+        v_in=$(dex_versions "$OUT/tc.apk"); v_out=$(dex_versions "$OUT/tc_cleaned.apk")
+        log "      DEX formats: before [$v_in] after [$v_out]"
+        if [ -n "$v_in" ] && [ "$v_in" = "$v_out" ]; then
+            pass "the cleaned APK keeps the DEX format of the app ($v_out)"
+        else
+            fail "the cleaned APK changed the DEX format ([$v_in] -> [$v_out])"
+        fi
+    fi
     [ "$cancel_seen" = 1 ] && pass "the progress has a Cancel button" \
         || log "      (finished before the progress could be read; Cancel is checked again below)"
     # Again, and Cancel: it stops and leaves no half-written APK.

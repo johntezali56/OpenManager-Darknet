@@ -27,6 +27,9 @@
 - En los diálogos de nombre (crear, renombrar), de contraseña de un archivo comprimido y en el campo de crear archivo, soltar Intro ya no mueve el foco a otro campo.
 - Nuevo ajuste en Apariencia: «Línea bajo el panel activo». Muestra una línea del color del tema en el borde inferior del panel activo, para ver de un vistazo sobre cuál actúa la barra inferior. Viene desactivado.
 
+### 🧩 Apps editadas que vuelven a abrir en Android 10 y anteriores
+- Las apps a las que se quitaban o añadían Toasts y diálogos, o cuyo DEX se editaba (cadenas, clases, paquetes, Smali), dejaban de abrir en Android 10 y anteriores: el DEX se guardaba siempre en el formato 040, que solo aceptan Android 11 y posteriores («Dex version 040 is not supported»). Ahora cada DEX conserva su formato original (035, 037, 038 o 039) y solo pasa a uno más nuevo si el código añadido usa una instrucción que el original no tiene.
+
 # OpenManager v3.6.14: Leer en voz alta páginas HTML y libros TXT
 
 ### 🔊 Lectura en voz alta en más formatos

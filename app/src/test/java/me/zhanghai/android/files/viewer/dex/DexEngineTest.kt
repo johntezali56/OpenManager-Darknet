@@ -16,7 +16,7 @@ import java.nio.file.Files
 
 class DexEngineTest {
 
-    private fun buildSampleDex(dir: File): File {
+    private fun buildSampleDex(dir: File, apiLevel: Int = 28): File {
         val srcPairip = dir.resolve("SignatureCheck.smali").apply {
             writeText(
                 """
@@ -77,7 +77,7 @@ class DexEngineTest {
         val dex = dir.resolve("classes.dex")
         val ok = Smali.assemble(
             SmaliOptions().apply {
-                apiLevel = 28
+                this.apiLevel = apiLevel
                 outputDexFile = dex.absolutePath
             },
             listOf(
@@ -277,5 +277,81 @@ class DexEngineTest {
         val before = dex.readBytes()
         assertTrue(runCatching { DexEngine.renamePackage(dex, "com.pairip", "com.pairip2", File(dir, "w2")) }.isFailure)
         assertTrue(before.contentEquals(dex.readBytes()))
+    }
+
+    // a973: every edit wrote the DEX as 040 (API 34), which Android 10 and older refuse.
+
+    private fun dexVersion(dex: File): String = String(dex.readBytes(), 4, 3, Charsets.US_ASCII)
+
+    private fun mainSmali(body: String) = """
+        .class public Lcom/example/AppMain;
+        .super Ljava/lang/Object;
+
+        .method public static main([Ljava/lang/String;)V
+            .registers 3
+            $body
+            return-void
+        .end method
+    """.trimIndent()
+
+    @Test
+    fun `edits keep the DEX format of the file and move up only for an instruction it lacks`() {
+        val dir = Files.createTempDirectory("dex_version_test").toFile()
+        try {
+            val dex = buildSampleDex(dir, apiLevel = 23)
+            assertEquals("035", dexVersion(dex))
+
+            assertEquals(1, DexEngine.replaceString(dex, "pairip_guard", "clean_ok", File(dir, "w1")))
+            assertEquals("035", dexVersion(dex))
+            DexEngine.addEmptyClass(dex, "com.example", "Helper", File(dir, "w2"))
+            assertEquals("035", dexVersion(dex))
+            assertEquals(1, DexEngine.deleteClasses(dex, setOf("Lcom/pairip2/Other;")))
+            assertEquals("035", dexVersion(dex))
+            // The Toast cleaner writes the classes it changed over the rest.
+            val plain = DexEngine.assembleClasses(
+                mapOf("Lcom/example/AppMain;" to mainSmali("const-string v0, \"no_toast\"")),
+                File(dir, "w3").apply { mkdirs() }
+            )
+            assertEquals(1, plain.size)
+            DexEngine.writeWithReplacedClasses(
+                me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dex), plain, dex
+            )
+            assertEquals("035", dexVersion(dex))
+            assertEquals(4, classesOf(dex).size)
+
+            // const-method-handle came with 039: the lowest format that has it.
+            val handle = DexEngine.assembleClasses(
+                mapOf(
+                    "Lcom/example/AppMain;" to mainSmali(
+                        "const-method-handle v0, invoke-static@Ljava/lang/Integer;->toString(I)Ljava/lang/String;"
+                    )
+                ),
+                File(dir, "w4").apply { mkdirs() }
+            )
+            assertEquals(1, handle.size)
+            DexEngine.writeWithReplacedClasses(
+                me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dex), handle, dex
+            )
+            assertEquals("039", dexVersion(dex))
+            assertTrue(DexEngine.disassembleClassDef(classesOf(dex).getValue("Lcom/example/AppMain;"))
+                .contains("const-method-handle"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a DEX made for newer Android stays in its format`() {
+        for ((api, version) in listOf(28 to "039", 30 to "040")) {
+            val dir = Files.createTempDirectory("dex_version_test").toFile()
+            try {
+                val dex = buildSampleDex(dir, apiLevel = api)
+                assertEquals(version, dexVersion(dex))
+                assertEquals(1, DexEngine.replaceString(dex, "z_tail_marker", "tail", File(dir, "w")))
+                assertEquals(version, dexVersion(dex))
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
     }
 }
