@@ -1,0 +1,6 @@
+• Comparar: toca un cambio para copiarlo, editarlo o borrarlo; Guardar y Deshacer (#22)
+• Visor HTML/MHTML: temas de lectura (Día, Sepia, Noche, AMOLED)
+• Los PDF de libros y de Chrome se leen bien en voz alta, también en cirílico
+• Terminal más rápida y estable; tamaños en 1024 (#20)
+• Escribe con el teclado para filtrar la lista (#21)
+• Las apps editadas vuelven a abrir en Android 10 y anteriores

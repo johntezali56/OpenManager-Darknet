@@ -38,6 +38,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import java8.nio.file.Path
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ class HtmlViewerActivity : AppActivity() {
     private var activeInspectTab = 0
     private var fallbackSubtitle: String? = null
     private var readAloud: WebViewReadAloud? = null
+    private var readingTheme = HtmlReadingTheme.ORIGINAL
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +111,11 @@ class HtmlViewerActivity : AppActivity() {
         unsavedPreviewPath = intent.getStringExtra(EXTRA_UNSAVED_PREVIEW_PATH)
         baseDirUri = intent.getStringExtra(EXTRA_BASE_DIR_URI)
         val palette = OpenManagerPalette.from(this)
+        readingTheme = HtmlReadingTheme.initial(
+            getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_READING_THEME, null),
+            systemDark = palette.isDark,
+            amoled = palette.isAmoled
+        )
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
@@ -129,6 +136,8 @@ class HtmlViewerActivity : AppActivity() {
             max = 100
         }
         webView = WebView(this)
+        // The theme's background from the start: no white flash before a dark page shows.
+        readingTheme.backgroundColor?.let { webView.setBackgroundColor(Color.parseColor(it)) }
         val content = FrameLayout(this).apply {
             addView(webView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(progress, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)))
@@ -204,8 +213,14 @@ class HtmlViewerActivity : AppActivity() {
                 readAloud?.pageChanged()
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                applyReadingTheme()
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 progress.isVisible = false
+                // Again once loaded: a reload or the page's own scripts may have replaced <head>.
+                applyReadingTheme()
                 invalidateOptionsMenu()
                 if (inspectPanel.isVisible) refreshInspectTab()
                 if (BuildConfig.DEBUG) Log.d(TAG, "Finished title=${view.title} url=$url")
@@ -581,6 +596,7 @@ class HtmlViewerActivity : AppActivity() {
         menu.add(Menu.NONE, MENU_RELOAD, Menu.NONE, R.string.reload)
         menu.add(Menu.NONE, MENU_SEARCH, Menu.NONE, R.string.search)
         menu.add(Menu.NONE, MENU_READ_ALOUD, Menu.NONE, R.string.om_tts_read_aloud)
+        menu.add(Menu.NONE, MENU_THEME, Menu.NONE, R.string.docx_menu_theme)
         menu.add(Menu.NONE, MENU_INSPECT, Menu.NONE, R.string.om_html_inspect)
         menu.add(Menu.NONE, MENU_SOURCE, Menu.NONE, R.string.om_html_edit_source)
         menu.add(Menu.NONE, MENU_BROWSER, Menu.NONE, R.string.om_html_open_browser)
@@ -600,6 +616,10 @@ class HtmlViewerActivity : AppActivity() {
             }
             MENU_READ_ALOUD -> {
                 readAloud?.start()
+                true
+            }
+            MENU_THEME -> {
+                showReadingThemeDialog()
                 true
             }
             MENU_INSPECT -> {
@@ -622,6 +642,43 @@ class HtmlViewerActivity : AppActivity() {
         }
     }
 
+    private fun showReadingThemeDialog() {
+        val themes = HtmlReadingTheme.values()
+        val titles = themes.map { getString(it.titleRes) }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.docx_menu_theme)
+            .setSingleChoiceItems(titles, themes.indexOf(readingTheme)) { dialog, which ->
+                setReadingTheme(themes[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** A theme picked from the menu stays, for every HTML and MHTML page, whatever the system's mode. */
+    private fun setReadingTheme(theme: HtmlReadingTheme) {
+        readingTheme = theme
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_READING_THEME, theme.key)
+            .apply()
+        webView.setBackgroundColor(theme.backgroundColor?.let { Color.parseColor(it) } ?: Color.WHITE)
+        applyReadingTheme()
+    }
+
+    private fun applyReadingTheme() {
+        if (!this::webView.isInitialized) return
+        webView.evaluateJavascript(readingTheme.script(), null)
+    }
+
+    private val HtmlReadingTheme.titleRes: Int
+        get() = when (this) {
+            HtmlReadingTheme.ORIGINAL -> R.string.om_html_theme_original
+            HtmlReadingTheme.LIGHT -> R.string.docx_theme_day
+            HtmlReadingTheme.SEPIA -> R.string.docx_theme_sepia
+            HtmlReadingTheme.DARK -> R.string.docx_theme_night
+            HtmlReadingTheme.AMOLED -> R.string.settings_hub_theme_amoled
+        }
+
     override fun onDestroy() {
         readAloud?.shutdown()
         readAloud = null
@@ -642,6 +699,9 @@ class HtmlViewerActivity : AppActivity() {
         private const val MENU_INSPECT = 4
         private const val MENU_SEARCH = 5
         private const val MENU_READ_ALOUD = 6
+        private const val MENU_THEME = 7
+        private const val PREFS_NAME = "html_viewer_prefs"
+        private const val KEY_READING_THEME = "reading_theme"
         private const val EXTRA_UNSAVED_PREVIEW_PATH = "me.zhanghai.android.files.extra.HTML_UNSAVED_PREVIEW_PATH"
         private const val EXTRA_BASE_DIR_URI = "me.zhanghai.android.files.extra.HTML_BASE_DIR_URI"
 

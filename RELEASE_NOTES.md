@@ -30,6 +30,21 @@
 ### 🧩 Apps editadas que vuelven a abrir en Android 10 y anteriores
 - Las apps a las que se quitaban o añadían Toasts y diálogos, o cuyo DEX se editaba (cadenas, clases, paquetes, Smali), dejaban de abrir en Android 10 y anteriores: el DEX se guardaba siempre en el formato 040, que solo aceptan Android 11 y posteriores («Dex version 040 is not supported»). Ahora cada DEX conserva su formato original (035, 037, 038 o 039) y solo pasa a uno más nuevo si el código añadido usa una instrucción que el original no tiene.
 
+### 🔀 Copiar, editar y borrar cambios al comparar archivos (#22)
+- En «Comparar», tocar un cambio abre sus acciones, como en MT Manager: copiar izquierda → derecha o derecha → izquierda, borrar las líneas de un lado, editarlas en un diálogo o copiarlas al portapapeles.
+- Los botones Deshacer y Guardar de la barra escriben solo el archivo cambiado. El nombre de un archivo sin guardar lleva un asterisco, y salir con cambios pregunta si guardarlos.
+- Las líneas que no se tocan se escriben igual, byte a byte: se respetan CRLF/LF, también mezclados, y la falta de salto final.
+- Un archivo de solo lectura (dentro de un comprimido, por ejemplo) o que no es UTF-8 solo deja copiar sus líneas, nunca reescribirlo.
+
+### 🌙 Tema de lectura en páginas HTML y MHTML
+- El visor de páginas web tiene ⋮ → «Tema de lectura»: Original, Día, Sepia, Noche y AMOLED. Colorea el fondo, el texto, los títulos, los enlaces, las tablas, los bordes y el código. Las imágenes, los SVG y los vídeos no se invierten.
+- La elección se guarda para todas las páginas (.html, .mht, .mhtml) y se vuelve a aplicar al recargar. Mientras no se elija ninguno, la página se abre oscura si el sistema está en modo oscuro.
+- El resaltado de la lectura en voz alta y el de la búsqueda se siguen viendo con cualquier tema.
+
+### 📄 El PDF de un libro se lee bien en voz alta
+- Imprimir a PDF desde el lector de libros con un tema oscuro daba un PDF con texto en imagen: sombras, fondo oscuro y la fuente variable se convertían en dibujos. Al imprimir se usan ahora texto negro sobre blanco, una fuente serif del sistema y sin sombras ni filtros.
+- El lector de PDF lee el texto de los PDF que crean Chrome y Android (Skia), también en cirílico y otros alfabetos. Antes salían letras sueltas, palabras pegadas o letras equivocadas. Ahora se ordena por su posición en la página, se usan los anchos reales de cada letra, se leen los rangos ToUnicode con lista y el texto dentro de formularios (Form XObject) y de flujos de objetos.
+
 # OpenManager v3.6.14: Leer en voz alta páginas HTML y libros TXT
 
 ### 🔊 Lectura en voz alta en más formatos
