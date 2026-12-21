@@ -16,26 +16,34 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Pipelined SFTP [InputStream] that keeps up to [maxInFlight] asynchronous read requests
- * outstanding simultaneously to eliminate round-trip stalls on VPS links.
+ * Pipelined SFTP [InputStream] that keeps several asynchronous read requests outstanding to
+ * eliminate round-trip stalls on VPS links. How many is up to [SftpWindowController]: it starts at
+ * [SftpWindowController.INITIAL_READ_WINDOW] (a small file or a peek at a file's head does not pull
+ * a whole window of speculative reads) and grows to fill the link. [maxInFlight], when given, is a
+ * hard cap on it.
  */
 class SftpPipelinedReader(
     chunkSize: Int = DEFAULT_READ_CHUNK_SIZE,
-    private val maxInFlight: Int = DEFAULT_MAX_IN_FLIGHT,
-    private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    maxInFlight: Int? = null,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val readAsync: (offset: Long, length: Int) -> Future<ByteBuffer>,
-    private val onClose: () -> Unit = {}
+    private val onClose: () -> Unit = {},
+    window: SftpWindowController? = null
 ) : InputStream() {
 
     private data class InFlightRead(
         val offset: Long,
         val requested: Int,
-        val future: Future<ByteBuffer>
+        val future: Future<ByteBuffer>,
+        val sentAtNs: Long
     )
 
-    private val inFlight = ArrayDeque<InFlightRead>(maxInFlight)
-    private var nextRequestOffset = 0L
     private var currentChunkSize = chunkSize.coerceAtLeast(MIN_CHUNK_SIZE)
+    private val window = window ?: SftpWindowController.create(
+        SftpWindowController.INITIAL_READ_WINDOW, currentChunkSize, maxInFlight, timeoutMillis
+    )
+    private val inFlight = ArrayDeque<InFlightRead>(this.window.maxWindow.coerceAtMost(64))
+    private var nextRequestOffset = 0L
     private var currentBuffer: ByteBuffer? = null
     private var eof = false
     @Volatile
@@ -44,10 +52,11 @@ class SftpPipelinedReader(
     private var singleByte: ByteArray? = null
 
     private fun fillPipeline() {
-        while (!eof && !closed && inFlight.size < maxInFlight) {
+        while (!eof && !closed && inFlight.size < window.window) {
             val reqOffset = nextRequestOffset
             val reqLen = currentChunkSize
-            inFlight.addLast(InFlightRead(reqOffset, reqLen, readAsync(reqOffset, reqLen)))
+            val future = readAsync(reqOffset, reqLen)
+            inFlight.addLast(InFlightRead(reqOffset, reqLen, future, window.nowNs()))
             nextRequestOffset = reqOffset + reqLen
         }
     }
@@ -89,8 +98,10 @@ class SftpPipelinedReader(
                 return -1
             }
             val req = inFlight.removeFirst()
+            val waited = !req.future.isDone
             val nextBuf = awaitRead(req.future)
             val got = nextBuf.remaining()
+            window.onReply(req.sentAtNs, got, waited, currentChunkSize)
             if (got <= 0) {
                 eof = true
                 cancelQueuedReads()
@@ -102,7 +113,9 @@ class SftpPipelinedReader(
                 cancelQueuedReads()
                 nextRequestOffset = req.offset + got
                 if (hadQueued && got < currentChunkSize) {
+                    val oldChunkSize = currentChunkSize
                     currentChunkSize = minOf(currentChunkSize, got.coerceAtLeast(MIN_CHUNK_SIZE))
+                    window.onChunkSizeChanged(oldChunkSize, currentChunkSize)
                 }
             }
             currentBuffer = nextBuf
@@ -113,7 +126,7 @@ class SftpPipelinedReader(
     @Throws(IOException::class)
     private fun awaitRead(future: Future<ByteBuffer>): ByteBuffer {
         try {
-            return future.get(timeoutMillis, TimeUnit.MILLISECONDS)
+            return future.get(window.timeoutMillis(), TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             cancelQueuedReads()
             Thread.currentThread().interrupt()
@@ -148,29 +161,39 @@ class SftpPipelinedReader(
 
     companion object {
         const val DEFAULT_READ_CHUNK_SIZE = 32 * 1024
+        /** The fixed depth reads had before the window adapted. */
         const val DEFAULT_MAX_IN_FLIGHT = 32
+        /** The longest wait for one reply; once round trips are known it is shorter. */
         const val DEFAULT_TIMEOUT_MILLIS = 30_000L
         private const val MIN_CHUNK_SIZE = 4 * 1024
     }
 }
 
 /**
- * Pipelined SFTP [OutputStream] that sends sequential write packets with up to [maxInFlight]
- * unacknowledged requests before awaiting the oldest server acknowledgment.
+ * Pipelined SFTP [OutputStream] that sends sequential write packets with several unacknowledged
+ * requests before awaiting the oldest server acknowledgment. Writes speculate nothing, so the
+ * window starts at [DEFAULT_MAX_IN_FLIGHT] and [SftpWindowController] grows it to fill the link or
+ * shrinks it when the acknowledgments queue up. [maxInFlight], when given, is a hard cap on it.
  */
 class SftpPipelinedWriter(
     initialOffset: Long = 0L,
     private val chunkSize: Int = DEFAULT_WRITE_CHUNK_SIZE,
-    private val maxInFlight: Int = DEFAULT_MAX_IN_FLIGHT,
-    private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    maxInFlight: Int? = null,
+    timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val writeAsync: (offset: Long, data: ByteArray, off: Int, len: Int) -> Future<Unit>,
-    private val onClose: () -> Unit = {}
+    private val onClose: () -> Unit = {},
+    window: SftpWindowController? = null
 ) : OutputStream() {
+
+    private class InFlightWrite(val future: Future<Unit>, val length: Int, val sentAtNs: Long)
 
     private val staging = ByteArray(chunkSize.coerceAtLeast(1024))
     private var stagingLen = 0
     private var nextOffset = initialOffset
-    private val inFlight = ArrayDeque<Future<Unit>>(maxInFlight)
+    private val window = window ?: SftpWindowController.create(
+        DEFAULT_MAX_IN_FLIGHT, staging.size, maxInFlight, timeoutMillis
+    )
+    private val inFlight = ArrayDeque<InFlightWrite>(this.window.maxWindow.coerceAtMost(64))
     private var closed = false
     private val singleByte = ByteArray(1)
 
@@ -218,19 +241,21 @@ class SftpPipelinedWriter(
 
     @Throws(IOException::class)
     private fun dispatchChunk(data: ByteArray, off: Int, len: Int) {
-        while (inFlight.size >= maxInFlight) {
+        while (inFlight.size >= window.window) {
             awaitWrite(inFlight.removeFirst())
         }
         val writeOffset = nextOffset
         val future = writeAsync(writeOffset, data, off, len)
         nextOffset = writeOffset + len
-        inFlight.addLast(future)
+        // Sent once writeAsync returns: it may have waited for the SSH channel window first.
+        inFlight.addLast(InFlightWrite(future, len, window.nowNs()))
     }
 
     @Throws(IOException::class)
-    private fun awaitWrite(future: Future<Unit>) {
+    private fun awaitWrite(write: InFlightWrite) {
+        val waited = !write.future.isDone
         try {
-            future.get(timeoutMillis, TimeUnit.MILLISECONDS)
+            write.future.get(window.timeoutMillis(), TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             throw InterruptedIOException().apply { initCause(e) }
@@ -240,6 +265,7 @@ class SftpPipelinedWriter(
             val cause = e.cause ?: e
             throw if (cause is IOException) cause else IOException(cause)
         }
+        window.onReply(write.sentAtNs, write.length, waited, staging.size)
     }
 
     @Throws(IOException::class)
@@ -293,6 +319,7 @@ class SftpPipelinedWriter(
 
     companion object {
         const val DEFAULT_WRITE_CHUNK_SIZE = 31 * 1024
+        /** Where the write window starts (the fixed depth it had before). */
         const val DEFAULT_MAX_IN_FLIGHT = 32
         const val DEFAULT_TIMEOUT_MILLIS = 30_000L
     }
