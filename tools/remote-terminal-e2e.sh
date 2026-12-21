@@ -2968,7 +2968,7 @@ fi
 log "=== Compare files: line diff ==="
 adb logcat -c
 demo compare_files
-if wait_text 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas · +2 líneas añadidas" >/dev/null; then
+if wait_contains 25 "−1 lines removed · +2 lines added" "−1 líneas quitadas · +2 líneas añadidas" >/dev/null; then
     shot 33_compare
     if timeout 30 adb shell cat /data/local/tmp/ui.xml | grep -q "line twenty-five"; then
         pass "compare shows the changed and added lines (−1 +2)"
@@ -6341,14 +6341,15 @@ else
 fi
 t21_close_filter
 # "/" opens it empty: the slash is the key to start a search, not part of the name.
+# Use "beta" (not "bet", which is also inside "alphabet.log").
 adb shell input keyevent KEYCODE_SLASH; sleep 1
-adb shell input text bet; sleep 2
+adb shell input text beta; sleep 2
 shot 75c_slash_opens_filter
 filter=$(node_text_by_id etQuickFilter || echo "(none)")
 shown=$(t21_listed)
 opened=$(adb logcat -d -s OMQuickFilter 2>/dev/null | grep -c "Opened by a typed key" || true)
-log "      '/' then 'bet': filter '$filter', listed = $shown(opened by a key $opened times)"
-if [ "$filter" = "bet" ] && [ "$shown" = "beta.txt " ] && [ "${opened:-0}" -eq 2 ]; then
+log "      '/' then 'beta': filter '$filter', listed = $shown(opened by a key $opened times)"
+if [ "$filter" = "beta" ] && [ "$shown" = "beta.txt " ] && [ "${opened:-0}" -eq 2 ]; then
     pass "'/' over the list opens the quick filter empty, and what follows filters (#21)"
 else
     fail "'/' did not open an empty quick filter (filter '$filter', listed: $shown, opened $opened)"
