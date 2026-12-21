@@ -109,4 +109,54 @@ class TerminalHudAndExtraKeysLogicTest {
         assertEquals("01:05", TerminalUiHelper.formatElapsedSeconds(65))
         assertEquals("1:01:01", TerminalUiHelper.formatElapsedSeconds(3661))
     }
+
+    @Test
+    fun runtimeTickLandsOnTheNextWholeSecond() {
+        assertEquals(1000L, TerminalUiHelper.millisToNextSecond(10_000L, 10_000L))
+        assertEquals(1L, TerminalUiHelper.millisToNextSecond(10_000L, 10_999L))
+        assertEquals(750L, TerminalUiHelper.millisToNextSecond(10_000L, 12_250L))
+        // No start time, or the wall clock went backwards.
+        assertEquals(1000L, TerminalUiHelper.millisToNextSecond(0L, 5_000L))
+        assertEquals(1000L, TerminalUiHelper.millisToNextSecond(10_000L, 9_000L))
+    }
+
+    /**
+     * Ticks that each run 3–20 ms late. Counts the seconds the label skipped and how far, on
+     * average, it lagged behind the real elapsed seconds.
+     */
+    @Test
+    fun alignedTicksNeverSkipASecond() {
+        val random = java.util.Random(3)
+        val start = 1_000_000L
+        fun simulate(delay: (Long) -> Long): Pair<Int, Double> {
+            var now = start + 137 // the ticker starts at some point within a second
+            var shown = (now - start) / 1000
+            var skipped = 0
+            var lagSum = 0.0
+            var lagTime = 0L
+            repeat(3_600) {
+                val next = now + delay(now) + 3 + random.nextInt(18)
+                // Until the tick, the label shows `shown` while the truth moves on.
+                for (t in now until next step 1) lagSum += ((t - start) / 1000 - shown).toDouble()
+                lagTime += next - now
+                now = next
+                val value = (now - start) / 1000
+                if (value - shown > 1) skipped++
+                shown = value
+            }
+            return skipped to lagSum / lagTime
+        }
+        val (fixedSkipped, fixedLag) = simulate { 1000L }
+        val (alignedSkipped, alignedLag) = simulate { TerminalUiHelper.millisToNextSecond(start, it) }
+        println(
+            String.format(
+                java.util.Locale.ROOT,
+                "[RuntimeTicker] 3600 ticks: fixed skipped=%d lag=%.3f s; aligned skipped=%d lag=%.3f s",
+                fixedSkipped, fixedLag, alignedSkipped, alignedLag
+            )
+        )
+        assertEquals(0, alignedSkipped)
+        assertTrue(fixedSkipped > 0)
+        assertTrue(alignedLag < 0.05)
+    }
 }

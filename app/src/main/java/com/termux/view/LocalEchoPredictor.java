@@ -72,8 +72,15 @@ final class LocalEchoPredictor {
 
     private final ArrayList<Prediction> mPending = new ArrayList<>();
     private boolean mEpochConfirmed;
-    /** Smoothed round trip of confirmed keys, -1 until measured. */
-    private long mSrttMs = -1;
+    /**
+     * Smoothed round trip of confirmed keys in eighths of a millisecond, -1 until measured.
+     * {@code (srtt * 7 + sample) / 8} on whole milliseconds truncates every step, so it settles
+     * up to 7 ms below the true round trip (25 ms read as 18, under {@link #MIN_USEFUL_RTT_MS});
+     * scaled by 8 as in Jacobson's estimator and rounding instead of truncating,
+     * {@code srtt8 += sample - round(srtt8 / 8)} stops only once {@code round(srtt8 / 8)} is the
+     * sample, from above as well as from below.
+     */
+    private long mSrtt8 = -1;
     private boolean mEnabled;
     /** Keys that were drawn ahead of the server and then confirmed by its echo. */
     private int mShownConfirmed;
@@ -88,7 +95,7 @@ final class LocalEchoPredictor {
     }
 
     long getSmoothedRttMs() {
-        return mSrttMs;
+        return mSrtt8 < 0 ? -1 : (mSrtt8 + 4) >> 3;
     }
 
     /** A printable key was sent to the server. */
@@ -150,13 +157,13 @@ final class LocalEchoPredictor {
             mPending.remove(0);
             changed = true;
             if (wasShown) mShownConfirmed++;
-            long sample = now - first.typedAtMs;
-            mSrttMs = mSrttMs < 0 ? sample : (mSrttMs * 7 + sample) / 8;
+            long sample = Math.max(0, now - first.typedAtMs);
+            mSrtt8 = mSrtt8 < 0 ? sample << 3 : mSrtt8 + sample - ((mSrtt8 + 4) >> 3);
             mEpochConfirmed = true;
         }
         if (!mPending.isEmpty()) {
             Prediction first = mPending.get(0);
-            long staleAfter = Math.max(MIN_STALE_MS, mSrttMs * 3);
+            long staleAfter = Math.max(MIN_STALE_MS, getSmoothedRttMs() * 3);
             boolean cursorLeftLine = screen.cursorRow() != first.row;
             boolean cursorPassedIt = screen.cursorRow() == first.row && screen.cursorCol() > first.col;
             if (now - first.typedAtMs > staleAfter || cursorLeftLine || cursorPassedIt) {
@@ -170,7 +177,7 @@ final class LocalEchoPredictor {
 
     /** Whether pending predictions should be drawn right now. */
     boolean shouldDisplay() {
-        return mEnabled && mEpochConfirmed && !mPending.isEmpty() && mSrttMs >= MIN_USEFUL_RTT_MS;
+        return mEnabled && mEpochConfirmed && !mPending.isEmpty() && getSmoothedRttMs() >= MIN_USEFUL_RTT_MS;
     }
 
     int getShownConfirmedCount() {
