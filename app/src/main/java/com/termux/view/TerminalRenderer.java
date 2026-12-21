@@ -13,7 +13,6 @@ import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalRow;
 import com.termux.terminal.TextStyle;
-import com.termux.terminal.WcWidth;
 
 /**
  * Renderer of a {@link TerminalEmulator} into a {@link Canvas}.
@@ -37,17 +36,18 @@ public final class TerminalRenderer {
 
     private final float[] asciiMeasures = new float[127];
 
-    /** Slots of {@link #mMeasuredCodePoints}: a code point goes to the one of its low bits. */
-    private static final int MEASURE_CACHE_SIZE = 2048;
-    /** Code points past {@link #asciiMeasures} measured while painting, -1 in an empty slot. */
-    private final int[] mMeasuredCodePoints = new int[MEASURE_CACHE_SIZE];
-    /** The width of the code point in the same slot of {@link #mMeasuredCodePoints}. */
-    private final float[] mMeasuredWidths = new float[MEASURE_CACHE_SIZE];
     /**
      * Measures, as {@link #mTextPaint} before any run: that one keeps the bold and italic of the
      * run painted last, which a width should not depend on.
      */
     private final Paint mMeasurePaint = new Paint();
+    /**
+     * Splits each row into the runs {@link #mRowPainter} paints, with the width and columns of each
+     * code point worked out once for it.
+     */
+    private final TerminalRunWalker mRunWalker;
+    /** Paints the runs of the row being rendered, reused for every row. */
+    private final RowPainter mRowPainter = new RowPainter();
     /** Where a sixel cell is painted, reused for every one. */
     private final RectF mBitmapDestRect = new RectF();
 
@@ -73,44 +73,7 @@ public final class TerminalRenderer {
         mMeasurePaint.setTypeface(typeface);
         mMeasurePaint.setAntiAlias(true);
         mMeasurePaint.setTextSize(textSize);
-        java.util.Arrays.fill(mMeasuredCodePoints, -1);
-    }
-
-    /**
-     * The width of a code point as painted. Past ASCII it comes from a small table filled as code
-     * points are met: a screen of CJK, emoji or accented text asked the text engine for every one
-     * of its cells in every frame.
-     */
-    private float measureCodePoint(int codePoint, char[] line, int index, int chars) {
-        if (codePoint < asciiMeasures.length) return asciiMeasures[codePoint];
-        // A broken surrogate pair is measured as it is, never kept for a real code point.
-        if (chars != Character.charCount(codePoint)) return mMeasurePaint.measureText(line, index, chars);
-        final int slot = codePoint & (MEASURE_CACHE_SIZE - 1);
-        if (mMeasuredCodePoints[slot] == codePoint) return mMeasuredWidths[slot];
-        final float width = mMeasurePaint.measureText(line, index, chars);
-        mMeasuredCodePoints[slot] = codePoint;
-        mMeasuredWidths[slot] = width;
-        return width;
-    }
-
-    /**
-     * Characters a font draws one width apart with nothing between them: ideographs, kana and
-     * Hangul syllables in two columns, and box drawing, block elements and Braille patterns in one,
-     * made to join or line up. From a fallback font several of them can be painted as one scaled
-     * run and still land each in its own columns, as when painted one by one. Punctuation, symbols
-     * and emoji are left out, since a font may space or join them by what is beside them.
-     */
-    static boolean isUniformCell(int codePoint, int columns) {
-        if (columns == 2) {
-            return (codePoint >= 0x4E00 && codePoint <= 0x9FFF) // CJK Unified Ideographs.
-                || (codePoint >= 0x3400 && codePoint <= 0x4DBF) // CJK Unified Ideographs Extension A.
-                || (codePoint >= 0x3041 && codePoint <= 0x3096) // Hiragana letters.
-                || (codePoint >= 0x30A1 && codePoint <= 0x30FA) // Katakana letters.
-                || (codePoint >= 0xAC00 && codePoint <= 0xD7A3); // Hangul syllables.
-        }
-        return columns == 1
-            && ((codePoint >= 0x2500 && codePoint <= 0x259F) // Box drawing and block elements.
-            || (codePoint >= 0x2800 && codePoint <= 0x28FF)); // Braille patterns, the dots of terminal graphs.
+        mRunWalker = new TerminalRunWalker(new TerminalGlyphCache(mFontWidth, asciiMeasures, mMeasurePaint::measureText));
     }
 
     /** Render the terminal to a canvas with at a specified row scroll, and an optional rectangular selection. */
@@ -129,6 +92,13 @@ public final class TerminalRenderer {
         if (reverseVideo)
             canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC);
 
+        final RowPainter painter = mRowPainter;
+        painter.mEmulator = mEmulator;
+        painter.mCanvas = canvas;
+        painter.mPalette = palette;
+        painter.mReverseVideo = reverseVideo;
+        painter.mCursorShape = cursorShape;
+
         float heightOffset = mFontLineSpacingAndAscent;
         for (int row = topRow; row < endRow; row++) {
             heightOffset += mFontLineSpacing;
@@ -141,113 +111,45 @@ public final class TerminalRenderer {
             }
 
             TerminalRow lineObject = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
-            final char[] line = lineObject.mText;
-            final int charsUsedInLine = lineObject.getSpaceUsed();
+            painter.mLine = lineObject.mText;
+            painter.mY = heightOffset;
+            mRunWalker.walk(lineObject, columns, cursorX, selx1, selx2, painter);
+        }
+        painter.mCanvas = null;
+        painter.mEmulator = null;
+        painter.mLine = null;
+    }
 
-            long lastRunStyle = 0;
-            boolean lastRunInsideCursor = false;
-            boolean lastRunInsideSelection = false;
-            int lastRunStartColumn = -1;
-            int lastRunStartIndex = 0;
-            boolean lastRunFontWidthMismatch = false;
-            // Whether the run is of characters of isUniformCell() measured to this one width,
-            // with no combining character among them, which the next such character may join.
-            boolean lastRunJoinable = false;
-            float lastRunLetterWidth = 0.f;
-            int currentCharIndex = 0;
-            float measuredWidthForRun = 0.f;
+    /** Paints what {@link TerminalRunWalker} finds in a row, as the renderer always did. */
+    private final class RowPainter implements TerminalRunWalker.Runs {
+        TerminalEmulator mEmulator;
+        Canvas mCanvas;
+        int[] mPalette;
+        boolean mReverseVideo;
+        int mCursorShape;
+        char[] mLine;
+        float mY;
 
-            for (int column = 0; column < columns; ) {
-                final char charAtIndex = line[currentCharIndex];
-                final boolean charIsHighsurrogate = Character.isHighSurrogate(charAtIndex);
-                final int charsForCodePoint = charIsHighsurrogate ? 2 : 1;
-                final int codePoint = charIsHighsurrogate ? Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) : charAtIndex;
-                final long style = lineObject.getStyle(column);
-                if (TextStyle.isTerminalBitmap(style)) {
-                    Bitmap bitmap = mEmulator.getScreen().getSixelBitmap(style);
-                    if (bitmap != null) {
-                        float left = column * mFontWidth;
-                        float top = heightOffset - mFontLineSpacing;
-                        Rect bitmapSrcRect = mEmulator.getScreen().getSixelRect(style);
-                        mBitmapDestRect.set(left, top, left + mFontWidth, top + mFontLineSpacing);
-                        canvas.drawBitmap(bitmap, bitmapSrcRect, mBitmapDestRect, null);
-                    }
-                    column += 1;
-                    measuredWidthForRun = 0.f;
-                    lastRunStyle = 0;
-                    lastRunInsideCursor = false;
-                    lastRunStartColumn = column + 1;
-                    lastRunStartIndex = currentCharIndex;
-                    lastRunFontWidthMismatch = false;
-                    lastRunJoinable = false;
-                    currentCharIndex += charsForCodePoint;
-                    continue;
-                }
-                final int codePointWcWidth = WcWidth.width(codePoint);
-                final boolean insideCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
-                final boolean insideSelection = column >= selx1 && column <= selx2;
+        @Override
+        public void run(int startColumn, int columns, int startIndex, int chars, float measuredWidth,
+                        long style, boolean insideCursor, boolean insideSelection) {
+            final int cursorColor = insideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
+            final boolean invertCursorTextColor = insideCursor && mCursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK;
+            drawTextRun(mCanvas, mLine, mPalette, mY, startColumn, columns, startIndex, chars, measuredWidth,
+                cursorColor, mCursorShape, style, mReverseVideo || invertCursorTextColor || insideSelection);
+        }
 
-                // Check if the measured text width for this code point is not the same as that expected by wcwidth().
-                // This could happen for some fonts which are not truly monospace, or for more exotic characters such as
-                // smileys which android font renders as wide.
-                // If this is detected, we draw this code point scaled to match what wcwidth() expects.
-                final float measuredCodePointWidth = measureCodePoint(codePoint, line, currentCharIndex, charsForCodePoint);
-                final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
-                // Such characters from a fallback font (CJK in a Latin monospace font) were a scaled
-                // run each, a call to the text engine per cell: a line of them is now one run,
-                // scaled as each one was.
-                final boolean uniformLetter = fontWidthMismatch && isUniformCell(codePoint, codePointWcWidth);
-                final boolean joinsLastRun = uniformLetter && lastRunJoinable && measuredCodePointWidth == lastRunLetterWidth;
-
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection
-                    || ((fontWidthMismatch || lastRunFontWidthMismatch) && !joinsLastRun)) {
-                    if (column == 0 || column == lastRunStartColumn) {
-                        // Skip first column as there is nothing to draw, just record the current style.
-                    } else {
-                        final int columnWidthSinceLastRun = column - lastRunStartColumn;
-                        final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-                        int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-                        boolean invertCursorTextColor = false;
-                        if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                            invertCursorTextColor = true;
-                        }
-                        drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
-                            lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
-                    }
-                    measuredWidthForRun = 0.f;
-                    lastRunStyle = style;
-                    lastRunInsideCursor = insideCursor;
-                    lastRunInsideSelection = insideSelection;
-                    lastRunStartColumn = column;
-                    lastRunStartIndex = currentCharIndex;
-                    lastRunFontWidthMismatch = fontWidthMismatch;
-                    lastRunJoinable = uniformLetter;
-                    lastRunLetterWidth = measuredCodePointWidth;
-                }
-                measuredWidthForRun += measuredCodePointWidth;
-                column += codePointWcWidth;
-                currentCharIndex += charsForCodePoint;
-                final int endOfCodePoint = currentCharIndex;
-                while (currentCharIndex < charsUsedInLine && WcWidth.width(line, currentCharIndex) <= 0) {
-                    // Eat combining chars so that they are treated as part of the last non-combining code point,
-                    // instead of e.g. being considered inside the cursor in the next run.
-                    currentCharIndex += Character.isHighSurrogate(line[currentCharIndex]) ? 2 : 1;
-                }
-                // A combining character may have a width of its own in a font, which would push the
-                // letters after it in the same run.
-                if (currentCharIndex != endOfCodePoint) lastRunJoinable = false;
+        @Override
+        public void bitmap(int column, long style) {
+            final TerminalBuffer screen = mEmulator.getScreen();
+            final Bitmap bitmap = screen.getSixelBitmap(style);
+            if (bitmap != null) {
+                float left = column * mFontWidth;
+                float top = mY - mFontLineSpacing;
+                Rect bitmapSrcRect = screen.getSixelRect(style);
+                mBitmapDestRect.set(left, top, left + mFontWidth, top + mFontLineSpacing);
+                mCanvas.drawBitmap(bitmap, bitmapSrcRect, mBitmapDestRect, null);
             }
-
-            final int columnWidthSinceLastRun = columns - lastRunStartColumn;
-            final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-            int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-            boolean invertCursorTextColor = false;
-            if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                invertCursorTextColor = true;
-            }
-            drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
-                measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
         }
     }
 
@@ -327,11 +229,16 @@ public final class TerminalRenderer {
             mTextPaint.setStrikeThruText(strikeThrough);
             mTextPaint.setColor(foreColor);
 
+            // Blanks at the end of the run put no ink: a blank line or the rest of one after its
+            // text goes to the text engine no more.
+            final int inkedChars = TerminalGlyphCache.inkedChars(text, startCharIndex, runWidthChars, underline || strikeThrough);
             // The text alignment is the default Paint.Align.LEFT.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars, left, y - mFontLineSpacingAndAscent, false, mTextPaint);
+            if (inkedChars <= 0) {
+                // Nothing to draw.
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                canvas.drawTextRun(text, startCharIndex, inkedChars, startCharIndex, inkedChars, left, y - mFontLineSpacingAndAscent, false, mTextPaint);
             } else {
-                canvas.drawText(text, startCharIndex, runWidthChars, left, y - mFontLineSpacingAndAscent, mTextPaint);
+                canvas.drawText(text, startCharIndex, inkedChars, left, y - mFontLineSpacingAndAscent, mTextPaint);
             }
         }
 
