@@ -144,7 +144,7 @@ class PdfTextExtractorTest {
         assertEquals("ABC", PdfTextExtractor.extractPageText(parsed, 0))
         assertEquals("CB", PdfTextExtractor.extractPageText(parsed, 1))
         // The inherited font was read once, for both pages.
-        assertEquals(setOf(5), parsed.cmaps.keys)
+        assertEquals(setOf(5), parsed.fonts.keys)
         // A page asked again comes from what was kept, the same as reading the file again.
         assertEquals("ABC", parsed.texts[0])
         assertEquals("ABC", PdfTextExtractor.extractPageText(parsed, 0))
@@ -198,6 +198,180 @@ class PdfTextExtractorTest {
         assertEquals(9, third.id)
         assertNull(PdfTextExtractor.findObjHeader(raw, third.end))
         assertEquals("A\u00e9\u00ff", PdfTextExtractor.Latin1Text(byteArrayOf(0x41, 0xE9.toByte(), 0xFF.toByte())).toString())
+    }
+
+    /** A Chromium (Skia) page: ToUnicode with ranges in arrays, `/W` widths, glyphs moved to one by one. */
+    private fun chromiumCyrillicPdf(content: String, extraObjects: List<Pair<Int, ByteArray>> = emptyList(),
+                                    pageResources: String = "/Font <</F4 4 0 R>>"): ByteArray {
+        // Glyphs 3 = space, 0x10-0x13 = "Прив" (an array range), 0x20-0x22 = "ет!", 0x420 = "?".
+        // The array's characters read as a range of codes would turn glyph 0x420 into "й".
+        val cmap = """
+            /CIDInit /ProcSet findresource begin
+            12 dict begin
+            begincmap
+            /CMapName /Adobe-Identity-UCS def
+            1 begincodespacerange
+            <0000> <FFFF>
+            endcodespacerange
+            2 beginbfchar
+            <0003> <0020>
+            <0420> <003F>
+            endbfchar
+            3 beginbfrange
+            <0010> <0013> [<041F> <0440> <0438> <0432>]
+            <0020> <0021> [<0435> <0442>]
+            <0022> <0022> <0021>
+            endbfrange
+            endcmap
+            CMapName currentdict /CMap defineresource pop
+            end
+            end
+        """.trimIndent()
+        val cmapStream = deflate(cmap.toByteArray(Charsets.ISO_8859_1))
+        val cmapObj = "<</Filter /FlateDecode /Length ${cmapStream.size}>> stream\n".toByteArray(Charsets.ISO_8859_1) +
+            cmapStream + "\nendstream".toByteArray(Charsets.ISO_8859_1)
+        val contentStream = deflate(content.toByteArray(Charsets.ISO_8859_1))
+        val contentObj = "<</Filter /FlateDecode /Length ${contentStream.size}>> stream\n".toByteArray(Charsets.ISO_8859_1) +
+            contentStream + "\nendstream".toByteArray(Charsets.ISO_8859_1)
+        return buildPdf(
+            listOf(
+                1 to "<</Type /Catalog /Pages 2 0 R>>".toByteArray(),
+                2 to "<</Type /Pages /Kids [3 0 R] /Count 1>>".toByteArray(),
+                3 to ("<</Type /Page /Resources <</ProcSet [/PDF /Text] $pageResources>> " +
+                    "/MediaBox [0 0 612 792] /Contents 8 0 R /Parent 2 0 R>>").toByteArray(),
+                4 to ("<</Type /Font /Subtype /Type0 /BaseFont /AAAAAA+Roboto /Encoding /Identity-H " +
+                    "/DescendantFonts [5 0 R] /ToUnicode 6 0 R>>").toByteArray(),
+                5 to ("<</Type /Font /Subtype /CIDFontType2 /BaseFont /AAAAAA+Roboto /CIDToGIDMap /Identity " +
+                    "/W [3 [250.5] 16 19 600 32 [500 520.25] 34 34 300]>>").toByteArray(),
+                6 to cmapObj,
+                8 to contentObj
+            ) + extraObjects
+        )
+    }
+
+    @Test
+    fun chromiumCyrillicWordsGlyphByGlyphReadAsWordsAndLines() {
+        // As Skia prints a page: the CTM flips y, each word in its own BT with the same Tm,
+        // glyphs one by one with Td, a space glyph of its own between words.
+        val content = """
+            1 0 0 -1 0 792 cm
+            q
+            .75 0 0 .75 72 72 cm
+            /P <</MCID 0 >>BDC
+            BT
+            /F4 16 Tf
+            1 0 0 -1 0 0 Tm
+            0 -20 Td <0010> Tj
+            9.6 0 Td <0011> Tj
+            9.6 0 Td <0012> Tj
+            9.6 0 Td <0013> Tj
+            ET
+            BT
+            /F4 16 Tf
+            1 0 0 -1 0 0 Tm
+            38.4 -20 Td <0003> Tj
+            ET
+            BT
+            /F4 16 Tf
+            1 0 0 -1 0 0 Tm
+            42.408 -20 Td <0010001100120013002000210022> Tj
+            ET
+            EMC
+            BT
+            /F4 16 Tf
+            1 0 0 -1 0 0 Tm
+            0 -44 Td <001200130420> Tj
+            ET
+            Q
+        """.trimIndent()
+        val text = PdfTextExtractor.extractPageText(chromiumCyrillicPdf(content), 0)
+        assertEquals("Прив Привет!\nив?", text)
+    }
+
+    @Test
+    fun cidWidthsReadBothForms() {
+        val widths = PdfTextExtractor.parseCidWidths("3 [250.5] 16 19 600 32 [500 520.25] 34 34 300")
+        assertEquals(0.2505f, widths.getValue(3), 1e-6f)
+        assertEquals(0.6f, widths.getValue(16), 1e-6f)
+        assertEquals(0.6f, widths.getValue(19), 1e-6f)
+        assertEquals(0.52025f, widths.getValue(33), 1e-6f)
+        assertEquals(0.3f, widths.getValue(34), 1e-6f)
+        assertEquals(8, widths.size)
+    }
+
+    @Test
+    fun aFormXObjectsTextIsReadWithItsOwnFonts() {
+        val form = "BT /F9 12 Tf 0 0 Td <0010001100120013> Tj ET"
+        val formObj = ("<</Type /XObject /Subtype /Form /BBox [0 0 200 50] /Matrix [1 0 0 1 0 -100] " +
+            "/Resources <</Font <</F9 4 0 R>>>> /Length ${form.length}>> stream\n$form\nendstream").toByteArray()
+        // The form draws itself again: that loop is cut.
+        val selfForm = "/X1 Do BT /F9 12 Tf 0 0 Td <0022> Tj ET"
+        val selfObj = ("<</Type /XObject /Subtype /Form /Resources <</Font <</F9 4 0 R>> /XObject <</X1 10 0 R>>>> " +
+            "/Length ${selfForm.length}>> stream\n$selfForm\nendstream").toByteArray()
+        val content = "BT /F4 12 Tf 40 700 Td <002000210022> Tj ET q 1 0 0 1 40 700 cm /Fm1 Do Q /X1 Do"
+        val pdf = chromiumCyrillicPdf(
+            content,
+            listOf(9 to formObj, 10 to selfObj),
+            "/Font <</F4 4 0 R>> /XObject <</Fm1 9 0 R /X1 10 0 R>>"
+        )
+        assertEquals("ет!\nПрив\n!", PdfTextExtractor.extractPageText(pdf, 0))
+    }
+
+    @Test
+    fun type3FontsOfOneByteCodesUseTheirFontMatrix() {
+        // Skia turns variable fonts and shadowed text into Type3 fonts: one byte a glyph.
+        val cmap = """
+            begincmap
+            1 begincodespacerange <00> <FF> endcodespacerange
+            2 beginbfchar
+            <01> <0414>
+            <02> <0020>
+            endbfchar
+            1 beginbfrange
+            <03> <05> <0430>
+            endbfrange
+            endcmap
+        """.trimIndent()
+        // Glyph space of 2048 units an em; the words are positioned one by one.
+        val content = "BT /T3 10 Tf 1 0 0 1 50 500 Tm <0103> Tj 1 0 0 1 61.5 500 Tm <0405> Tj ET"
+        val pdf = buildPdf(
+            listOf(
+                1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray(),
+                3 to "<< /Type /Page /Parent 2 0 R /Resources << /Font << /T3 5 0 R >> >> /Contents 4 0 R >>".toByteArray(),
+                4 to "<< /Length ${content.length} >>\nstream\n$content\nendstream".toByteArray(),
+                5 to ("<< /Type /Font /Subtype /Type3 /FontMatrix [0.00048828 0 0 -0.00048828 0 0] " +
+                    "/FirstChar 0 /LastChar 5 /Widths [0 1229 512 1024 1024 1024] /ToUnicode 6 0 R >>").toByteArray(),
+                6 to "<< /Length ${cmap.length} >>\nstream\n$cmap\nendstream".toByteArray()
+            )
+        )
+        // "Да" ends at 50 + 6 + 5 = 61: the 0.5 gap is too small for a space.
+        assertEquals("Дабв", PdfTextExtractor.extractPageText(pdf, 0))
+        val spaced = String(pdf, Charsets.ISO_8859_1).replace("61.5 500 Tm", "64.0 500 Tm")
+        assertEquals("Да бв", PdfTextExtractor.extractPageText(spaced.toByteArray(Charsets.ISO_8859_1), 0))
+    }
+
+    @Test
+    fun fontsInAnObjectStreamAreRead() {
+        val cmap = "begincmap 1 beginbfrange <0010> <0012> <0410> endbfrange endcmap"
+        val packed = "<</Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 6 0 R>>"
+        val objStm = "5 0 $packed"
+        val first = "5 0 ".length
+        val stm = deflate(objStm.toByteArray(Charsets.ISO_8859_1))
+        val stmObj = "<< /Type /ObjStm /N 1 /First $first /Filter /FlateDecode /Length ${stm.size} >>\nstream\n"
+            .toByteArray(Charsets.ISO_8859_1) + stm + "\nendstream".toByteArray(Charsets.ISO_8859_1)
+        val content = "BT /F1 12 Tf 40 700 Td <001000110012> Tj ET"
+        val pdf = buildPdf(
+            listOf(
+                1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray(),
+                3 to "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>".toByteArray(),
+                4 to "<< /Length ${content.length} >>\nstream\n$content\nendstream".toByteArray(),
+                6 to "<< /Length ${cmap.length} >>\nstream\n$cmap\nendstream".toByteArray(),
+                7 to stmObj
+            )
+        )
+        assertEquals("АБВ", PdfTextExtractor.extractPageText(pdf, 0))
     }
 
     @Test
