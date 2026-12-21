@@ -431,7 +431,7 @@ public class TerminalBitmap {
         
         Bitmap newBitmap;
         try {
-            int newBitmapSize = bitmapWidth * bitmapHeight * 4;
+            long newBitmapSize = (long) bitmapWidth * bitmapHeight * 4; // An int overflowed past the check.
             if (newBitmapSize < 0 || newBitmapSize > MAX_BITMAP_SIZE) {
                 Logger.logError(client, logTag, "The new " + label + " bitmap after resize with" +
                     " width " + bitmapWidth + " and height " + bitmapHeight +
@@ -439,7 +439,9 @@ public class TerminalBitmap {
                 return null;
             }
 
-            int[] pixels = new int[bitmap.getAllocationByteCount()];
+            // One int a pixel: the byte count asked for four times what getPixels fills, for
+            // every step of 100 pixels a sixel image grows by.
+            int[] pixels = new int[bitmap.getWidth() * bitmap.getHeight()];
             bitmap.getPixels(pixels, 0, bitmap.getWidth(), 0, 0, bitmap.getWidth(), bitmap.getHeight());
 
             newBitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);

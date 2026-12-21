@@ -11,9 +11,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import java.util.concurrent.CopyOnWriteArraySet
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.formatBinaryFileSize
 
 /**
  * The vault's import queue, which outlives its screen (user request: leave the vault while a long
@@ -206,7 +206,7 @@ object VaultImports {
         val message = StringBuilder(
             context.getString(
                 R.string.om_vault_import_done, result.imported, result.failed,
-                Formatter.formatShortFileSize(context, result.savedBytes)
+                formatBinaryFileSize(result.savedBytes, short = true)
             )
         )
         if (result.originalsNotDeleted > 0) {

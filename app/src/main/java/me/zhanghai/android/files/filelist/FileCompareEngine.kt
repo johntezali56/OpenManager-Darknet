@@ -6,6 +6,8 @@
 package me.zhanghai.android.files.filelist
 
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 
 /**
@@ -193,6 +195,156 @@ object FileCompareEngine {
         if (skipped > 0) out += Row(Kind.GAP, skipped, 0, "")
         return out
     }
+
+    // ---- block actions (GitHub #22) ------------------------------------------------------------
+
+    /**
+     * One change: lines [aStart, aEnd) of the left file stand where lines [bStart, bEnd) of the
+     * right one are (0-based, end exclusive). One side is empty for lines only added or removed.
+     */
+    data class Hunk(val aStart: Int, val aEnd: Int, val bStart: Int, val bEnd: Int) {
+        fun start(left: Boolean) = if (left) aStart else bStart
+        fun end(left: Boolean) = if (left) aEnd else bEnd
+        fun isEmpty(left: Boolean) = start(left) == end(left)
+    }
+
+    /** The changes in [rows] (from [compareText]), each run of removed and added lines one block. */
+    fun hunks(rows: List<Row>): List<Hunk> {
+        val out = ArrayList<Hunk>()
+        var i = 0
+        var j = 0
+        var r = 0
+        while (r < rows.size) {
+            val row = rows[r]
+            when (row.kind) {
+                Kind.SAME -> { i = row.oldNo; j = row.newNo; r++ }
+                Kind.GAP -> { i += row.oldNo; j += row.oldNo; r++ }
+                Kind.REMOVED, Kind.ADDED -> {
+                    val a0 = i
+                    val b0 = j
+                    while (r < rows.size && (rows[r].kind == Kind.REMOVED || rows[r].kind == Kind.ADDED)) {
+                        if (rows[r].kind == Kind.REMOVED) i++ else j++
+                        r++
+                    }
+                    out += Hunk(a0, i, b0, j)
+                }
+            }
+        }
+        return out
+    }
+
+    /** The block a removed or added row belongs to; null for unchanged rows. */
+    fun hunkOf(hunks: List<Hunk>, row: Row): Hunk? = when (row.kind) {
+        Kind.REMOVED -> hunks.firstOrNull { row.oldNo - 1 >= it.aStart && row.oldNo - 1 < it.aEnd }
+        Kind.ADDED -> hunks.firstOrNull { row.newNo - 1 >= it.bStart && row.newNo - 1 < it.bEnd }
+        else -> null
+    }
+
+    /**
+     * A text file as lines, each with its own line ending ("\r\n", "\n", or "" for a last line
+     * without one), so lines nobody touched are written back byte for byte.
+     */
+    class TextDoc private constructor(val lines: List<String>, private val endings: List<String>) {
+
+        /** The ending most lines use; new lines get it. */
+        val newline: String = run {
+            val crlf = endings.count { it == "\r\n" }
+            val lf = endings.count { it == "\n" }
+            if (crlf > lf) "\r\n" else "\n"
+        }
+
+        /** Whether the last line ends with a newline (an empty file counts as one that does). */
+        val finalNewline: Boolean
+            get() = endings.isEmpty() || endings.last().isNotEmpty()
+
+        fun text(): String = buildString {
+            for (k in lines.indices) append(lines[k]).append(endings[k])
+        }
+
+        fun bytes(): ByteArray = text().toByteArray(Charsets.UTF_8)
+
+        /**
+         * Lines [start, end) replaced with [newLines]. New lines take this file's line ending;
+         * an empty file takes the style of [like] (the file the lines come from).
+         */
+        fun replace(start: Int, end: Int, newLines: List<String>, like: TextDoc? = null): TextDoc {
+            require(start in 0..end && end <= lines.size) { "lines $start..$end of ${lines.size}" }
+            val styleOf = if (lines.isEmpty() && like != null) like else this
+            val nl = if (styleOf.endings.any { it.isNotEmpty() }) styleOf.newline else "\n"
+            val final = styleOf.finalNewline
+            val texts = ArrayList<String>(lines.size - (end - start) + newLines.size)
+            val ends = ArrayList<String>(texts.size)
+            texts += lines.subList(0, start)
+            ends += endings.subList(0, start)
+            texts += newLines
+            repeat(newLines.size) { ends += nl }
+            texts += lines.subList(end, lines.size)
+            ends += endings.subList(end, lines.size)
+            // Only the last line may go without a newline, and only if the file's last one did.
+            for (k in 0 until ends.size - 1) if (ends[k].isEmpty()) ends[k] = nl
+            if (ends.isNotEmpty()) {
+                val last = ends.size - 1
+                ends[last] = if (!final) "" else ends[last].ifEmpty { nl }
+            }
+            return TextDoc(texts, ends)
+        }
+
+        companion object {
+            /** Split like [splitLines], keeping each line's ending. */
+            fun parse(text: String): TextDoc {
+                val lines = ArrayList<String>()
+                val ends = ArrayList<String>()
+                var start = 0
+                while (start < text.length) {
+                    val nl = text.indexOf('\n', start)
+                    if (nl < 0) {
+                        val piece = text.substring(start)
+                        if (piece.endsWith('\r')) {
+                            lines += piece.dropLast(1)
+                            ends += "\r"
+                        } else {
+                            lines += piece
+                            ends += ""
+                        }
+                        break
+                    }
+                    val cr = nl > start && text[nl - 1] == '\r'
+                    lines += text.substring(start, if (cr) nl - 1 else nl)
+                    ends += if (cr) "\r\n" else "\n"
+                    start = nl + 1
+                }
+                return TextDoc(lines, ends)
+            }
+
+            /** The file as text, or null when it is not valid UTF-8 (writing it back would change it). */
+            fun decode(bytes: ByteArray): TextDoc? {
+                val decoder = Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                val text = runCatching { decoder.decode(ByteBuffer.wrap(bytes)).toString() }.getOrNull() ?: return null
+                return parse(text)
+            }
+        }
+    }
+
+    /** [to] with the block's lines on its side replaced by the other side's ([from]). */
+    fun copyBlock(from: TextDoc, to: TextDoc, hunk: Hunk, toRight: Boolean): TextDoc {
+        // To the right: the left lines are the source and the right ones are replaced.
+        val source = from.lines.subList(hunk.start(left = toRight), hunk.end(left = toRight))
+        return to.replace(hunk.start(left = !toRight), hunk.end(left = !toRight), ArrayList(source), like = from)
+    }
+
+    /** [doc] (the [left] or right file) without the block's lines. */
+    fun deleteBlock(doc: TextDoc, hunk: Hunk, left: Boolean): TextDoc =
+        doc.replace(hunk.start(left), hunk.end(left), emptyList())
+
+    /** [doc] with the block's lines replaced by [text] (empty text removes them). */
+    fun editBlock(doc: TextDoc, hunk: Hunk, left: Boolean, text: String): TextDoc =
+        doc.replace(hunk.start(left), hunk.end(left), splitLines(text))
+
+    /** The block's lines on one side, for copying or editing. */
+    fun blockText(doc: TextDoc, hunk: Hunk, left: Boolean): String =
+        doc.lines.subList(hunk.start(left), hunk.end(left)).joinToString("\n")
 
     fun compareBinary(a: () -> InputStream, b: () -> InputStream): Result.Binary {
         val digestA = MessageDigest.getInstance("SHA-256")

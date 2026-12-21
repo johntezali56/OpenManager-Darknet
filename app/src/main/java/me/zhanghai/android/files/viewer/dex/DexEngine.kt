@@ -19,7 +19,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.value.StringEncodedValue
-import com.android.tools.smali.dexlib2.immutable.ImmutableDexFile
 import com.android.tools.smali.smali.Smali
 import com.android.tools.smali.smali.SmaliOptions
 import com.android.tools.smali.baksmali.formatter.BaksmaliWriter
@@ -261,15 +260,29 @@ object DexEngine {
         return assembled.size
     }
 
-    /** Writes [classes] as a DEX over [target], through a temporary file. */
+    /**
+     * Writes [classes] as a DEX over [target], through a temporary file, in [target]'s own DEX
+     * format. Written with [opcodes] (API 34) every DEX came out as 040, which Android 10 and older
+     * refuse ("Dex version 040 is not supported"): apps whose Toasts were removed closed at start
+     * (a973). A newer format is used only when an instruction needs it.
+     */
     private fun writeClasses(opcodes: Opcodes, classes: Set<ClassDef>, target: File) {
-        val merged = object : DexFile {
-            override fun getClasses(): Set<ClassDef> = classes
-            override fun getOpcodes(): Opcodes = opcodes
-        }
         val temp = File(target.parentFile, "${target.name}.tmp")
         try {
-            DexFileFactory.writeDexFile(temp.absolutePath, merged)
+            val candidates = opcodesForWriting(opcodes, target)
+            for ((i, candidate) in candidates.withIndex()) {
+                val merged = object : DexFile {
+                    override fun getClasses(): Set<ClassDef> = classes
+                    override fun getOpcodes(): Opcodes = candidate
+                }
+                try {
+                    temp.delete()
+                    DexFileFactory.writeDexFile(temp.absolutePath, merged)
+                    break
+                } catch (t: Throwable) {
+                    if (i == candidates.lastIndex || !isInvalidForApi(t)) throw t
+                }
+            }
             if (temp.length() == 0L) throw java.io.IOException("Error writing the DEX file")
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
@@ -280,6 +293,23 @@ object DexEngine {
             throw t
         }
     }
+
+    /**
+     * The opcodes to try when writing over [target]: first those of its own DEX format, then 038
+     * and 039, and last [opcodes] (or API 34) for an instruction only a newer format has.
+     */
+    internal fun opcodesForWriting(opcodes: Opcodes, target: File): List<Opcodes> {
+        val originalApi = me.zhanghai.android.files.filelist.ApktoolEngine.apiForDexVersion(target)
+            ?: return listOf(opcodes)
+        val newest = maxOf(opcodes.api, defaultOpcodes.api)
+        return listOf(originalApi, 26, 28, newest)
+            .filter { it >= originalApi }
+            .distinct()
+            .map { if (it == opcodes.api) opcodes else Opcodes.forApi(it) }
+    }
+
+    private fun isInvalidForApi(t: Throwable): Boolean =
+        generateSequence(t) { it.cause }.take(8).any { it.message?.contains("is invalid for api") == true }
 
     fun parseDexFull(dexFile: File, sourceDexName: String = dexFile.name): DexParsedData {
         val dexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
@@ -356,17 +386,7 @@ object DexEngine {
         val kept = dexBacked.classes.filterNot { it.type in descriptorsToDelete }
         val removed = dexBacked.classes.size - kept.size
         if (removed == 0) return 0
-        val merged = ImmutableDexFile(dexBacked.opcodes, kept)
-        val temp = File(dexFile.parentFile, "${dexFile.name}.tmp")
-        DexFileFactory.writeDexFile(temp.absolutePath, merged)
-        if (!temp.exists() || temp.length() == 0L) {
-            temp.delete()
-            throw java.io.IOException("Error writing updated DEX file")
-        }
-        if (!temp.renameTo(dexFile)) {
-            temp.copyTo(dexFile, overwrite = true)
-            temp.delete()
-        }
+        writeClasses(dexBacked.opcodes, LinkedHashSet<ClassDef>(kept), dexFile)
         return removed
     }
 

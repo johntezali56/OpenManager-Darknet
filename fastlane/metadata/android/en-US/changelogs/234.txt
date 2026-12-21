@@ -1,0 +1,6 @@
+• Compare: tap a change to copy it across, edit or delete it, then Save or Undo (#22)
+• HTML/MHTML viewer: reading themes (Light, Sepia, Dark, AMOLED)
+• Books printed to PDF and Chrome PDFs read aloud correctly, Cyrillic too
+• Faster, steadier terminal; sizes in units of 1024 (#20)
+• Type on a keyboard to filter the list (#21)
+• Edited apps open again on Android 10 and older

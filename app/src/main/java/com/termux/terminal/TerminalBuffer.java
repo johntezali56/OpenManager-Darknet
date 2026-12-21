@@ -92,7 +92,9 @@ public final class TerminalBuffer {
 
         blockSet(0, 0, columns, screenRows, ' ', TextStyle.NORMAL);
         mTerminalBitmaps = new HashMap<>();
-        mTerminalBitmapsLastGC = SystemClock.uptimeMillis();
+        // No clock read for a buffer that may never show an image: the first sweep can run as
+        // soon as one is added, which keeps it, as building it already marked its cells.
+        mTerminalBitmapsLastGC = 0;
     }
 
 
@@ -737,7 +739,14 @@ public final class TerminalBuffer {
         }
     }
 
-    public synchronized void doTerminalBitmapsGC(int timeDelta) {
+    public void doTerminalBitmapsGC(int timeDelta) {
+        // The emulator asks for every character it receives and there is nearly never an image:
+        // look without the lock first. Missing one just added only delays a sweep of minutes.
+        if (mTerminalBitmaps.isEmpty()) return;
+        doTerminalBitmapsGCLocked(timeDelta);
+    }
+
+    private synchronized void doTerminalBitmapsGCLocked(int timeDelta) {
         if (mTerminalBitmaps.isEmpty() || mTerminalBitmapsLastGC + timeDelta > SystemClock.uptimeMillis()) {
             return;
         }

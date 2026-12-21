@@ -14,13 +14,27 @@ import java.util.zip.Inflater
  * `PdfRenderer.Page.getTextContents()` is unavailable) and as a fallback.
  *
  * Supports uncompressed and FlateDecode content streams, nested `/Pages` trees,
- * `/ObjStm` object streams (PDF 1.5+), inherited `/Resources`, and `/ToUnicode` CMaps.
+ * `/ObjStm` object streams (PDF 1.5+), inherited `/Resources`, `/ToUnicode` CMaps and Form
+ * XObjects. Spaces and line ends come from where the glyphs are drawn (font widths, text
+ * matrix, CTM), as Chromium writes every word, and often every glyph, on its own.
  */
 object PdfTextExtractor {
 
     private const val MAX_PDF_BYTES = 64L * 1024 * 1024
     private const val MAX_STREAM_DECOMPRESSED_BYTES = 4 * 1024 * 1024
     private const val MAX_RANGE_ENTRIES = 4096
+    private const val MAX_WIDTH_ENTRIES = 65536
+    private const val MAX_FORM_DEPTH = 8
+    private const val MAX_SAVED_STATES = 256
+    /** A glyph's width, in ems, when the font gives none. */
+    private const val GUESSED_WIDTH = 0.5f
+    /** Moving off the line by this much of the font size starts a new line. */
+    private const val LINE_GAP_EM = 0.6
+    /** Going back on the line by this much is a new line too (another column or cell). */
+    private const val BACK_GAP_EM = 2.0
+    /** A gap of this much between two glyphs is a space. */
+    private const val SPACE_GAP_EM = 0.15
+    private const val GUESSED_SPACE_GAP_EM = 0.3
 
     internal data class RawPdfObject(
         val id: Int,
@@ -39,39 +53,42 @@ object PdfTextExtractor {
     internal class CMap(
         val oneByte: Map<Int, String>,
         val twoByte: Map<Int, String>
+    )
+
+    /** How a font's codes turn into characters, and how far each one moves the pen. */
+    internal class PdfFont(
+        val cmap: CMap?,
+        /** Codes of two bytes: Type0 fonts, as Chromium (Skia) writes every font of a page. */
+        val twoByteCodes: Boolean,
+        /** Glyph widths in text space for a font size of 1. */
+        private val widths: Map<Int, Float>,
+        private val defaultWidth: Float,
+        /** False when the widths are a guess: then a short gap between two strings is no space. */
+        val measured: Boolean,
+        /** A Type0 font whose codes are the characters themselves (UCS-2 and UTF-16 CMaps). */
+        private val unicodeCodes: Boolean = false
     ) {
-        fun decodeHex(bytes: ByteArray): String {
-            if (bytes.isEmpty()) return ""
-            val sb = StringBuilder(bytes.size)
-            var i = 0
-            val preferTwo = twoByte.isNotEmpty()
-            while (i < bytes.size) {
-                if (preferTwo && i + 1 < bytes.size) {
-                    val code2 = ((bytes[i].toInt() and 0xFF) shl 8) or (bytes[i + 1].toInt() and 0xFF)
-                    val mapped2 = twoByte[code2]
-                    if (mapped2 != null) {
-                        sb.append(mapped2)
-                        i += 2
-                        continue
-                    }
+        fun width(code: Int): Float = widths[code] ?: defaultWidth
+
+        /** The characters of one code, empty when nothing tells which they are. */
+        fun text(code: Int, twoBytes: Boolean): String {
+            if (twoBytes) {
+                cmap?.twoByte?.get(code)?.let { return it }
+                // Without a map, an Identity-H code is a glyph number, not a character.
+                return if (unicodeCodes && code in 0x20..0xFFFF && code !in 0xD800..0xDFFF) {
+                    code.toChar().toString()
+                } else {
+                    ""
                 }
-                val code1 = bytes[i].toInt() and 0xFF
-                val mapped1 = oneByte[code1]
-                if (mapped1 != null) {
-                    sb.append(mapped1)
-                } else if (!preferTwo && code1 in 0x20..0xFF) {
-                    sb.append(winAnsiChar(code1))
-                } else if (preferTwo && i + 1 < bytes.size) {
-                    val code2 = ((bytes[i].toInt() and 0xFF) shl 8) or (bytes[i + 1].toInt() and 0xFF)
-                    if (code2 in 0x20..0xFFFF && code2 !in 0xD800..0xDFFF) {
-                        sb.append(code2.toChar())
-                    }
-                    i += 2
-                    continue
-                }
-                i++
             }
-            return sb.toString()
+            cmap?.oneByte?.get(code)?.let { return it }
+            // Some writers give a one-byte font's codes with four digits.
+            cmap?.twoByte?.get(code)?.let { return it }
+            return if (code >= 0x20 || code == 0x09) winAnsiChar(code).toString() else ""
+        }
+
+        companion object {
+            val UNKNOWN = PdfFont(null, false, emptyMap(), GUESSED_WIDTH, false)
         }
     }
 
@@ -85,7 +102,8 @@ object PdfTextExtractor {
         internal val objects: Map<Int, RawPdfObject>,
         internal val pages: List<PageEntry>
     ) {
-        internal val cmaps = HashMap<Int, CMap?>()
+        /** Each font read once, by its object number: pages share them. */
+        internal val fonts = HashMap<Int, PdfFont>()
         /** Each page's text once read: searching again does not inflate its streams again. */
         internal val texts = arrayOfNulls<String>(pages.size)
         val pageCount: Int
@@ -144,26 +162,16 @@ object PdfTextExtractor {
     }
 
     private fun extractParsedPageText(parsed: ParsedPdf, page: PageEntry): String {
-        val objects = parsed.objects
-        val bytes = parsed.bytes
         val contentIds = extractContentObjectIds(page.dict)
         if (contentIds.isEmpty()) return ""
-
-        val fontCmaps = extractFontCmaps(page.resources, parsed)
-        val combined = StringBuilder()
+        // A page's content streams are one stream cut in parts: one writer reads them all.
+        val writer = PageTextWriter(parsed)
         for (cid in contentIds) {
-            val obj = objects[cid] ?: continue
-            val streamBytes = readStreamBytes(obj, objects, bytes) ?: continue
-            val streamText = String(streamBytes, Charsets.ISO_8859_1)
-            val extracted = parseContentStream(streamText, fontCmaps)
-            if (extracted.isNotEmpty()) {
-                if (combined.isNotEmpty() && !combined.endsWith('\n')) {
-                    combined.append('\n')
-                }
-                combined.append(extracted)
-            }
+            val obj = parsed.objects[cid] ?: continue
+            val streamBytes = readStreamBytes(obj, parsed.objects, parsed.bytes) ?: continue
+            writer.run(String(streamBytes, Charsets.ISO_8859_1), page.resources, 0)
         }
-        return normalizeWhitespace(combined.toString())
+        return normalizeWhitespace(writer.text())
     }
 
     private fun parseIndirectObjects(raw: Latin1Text, bytes: ByteArray): MutableMap<Int, RawPdfObject> {
@@ -531,39 +539,158 @@ object PdfTextExtractor {
         return emptyList()
     }
 
-    private fun extractFontCmaps(resources: String, parsed: ParsedPdf): Map<String, CMap> {
+    private fun extractFonts(resources: String, parsed: ParsedPdf): Map<String, PdfFont> {
         val objects = parsed.objects
-        val bytes = parsed.bytes
         if (resources.isBlank()) return emptyMap()
-        val fontSection = run {
-            val refMatch = Regex("""/Font\s+(\d+)\s+\d+\s+R""").find(resources)
-            if (refMatch != null) {
-                val fid = refMatch.groupValues[1].toIntOrNull()
-                fid?.let { objects[it]?.header } ?: ""
-            } else {
-                val idx = resources.indexOf("/Font")
-                if (idx >= 0) extractInlineDict(resources, idx + "/Font".length) ?: "" else ""
-            }
-        }
+        val fontSection = resourceSection(resources, "/Font", objects)
         if (fontSection.isBlank()) return emptyMap()
 
-        val result = HashMap<String, CMap>()
+        val result = HashMap<String, PdfFont>()
         for (m in Regex("""/([A-Za-z0-9_+.\-]+)\s+(\d+)\s+\d+\s+R""").findAll(fontSection)) {
             val fontName = m.groupValues[1]
             val fontObjId = m.groupValues[2].toIntOrNull() ?: continue
-            // Pages share their fonts: each map is read once per document.
-            val cmap = (if (parsed.cmaps.containsKey(fontObjId)) parsed.cmaps[fontObjId] else run {
-                val fontDict = objects[fontObjId]?.header
-                val toUnicodeId = fontDict?.let {
-                    Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""").find(it)?.groupValues?.get(1)?.toIntOrNull()
-                }
-                val cmapBytes = toUnicodeId?.let { id -> objects[id]?.let { readStreamBytes(it, objects, bytes) } }
-                cmapBytes?.let { parseToUnicodeCMap(String(it, Charsets.ISO_8859_1)) }
-                    .also { parsed.cmaps[fontObjId] = it }
-            }) ?: continue
-            result[fontName] = cmap
+            // Pages share their fonts: each one is read once per document.
+            result[fontName] = parsed.fonts.getOrPut(fontObjId) {
+                objects[fontObjId]?.header?.let { loadFont(it, parsed) } ?: PdfFont.UNKNOWN
+            }
         }
         return result
+    }
+
+    /** A resource dictionary's sub-dictionary (`/Font`, `/XObject`), inline or by reference. */
+    private fun resourceSection(resources: String, key: String, objects: Map<Int, RawPdfObject>): String {
+        val refMatch = Regex(Regex.escape(key) + """\s+(\d+)\s+\d+\s+R""").find(resources)
+        if (refMatch != null) {
+            return refMatch.groupValues[1].toIntOrNull()?.let { objects[it]?.header } ?: ""
+        }
+        val keyMatch = Regex(Regex.escape(key) + """(?![A-Za-z0-9])""").find(resources) ?: return ""
+        return extractInlineDict(resources, keyMatch.range.last + 1) ?: ""
+    }
+
+    private fun extractXObjects(resources: String, objects: Map<Int, RawPdfObject>): Map<String, Int> {
+        if (resources.isBlank()) return emptyMap()
+        val section = resourceSection(resources, "/XObject", objects)
+        if (section.isBlank()) return emptyMap()
+        val result = HashMap<String, Int>()
+        for (m in Regex("""/([A-Za-z0-9_+.\-]+)\s+(\d+)\s+\d+\s+R""").findAll(section)) {
+            m.groupValues[2].toIntOrNull()?.let { result[m.groupValues[1]] = it }
+        }
+        return result
+    }
+
+    private fun loadFont(dict: String, parsed: ParsedPdf): PdfFont {
+        val objects = parsed.objects
+        val cmap = Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""").find(dict)?.groupValues?.get(1)?.toIntOrNull()
+            ?.let { objects[it] }
+            ?.let { readStreamBytes(it, objects, parsed.bytes) }
+            ?.let { parseToUnicodeCMap(String(it, Charsets.ISO_8859_1)) }
+        if (Regex("""/Subtype\s*/Type0\b""").containsMatchIn(dict)) {
+            val descendant = descendantFontDict(dict, objects)
+            val widths = descendant?.let { arrayValue(it, "/W", objects) }?.let { parseCidWidths(it) }
+            val defaultWidth = descendant?.let { numberAfter(it, "/DW") } ?: 1000f
+            val encoding = Regex("""/Encoding\s*/([A-Za-z0-9_.\-]+)""").find(dict)?.groupValues?.get(1) ?: ""
+            return PdfFont(
+                cmap,
+                twoByteCodes = true,
+                widths = widths ?: emptyMap(),
+                defaultWidth = if (descendant != null) defaultWidth / 1000f else GUESSED_WIDTH,
+                measured = descendant != null,
+                unicodeCodes = "UCS2" in encoding || "UTF16" in encoding
+            )
+        }
+        // Type3 widths are in glyph space, which the font matrix turns into text space.
+        val scale = if (Regex("""/Subtype\s*/Type3\b""").containsMatchIn(dict)) {
+            arrayValue(dict, "/FontMatrix", objects)?.let { parseNumbers(it).firstOrNull() }
+                ?.let { kotlin.math.abs(it) }?.takeIf { it > 0f } ?: 0.001f
+        } else {
+            0.001f
+        }
+        val firstChar = numberAfter(dict, "/FirstChar")?.toInt()
+        val widthList = arrayValue(dict, "/Widths", objects)?.let { parseNumbers(it) }
+        if (firstChar == null || widthList == null || firstChar !in 0..0xFFFF) {
+            return PdfFont(cmap, false, emptyMap(), GUESSED_WIDTH, false)
+        }
+        val widths = HashMap<Int, Float>(widthList.size * 2)
+        for ((i, w) in widthList.withIndex().take(256)) widths[firstChar + i] = w * scale
+        return PdfFont(cmap, false, widths, GUESSED_WIDTH, true)
+    }
+
+    /** A Type0 font's CIDFont dictionary, from its one-element `/DescendantFonts` array. */
+    private fun descendantFontDict(dict: String, objects: Map<Int, RawPdfObject>): String? {
+        val array = arrayValue(dict, "/DescendantFonts", objects) ?: return null
+        Regex("""(\d+)\s+\d+\s+R""").find(array)?.let { ref ->
+            return ref.groupValues[1].toIntOrNull()?.let { objects[it]?.header }
+        }
+        return array.takeIf { it.contains("<<") }
+    }
+
+    /** What is inside the array a key gives, written in place or as a reference to another object. */
+    private fun arrayValue(dict: String, key: String, objects: Map<Int, RawPdfObject>): String? {
+        val m = Regex(Regex.escape(key) + """(?![A-Za-z0-9])\s*(?:(\d+)\s+\d+\s+R|\[)""").find(dict) ?: return null
+        val (text, open) = if (m.groupValues[1].isNotEmpty()) {
+            val target = m.groupValues[1].toIntOrNull()?.let { objects[it]?.header } ?: return null
+            val at = target.indexOf('[')
+            if (at < 0) return null
+            target to at
+        } else {
+            dict to m.range.last
+        }
+        var depth = 0
+        var i = open
+        while (i < text.length) {
+            when (text[i]) {
+                '[' -> depth++
+                ']' -> if (--depth == 0) return text.substring(open + 1, i)
+                '(' -> {
+                    i = skipLiteralString(text, i, text.length)
+                    continue
+                }
+            }
+            i++
+        }
+        return null
+    }
+
+    private fun numberAfter(dict: String, key: String): Float? =
+        Regex(Regex.escape(key) + """\s+([-+]?(?:\d+\.?\d*|\.\d+))(?!\s+\d+\s+R)""").find(dict)
+            ?.groupValues?.get(1)?.toFloatOrNull()
+
+    private val NUMBER = Regex("""[-+]?(?:\d+\.?\d*|\.\d+)""")
+
+    private fun parseNumbers(text: String): List<Float> =
+        NUMBER.findAll(text).mapNotNull { it.value.toFloatOrNull() }.toList()
+
+    /**
+     * A CIDFont's `/W` widths, `c [w1 w2 ...]` and `first last w` entries, in text space
+     * for a font size of 1.
+     */
+    internal fun parseCidWidths(w: String): Map<Int, Float> {
+        val tokens = Regex("""\[([^\]]*)\]|[-+]?(?:\d+\.?\d*|\.\d+)""").findAll(w).toList()
+        val widths = HashMap<Int, Float>()
+        var t = 0
+        while (t < tokens.size && widths.size < MAX_WIDTH_ENTRIES) {
+            val first = tokens[t].value.toFloatOrNull()?.toInt()
+            if (first == null) {
+                t++
+                continue
+            }
+            val next = tokens.getOrNull(t + 1) ?: break
+            val list = next.groups[1]?.value
+            if (list != null) {
+                for ((i, v) in parseNumbers(list).withIndex()) {
+                    if (widths.size >= MAX_WIDTH_ENTRIES) break
+                    widths[first + i] = v / 1000f
+                }
+                t += 2
+            } else {
+                val last = next.value.toFloatOrNull()?.toInt() ?: break
+                val v = tokens.getOrNull(t + 2)?.value?.toFloatOrNull() ?: break
+                var c = first
+                while (c <= last && widths.size < MAX_WIDTH_ENTRIES) widths[c++] = v / 1000f
+                t += 3
+            }
+        }
+        return widths
     }
 
     private fun parseToUnicodeCMap(cmapText: String): CMap {
@@ -572,46 +699,53 @@ object PdfTextExtractor {
 
         val bfCharBlock = Regex("""beginbfchar\b(.*?)endbfchar""", RegexOption.DOT_MATCHES_ALL)
         for (block in bfCharBlock.findAll(cmapText)) {
-            val pairs = Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>""").findAll(block.groupValues[1])
+            val pairs = Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>""").findAll(block.groupValues[1])
             for (p in pairs) {
                 val srcHex = p.groupValues[1]
-                val dstHex = p.groupValues[2]
                 val code = srcHex.toIntOrNull(16) ?: continue
-                val unicode = decodeUtf16BeHex(dstHex)
+                val unicode = decodeUtf16BeHex(p.groupValues[2])
                 if (srcHex.length <= 2) oneByte[code] = unicode else twoByte[code] = unicode
             }
         }
 
+        // Read in order: `<a> <b> <dst>` and `<a> <b> [<d1> <d2> ...]`. Matching the two forms
+        // apart took the codes in an array for the start of another range.
+        val rangeTokens = Regex("""<([0-9A-Fa-f]*)>|\[([^\]]*)\]""")
         val bfRangeBlock = Regex("""beginbfrange\b(.*?)endbfrange""", RegexOption.DOT_MATCHES_ALL)
         for (block in bfRangeBlock.findAll(cmapText)) {
-            val body = block.groupValues[1]
-            val rangeArrayPattern = Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]*)\]""", RegexOption.DOT_MATCHES_ALL)
-            for (m in rangeArrayPattern.findAll(body)) {
-                val startHex = m.groupValues[1]
-                val endHex = m.groupValues[2]
-                val start = startHex.toIntOrNull(16) ?: continue
-                val end = endHex.toIntOrNull(16) ?: continue
-                val targetMap = if (startHex.length <= 2) oneByte else twoByte
-                val dsts = Regex("""<([0-9A-Fa-f]+)>""").findAll(m.groupValues[3]).toList()
-                val count = minOf(end - start + 1, dsts.size, MAX_RANGE_ENTRIES)
-                for (i in 0 until count) {
-                    targetMap[start + i] = decodeUtf16BeHex(dsts[i].groupValues[1])
+            val tokens = rangeTokens.findAll(block.groupValues[1]).toList()
+            var t = 0
+            while (t + 2 < tokens.size) {
+                val startHex = tokens[t].groups[1]?.value
+                val endHex = tokens[t + 1].groups[1]?.value
+                val start = startHex?.toIntOrNull(16)
+                val end = endHex?.toIntOrNull(16)
+                if (start == null || end == null) {
+                    t++
+                    continue
                 }
-            }
-            val rangeLinearPattern = Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>""")
-            for (m in rangeLinearPattern.findAll(body)) {
-                val startHex = m.groupValues[1]
-                val endHex = m.groupValues[2]
-                val dstStartHex = m.groupValues[3]
-                val start = startHex.toIntOrNull(16) ?: continue
-                val end = endHex.toIntOrNull(16) ?: continue
-                val dstStart = decodeUtf16BeHex(dstStartHex)
-                if (dstStart.isEmpty()) continue
+                val dst = tokens[t + 2]
+                t += 3
                 val targetMap = if (startHex.length <= 2) oneByte else twoByte
-                val baseCodePoint = dstStart.codePointAt(0)
                 val count = minOf(end - start + 1, MAX_RANGE_ENTRIES)
+                val list = dst.groups[2]?.value
+                if (list != null) {
+                    val dsts = Regex("""<([0-9A-Fa-f]*)>""").findAll(list).toList()
+                    for (i in 0 until minOf(count, dsts.size)) {
+                        targetMap[start + i] = decodeUtf16BeHex(dsts[i].groupValues[1])
+                    }
+                    continue
+                }
+                val dstStart = decodeUtf16BeHex(dst.groups[1]?.value ?: continue)
+                if (dstStart.isEmpty()) continue
+                // The last character counts up; the ones before it (a ligature's) stay.
+                val lastAt = dstStart.offsetByCodePoints(dstStart.length, -1)
+                val prefix = dstStart.substring(0, lastAt)
+                val base = dstStart.codePointAt(lastAt)
                 for (i in 0 until count) {
-                    targetMap[start + i] = String(Character.toChars(baseCodePoint + i))
+                    val cp = base + i
+                    if (!Character.isValidCodePoint(cp)) break
+                    targetMap[start + i] = prefix + String(Character.toChars(cp))
                 }
             }
         }
@@ -686,295 +820,441 @@ object PdfTextExtractor {
         data class Op(val value: String) : Token
     }
 
-    private fun parseContentStream(stream: String, fontCmaps: Map<String, CMap>): String {
-        val out = StringBuilder()
-        val stack = ArrayList<Token>(16)
-        var currentFont = ""
-        var inText = false
-        var blockHasText = false
-        var hasTm = false
-        var lastTmX = 0f
-        var lastTmY = 0f
+    /** The parts of the graphics state that place text: `q` keeps them and `Q` brings them back. */
+    private class GraphicsState(
+        var ctm: DoubleArray = IDENTITY,
+        var font: PdfFont = PdfFont.UNKNOWN,
+        var fontSize: Double = 0.0,
+        var charSpacing: Double = 0.0,
+        var wordSpacing: Double = 0.0,
+        var hScale: Double = 1.0,
+        var leading: Double = 0.0
+    ) {
+        fun copy() = GraphicsState(ctm, font, fontSize, charSpacing, wordSpacing, hScale, leading)
+    }
 
-        fun ensureSpace() {
-            if (out.isNotEmpty() && !out.last().isWhitespace()) {
-                out.append(' ')
-            }
+    /**
+     * Writes a page's text where its glyphs are: a space where the pen jumps forward, a new line
+     * where it moves off the line. Chromium (Skia) draws every word in its own text object and
+     * may move to each glyph on its own, so spaces and line ends cannot be told from the
+     * operators; they come from the glyph widths, the text matrix and the CTM.
+     */
+    private class PageTextWriter(private val parsed: ParsedPdf) {
+        private val out = StringBuilder()
+        private var gs = GraphicsState()
+        private val saved = ArrayList<GraphicsState>()
+        private var tm = IDENTITY
+        private var tlm = IDENTITY
+        /** Where the last glyph ended, in device space, and its size and direction there. */
+        private var hasLast = false
+        private var lastX = 0.0
+        private var lastY = 0.0
+        private var lastSize = 0.0
+        private var lastDirX = 1.0
+        private var lastDirY = 0.0
+        /** Where the last string started along its line, for fonts without widths. */
+        private var runStartAlong = 0.0
+        private var moved = false
+        private var breakPending = false
+        private val openForms = HashSet<Int>()
+
+        fun text(): String = out.toString()
+
+        private fun ensureSpace() {
+            if (out.isNotEmpty() && !out.last().isWhitespace()) out.append(' ')
         }
 
-        fun ensureNewline() {
+        private fun ensureNewline() {
             if (out.isNotEmpty() && out.last() != '\n') {
-                while (out.isNotEmpty() && out.last() == ' ') {
-                    out.setLength(out.length - 1)
-                }
+                while (out.isNotEmpty() && out.last() == ' ') out.setLength(out.length - 1)
                 out.append('\n')
             }
         }
 
-        fun decodeTokenStr(tok: Token.Str): String {
-            val b = tok.bytes
-            if (b.isEmpty()) return ""
-            if (b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte()) {
-                return String(b, 2, b.size - 2, Charsets.UTF_16BE)
-            }
-            val cmap = fontCmaps[currentFont]
-            if (cmap != null) {
-                return cmap.decodeHex(b)
-            }
-            val sb = StringBuilder(b.size)
-            for (byte in b) {
-                val code = byte.toInt() and 0xFF
-                if (code == 0) continue
-                if (code >= 0x20 || code == 0x09) {
-                    sb.append(winAnsiChar(code))
-                }
-            }
-            return sb.toString()
+        private fun moveLine(tx: Double, ty: Double) {
+            tlm = multiply(doubleArrayOf(1.0, 0.0, 0.0, 1.0, tx, ty), tlm)
+            tm = tlm
+            moved = true
         }
 
-        var i = 0
-        val n = stream.length
+        private fun nextLine() {
+            moveLine(0.0, -gs.leading)
+            // A line feed even when the leading was never set.
+            breakPending = true
+        }
 
-        fun skipWsAndComments() {
-            while (i < n) {
-                val c = stream[i]
-                if (c.isWhitespace()) {
-                    i++
-                } else if (c == '%') {
-                    while (i < n && stream[i] != '\n' && stream[i] != '\r') i++
+        private fun advance(tx: Double) {
+            tm = doubleArrayOf(tm[0], tm[1], tm[2], tm[3], tm[4] + tx * tm[0], tm[5] + tx * tm[1])
+        }
+
+        /** Decides from where this glyph starts whether a space or a line end goes before it. */
+        private fun place(x: Double, y: Double, size: Double, measured: Boolean) {
+            if (!hasLast || out.isEmpty()) {
+                breakPending = false
+                return
+            }
+            if (breakPending) {
+                breakPending = false
+                ensureNewline()
+                return
+            }
+            val dx = x - lastX
+            val dy = y - lastY
+            val along = dx * lastDirX + dy * lastDirY
+            val across = -dx * lastDirY + dy * lastDirX
+            val em = maxOf(lastSize, size).takeIf { it > 1e-6 } ?: 1.0
+            val small = minOf(lastSize, size).takeIf { it > 1e-6 } ?: em
+            when {
+                kotlin.math.abs(across) > LINE_GAP_EM * em || along < -BACK_GAP_EM * em -> ensureNewline()
+                along > (if (measured) SPACE_GAP_EM else GUESSED_SPACE_GAP_EM) * small -> ensureSpace()
+                // Widths guessed: a string moved to on purpose past where the last one began.
+                !measured && moved && along + (lastAlongEnd - runStartAlong) > 0.25 * small -> ensureSpace()
+            }
+        }
+
+        /** How far the last glyph's end is from the start of its string, along the line. */
+        private var lastAlongEnd = 0.0
+
+        private fun glyph(text: String, width: Float, spaceByte: Boolean, measured: Boolean, runStart: Boolean) {
+            val m = multiply(tm, gs.ctm)
+            val size = kotlin.math.abs(gs.fontSize) * kotlin.math.hypot(m[2], m[3])
+            if (text.isNotEmpty()) {
+                place(m[4], m[5], size, measured)
+                if (text.isBlank()) {
+                    ensureSpace()
                 } else {
-                    break
-                }
-            }
-        }
-
-        fun readLiteralStr(): Token.Str {
-            i++ // skip '('
-            val bos = ByteArrayOutputStream()
-            var depth = 1
-            while (i < n && depth > 0) {
-                val c = stream[i++]
-                when (c) {
-                    '\\' -> {
-                        if (i >= n) break
-                        val esc = stream[i++]
-                        when (esc) {
-                            'n' -> bos.write('\n'.code)
-                            'r' -> bos.write('\r'.code)
-                            't' -> bos.write('\t'.code)
-                            'b' -> bos.write('\b'.code)
-                            'f' -> bos.write(0x0C)
-                            '(', ')', '\\' -> bos.write(esc.code)
-                            '\r' -> if (i < n && stream[i] == '\n') i++
-                            '\n' -> Unit
-                            in '0'..'7' -> {
-                                var oct = esc - '0'
-                                for (k in 0..1) {
-                                    if (i < n && stream[i] in '0'..'7') {
-                                        oct = (oct shl 3) or (stream[i++] - '0')
-                                    } else {
-                                        break
-                                    }
-                                }
-                                bos.write(oct and 0xFF)
-                            }
-                            else -> bos.write(esc.code and 0xFF)
+                    for (c in text) {
+                        when {
+                            c == '\t' -> ensureSpace()
+                            c >= ' ' -> out.append(c)
                         }
                     }
-                    '(' -> {
-                        depth++
-                        bos.write('('.code)
-                    }
-                    ')' -> {
-                        depth--
-                        if (depth > 0) bos.write(')'.code)
-                    }
-                    else -> bos.write(c.code and 0xFF)
                 }
             }
-            return Token.Str(bos.toByteArray(), isHex = false)
+            if (runStart || text.isNotEmpty()) moved = false
+            val tx = (width * gs.fontSize + gs.charSpacing + if (spaceByte) gs.wordSpacing else 0.0) * gs.hScale
+            advance(tx)
+            val ex = tm[4] * gs.ctm[0] + tm[5] * gs.ctm[2] + gs.ctm[4]
+            val ey = tm[4] * gs.ctm[1] + tm[5] * gs.ctm[3] + gs.ctm[5]
+            val len = kotlin.math.hypot(m[0], m[1])
+            if (len > 1e-9) {
+                lastDirX = m[0] / len
+                lastDirY = m[1] / len
+            }
+            if (runStart) {
+                runStartAlong = m[4] * lastDirX + m[5] * lastDirY
+            }
+            lastAlongEnd = ex * lastDirX + ey * lastDirY
+            lastX = ex
+            lastY = ey
+            lastSize = size
+            if (text.isNotEmpty()) hasLast = true
         }
 
-        fun readHexStr(): Token.Str {
-            i++ // skip '<'
-            val hex = StringBuilder()
-            while (i < n && stream[i] != '>') {
-                val c = stream[i++]
-                if (c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F') {
-                    hex.append(c)
+        private fun show(tok: Token.Str) {
+            val font = gs.font
+            val b = tok.bytes
+            if (b.isEmpty()) return
+            if (b.size >= 2 && b[0] == 0xFE.toByte() && b[1] == 0xFF.toByte() &&
+                font.cmap?.twoByte?.containsKey(0xFEFF) != true
+            ) {
+                val s = String(b, 2, b.size - 2, Charsets.UTF_16BE)
+                for ((k, c) in s.withIndex()) glyph(c.toString(), GUESSED_WIDTH, c == ' ', false, k == 0)
+                return
+            }
+            var i = 0
+            var first = true
+            while (i < b.size) {
+                val two = font.twoByteCodes && i + 1 < b.size
+                val code = if (two) {
+                    ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
+                } else {
+                    b[i].toInt() and 0xFF
+                }
+                i += if (two) 2 else 1
+                glyph(font.text(code, two), font.width(code), !two && code == 0x20, font.measured, first)
+                first = false
+            }
+        }
+
+        private fun drawForm(id: Int, resources: String, depth: Int) {
+            if (depth >= MAX_FORM_DEPTH || !openForms.add(id)) return
+            try {
+                val obj = parsed.objects[id] ?: return
+                if (!Regex("""/Subtype\s*/Form\b""").containsMatchIn(obj.header)) return
+                val data = readStreamBytes(obj, parsed.objects, parsed.bytes) ?: return
+                val formResources = resolveResourcesDict(obj.header, resources, parsed.objects)
+                val keepGs = gs.copy()
+                val keepSaved = saved.size
+                val keepTm = tm
+                val keepTlm = tlm
+                arrayValue(obj.header, "/Matrix", parsed.objects)?.let { parseNumbers(it) }
+                    ?.takeIf { it.size == 6 }
+                    ?.let { m -> gs.ctm = multiply(DoubleArray(6) { m[it].toDouble() }, gs.ctm) }
+                run(String(data, Charsets.ISO_8859_1), formResources, depth + 1)
+                gs = keepGs
+                while (saved.size > keepSaved) saved.removeAt(saved.size - 1)
+                tm = keepTm
+                tlm = keepTlm
+            } finally {
+                openForms.remove(id)
+            }
+        }
+
+        fun run(stream: String, resources: String, depth: Int) {
+            val fonts = extractFonts(resources, parsed)
+            var xobjects: Map<String, Int>? = null
+            val stack = ArrayList<Token>(16)
+            var i = 0
+            val n = stream.length
+
+            fun num(fromTop: Int): Double? = (stack.getOrNull(stack.size - fromTop) as? Token.Num)?.value?.toDouble()
+
+            fun numbers(count: Int): DoubleArray? {
+                if (stack.size < count) return null
+                return DoubleArray(count) { k ->
+                    (stack[stack.size - count + k] as? Token.Num)?.value?.toDouble() ?: return null
                 }
             }
-            if (i < n && stream[i] == '>') i++
-            if (hex.length % 2 == 1) hex.append('0')
-            val bytes = ByteArray(hex.length / 2) { idx ->
-                hex.substring(idx * 2, idx * 2 + 2).toInt(16).toByte()
-            }
-            return Token.Str(bytes, isHex = true)
-        }
 
-        fun readArray(): Token.Arr {
-            i++ // skip '['
-            val items = ArrayList<Token>()
+            fun skipWsAndComments() {
+                while (i < n) {
+                    val c = stream[i]
+                    if (c.isWhitespace()) {
+                        i++
+                    } else if (c == '%') {
+                        while (i < n && stream[i] != '\n' && stream[i] != '\r') i++
+                    } else {
+                        break
+                    }
+                }
+            }
+
+            fun readLiteralStr(): Token.Str {
+                i++ // skip '('
+                val bos = ByteArrayOutputStream()
+                var level = 1
+                while (i < n && level > 0) {
+                    val c = stream[i++]
+                    when (c) {
+                        '\\' -> {
+                            if (i >= n) break
+                            val esc = stream[i++]
+                            when (esc) {
+                                'n' -> bos.write('\n'.code)
+                                'r' -> bos.write('\r'.code)
+                                't' -> bos.write('\t'.code)
+                                'b' -> bos.write('\b'.code)
+                                'f' -> bos.write(0x0C)
+                                '(', ')', '\\' -> bos.write(esc.code)
+                                '\r' -> if (i < n && stream[i] == '\n') i++
+                                '\n' -> Unit
+                                in '0'..'7' -> {
+                                    var oct = esc - '0'
+                                    for (k in 0..1) {
+                                        if (i < n && stream[i] in '0'..'7') {
+                                            oct = (oct shl 3) or (stream[i++] - '0')
+                                        } else {
+                                            break
+                                        }
+                                    }
+                                    bos.write(oct and 0xFF)
+                                }
+                                else -> bos.write(esc.code and 0xFF)
+                            }
+                        }
+                        '(' -> {
+                            level++
+                            bos.write('('.code)
+                        }
+                        ')' -> {
+                            level--
+                            if (level > 0) bos.write(')'.code)
+                        }
+                        else -> bos.write(c.code and 0xFF)
+                    }
+                }
+                return Token.Str(bos.toByteArray(), isHex = false)
+            }
+
+            fun readHexStr(): Token.Str {
+                i++ // skip '<'
+                val hex = StringBuilder()
+                while (i < n && stream[i] != '>') {
+                    val c = stream[i++]
+                    if (c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F') hex.append(c)
+                }
+                if (i < n && stream[i] == '>') i++
+                if (hex.length % 2 == 1) hex.append('0')
+                val bytes = ByteArray(hex.length / 2) { idx ->
+                    hex.substring(idx * 2, idx * 2 + 2).toInt(16).toByte()
+                }
+                return Token.Str(bytes, isHex = true)
+            }
+
+            fun readArray(): Token.Arr {
+                i++ // skip '['
+                val items = ArrayList<Token>()
+                while (i < n) {
+                    skipWsAndComments()
+                    if (i >= n) break
+                    val c = stream[i]
+                    if (c == ']') {
+                        i++
+                        break
+                    }
+                    when {
+                        c == '(' -> items.add(readLiteralStr())
+                        c == '<' && i + 1 < n && stream[i + 1] != '<' -> items.add(readHexStr())
+                        else -> {
+                            val start = i
+                            while (i < n && !stream[i].isWhitespace() && stream[i] !in "[]()<>/{}%") i++
+                            if (i == start) {
+                                i++
+                            } else {
+                                stream.substring(start, i).toFloatOrNull()?.let { items.add(Token.Num(it)) }
+                            }
+                        }
+                    }
+                }
+                return Token.Arr(items)
+            }
+
+            /** Inline image data, `ID ... EI`, is binary: nothing in it is an operator. */
+            fun skipInlineImage() {
+                if (i < n) i++
+                while (i + 1 < n) {
+                    if (stream[i] == 'E' && stream[i + 1] == 'I' && stream[i - 1].isWhitespace() &&
+                        (i + 2 >= n || stream[i + 2].isWhitespace())
+                    ) {
+                        i += 2
+                        return
+                    }
+                    i++
+                }
+                i = n
+            }
+
             while (i < n) {
                 skipWsAndComments()
                 if (i >= n) break
                 val c = stream[i]
-                if (c == ']') {
-                    i++
-                    break
-                }
                 when {
-                    c == '(' -> items.add(readLiteralStr())
-                    c == '<' && i + 1 < n && stream[i + 1] != '<' -> items.add(readHexStr())
-                    else -> {
+                    c == '(' -> stack.add(readLiteralStr())
+                    c == '<' -> {
+                        if (i + 1 < n && stream[i + 1] == '<') {
+                            i += 2
+                            var level = 1
+                            while (i + 1 < n && level > 0) {
+                                if (stream[i] == '<' && stream[i + 1] == '<') {
+                                    level++
+                                    i += 2
+                                } else if (stream[i] == '>' && stream[i + 1] == '>') {
+                                    level--
+                                    i += 2
+                                } else {
+                                    i++
+                                }
+                            }
+                        } else {
+                            stack.add(readHexStr())
+                        }
+                    }
+                    c == '[' -> stack.add(readArray())
+                    c == '/' -> {
+                        i++
                         val start = i
                         while (i < n && !stream[i].isWhitespace() && stream[i] !in "[]()<>/{}%") i++
+                        stack.add(Token.Name(stream.substring(start, i)))
+                    }
+                    c == '\'' || c == '"' -> {
+                        i++
+                        if (c == '"') {
+                            num(3)?.let { gs.wordSpacing = it }
+                            num(2)?.let { gs.charSpacing = it }
+                        }
+                        nextLine()
+                        (stack.lastOrNull() as? Token.Str)?.let { show(it) }
+                        stack.clear()
+                    }
+                    else -> {
+                        val start = i
+                        while (i < n && !stream[i].isWhitespace() && stream[i] !in "[]()<>/{}%'\"") i++
                         if (i == start) {
                             i++
-                        } else {
-                            stream.substring(start, i).toFloatOrNull()?.let { items.add(Token.Num(it)) }
+                            continue
                         }
-                    }
-                }
-            }
-            return Token.Arr(items)
-        }
-
-        while (i < n) {
-            skipWsAndComments()
-            if (i >= n) break
-            val c = stream[i]
-            when {
-                c == '(' -> stack.add(readLiteralStr())
-                c == '<' -> {
-                    if (i + 1 < n && stream[i + 1] == '<') {
-                        i += 2
-                        var depth = 1
-                        while (i + 1 < n && depth > 0) {
-                            if (stream[i] == '<' && stream[i + 1] == '<') { depth++; i += 2 }
-                            else if (stream[i] == '>' && stream[i + 1] == '>') { depth--; i += 2 }
-                            else i++
+                        val word = stream.substring(start, i)
+                        val value = word.toFloatOrNull()
+                        if (value != null) {
+                            stack.add(Token.Num(value))
+                            continue
                         }
-                    } else {
-                        stack.add(readHexStr())
-                    }
-                }
-                c == '[' -> stack.add(readArray())
-                c == '/' -> {
-                    i++
-                    val start = i
-                    while (i < n && !stream[i].isWhitespace() && stream[i] !in "[]()<>/{}%") i++
-                    stack.add(Token.Name(stream.substring(start, i)))
-                }
-                c == '\'' || c == '"' -> {
-                    i++
-                    val op = c.toString()
-                    if (inText) {
-                        val strTok = stack.lastOrNull() as? Token.Str
-                        if (strTok != null) {
-                            if (blockHasText) ensureNewline()
-                            val decoded = decodeTokenStr(strTok)
-                            if (decoded.isNotEmpty()) {
-                                out.append(decoded)
-                                blockHasText = true
+                        when (word) {
+                            "q" -> if (saved.size < MAX_SAVED_STATES) saved.add(gs.copy())
+                            "Q" -> if (saved.isNotEmpty()) gs = saved.removeAt(saved.size - 1)
+                            "cm" -> numbers(6)?.let { gs.ctm = multiply(it, gs.ctm) }
+                            "BT" -> {
+                                tm = IDENTITY
+                                tlm = IDENTITY
                             }
-                        }
-                    }
-                    stack.clear()
-                    if (op == "\"") hasTm = false
-                }
-                else -> {
-                    val start = i
-                    while (i < n && !stream[i].isWhitespace() && stream[i] !in "[]()<>/{}%'\"") i++
-                    if (i == start) {
-                        i++
-                        continue
-                    }
-                    val word = stream.substring(start, i)
-                    val num = word.toFloatOrNull()
-                    if (num != null) {
-                        stack.add(Token.Num(num))
-                        continue
-                    }
-                    when (word) {
-                        "BT" -> {
-                            inText = true
-                            blockHasText = false
-                            hasTm = false
-                        }
-                        "ET" -> {
-                            if (blockHasText) ensureNewline()
-                            inText = false
-                            blockHasText = false
-                            hasTm = false
-                        }
-                        "Tf" -> {
-                            if (stack.size >= 2) {
-                                val nameTok = stack[stack.size - 2] as? Token.Name
-                                if (nameTok != null) currentFont = nameTok.value
-                            }
-                        }
-                        "Td", "TD" -> if (inText && stack.size >= 2) {
-                            val tx = (stack[stack.size - 2] as? Token.Num)?.value ?: 0f
-                            val ty = (stack[stack.size - 1] as? Token.Num)?.value ?: 0f
-                            if (kotlin.math.abs(ty) > 0.5f && blockHasText) {
-                                ensureNewline()
-                            } else if (kotlin.math.abs(tx) > 0.5f && blockHasText) {
-                                ensureSpace()
-                            }
-                        }
-                        "Tm" -> if (inText && stack.size >= 6) {
-                            val e = (stack[stack.size - 2] as? Token.Num)?.value ?: 0f
-                            val f = (stack[stack.size - 1] as? Token.Num)?.value ?: 0f
-                            if (hasTm) {
-                                if (kotlin.math.abs(f - lastTmY) > 1.0f && blockHasText) {
-                                    ensureNewline()
-                                } else if (e - lastTmX > 2.0f && blockHasText) {
-                                    ensureSpace()
+                            "Tf" -> {
+                                (stack.getOrNull(stack.size - 2) as? Token.Name)?.let {
+                                    gs.font = fonts[it.value] ?: PdfFont.UNKNOWN
                                 }
+                                num(1)?.let { gs.fontSize = it }
                             }
-                            lastTmX = e
-                            lastTmY = f
-                            hasTm = true
-                        }
-                        "T*" -> if (inText && blockHasText) {
-                            ensureNewline()
-                        }
-                        "Tj" -> if (inText) {
-                            val strTok = stack.lastOrNull() as? Token.Str
-                            if (strTok != null) {
-                                val decoded = decodeTokenStr(strTok)
-                                if (decoded.isNotEmpty()) {
-                                    out.append(decoded)
-                                    blockHasText = true
-                                }
+                            "Tc" -> num(1)?.let { gs.charSpacing = it }
+                            "Tw" -> num(1)?.let { gs.wordSpacing = it }
+                            "Tz" -> num(1)?.let { gs.hScale = it / 100.0 }
+                            "TL" -> num(1)?.let { gs.leading = it }
+                            "Td", "TD" -> numbers(2)?.let {
+                                if (word == "TD") gs.leading = -it[1]
+                                moveLine(it[0], it[1])
                             }
-                        }
-                        "TJ" -> if (inText) {
-                            val arrTok = stack.lastOrNull() as? Token.Arr
-                            if (arrTok != null) {
-                                for (item in arrTok.items) {
+                            "Tm" -> numbers(6)?.let {
+                                tlm = it
+                                tm = it
+                                moved = true
+                            }
+                            "T*" -> nextLine()
+                            "Tj" -> (stack.lastOrNull() as? Token.Str)?.let { show(it) }
+                            "TJ" -> (stack.lastOrNull() as? Token.Arr)?.let { arr ->
+                                for (item in arr.items) {
                                     when (item) {
-                                        is Token.Num -> if (item.value < -120f) ensureSpace()
-                                        is Token.Str -> {
-                                            val decoded = decodeTokenStr(item)
-                                            if (decoded.isNotEmpty()) {
-                                                out.append(decoded)
-                                                blockHasText = true
-                                            }
+                                        is Token.Num -> {
+                                            if (item.value < -120f) ensureSpace()
+                                            advance(-item.value / 1000.0 * gs.fontSize * gs.hScale)
                                         }
+                                        is Token.Str -> show(item)
                                         else -> Unit
                                     }
                                 }
                             }
+                            "Do" -> (stack.lastOrNull() as? Token.Name)?.let { name ->
+                                val map = xobjects ?: extractXObjects(resources, parsed.objects).also { xobjects = it }
+                                map[name.value]?.let { drawForm(it, resources, depth) }
+                            }
+                            "ID" -> skipInlineImage()
                         }
+                        stack.clear()
                     }
-                    stack.clear()
                 }
             }
         }
-        return out.toString()
     }
+
+    private val IDENTITY = doubleArrayOf(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+    /** `a` then `b`, as PDF writes matrices: a point is a row vector on the left. */
+    private fun multiply(a: DoubleArray, b: DoubleArray): DoubleArray = doubleArrayOf(
+        a[0] * b[0] + a[1] * b[2],
+        a[0] * b[1] + a[1] * b[3],
+        a[2] * b[0] + a[3] * b[2],
+        a[2] * b[1] + a[3] * b[3],
+        a[4] * b[0] + a[5] * b[2] + b[4],
+        a[4] * b[1] + a[5] * b[3] + b[5]
+    )
 
     private fun normalizeWhitespace(text: String): String {
         val lines = text.lines().map { it.trimEnd() }

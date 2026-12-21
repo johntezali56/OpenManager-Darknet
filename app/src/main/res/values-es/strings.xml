@@ -1023,6 +1023,8 @@
     <string name="settings_single_panel_summary">Cada panel ocupa toda la pantalla; desliza de lado sobre la lista para pasar al otro. Selecciona archivos tocando o deslizando sobre su icono.</string>
     <string name="settings_panel_resize_handle_title">Tirador para redimensionar paneles</string>
     <string name="settings_panel_resize_handle_summary">Un tirador sobre la barra inferior, entre los paneles: arrástralo de lado para ensanchar un panel, hasta el borde para ocultar el otro; tócalo para volver a mitades iguales.</string>
+    <string name="settings_active_panel_line_title">Línea bajo el panel activo</string>
+    <string name="settings_active_panel_line_summary">Una línea del color del tema en el borde inferior del panel activo, para ver de un vistazo sobre qué panel actúa la barra inferior.</string>
     <string name="om_panel_resize_handle">Redimensionar paneles</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Estándar MT (Predeterminado)</item>
@@ -3889,6 +3891,27 @@
     <string name="om_compare_dex_identical_format">Las mismas %1$d clases, sin cambios.</string>
     <string name="om_compare_dex_hint">Toca una clase para ver sus cambios; mantén pulsado para copiar su nombre.</string>
     <string name="om_compare_class_copied_format">Copiado %1$s</string>
+    <string name="om_compare_block_hint">Toca un cambio para copiarlo al otro lado, editarlo o borrarlo. Izquierda: %1$s · Derecha: %2$s</string>
+    <string name="om_compare_not_utf8">No es texto UTF-8: los cambios solo se pueden copiar.</string>
+    <string name="om_compare_side_read_only_format">%1$s es de solo lectura: sus líneas solo se pueden copiar.</string>
+    <string name="om_compare_block_title_format">Cambio %1$d de %2$d</string>
+    <string name="om_compare_block_to_right">Copiar izquierda → derecha</string>
+    <string name="om_compare_block_to_left">Copiar derecha → izquierda</string>
+    <string name="om_compare_block_delete_left">Borrar las líneas de la izquierda</string>
+    <string name="om_compare_block_delete_right">Borrar las líneas de la derecha</string>
+    <string name="om_compare_block_edit_left">Editar las líneas de la izquierda…</string>
+    <string name="om_compare_block_edit_right">Editar las líneas de la derecha…</string>
+    <string name="om_compare_block_copy_left">Copiar las líneas de la izquierda</string>
+    <string name="om_compare_block_copy_right">Copiar las líneas de la derecha</string>
+    <string name="om_compare_edit_title_format">Editar líneas en %1$s</string>
+    <string name="om_compare_save">Guardar</string>
+    <string name="om_compare_undo">Deshacer</string>
+    <string name="om_compare_saved_format">Guardado %1$s</string>
+    <string name="om_compare_save_failed_format">No se pudo guardar %1$s</string>
+    <string name="om_compare_unsaved_title">¿Guardar los cambios?</string>
+    <string name="om_compare_unsaved_message">Los cambios en los archivos comparados aún no se han guardado.</string>
+    <string name="om_compare_discard">Descartar</string>
+    <string name="om_html_theme_original">Original (colores de la página)</string>
     <string name="om_translation_menu">Modo traducción</string>
     <string name="om_translation_title">Modo traducción</string>
     <string name="om_translation_reference">Archivo del idioma original…</string>

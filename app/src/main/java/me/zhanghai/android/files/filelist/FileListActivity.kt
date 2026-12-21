@@ -21,7 +21,6 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings as AndroidSettings
-import android.text.format.Formatter
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.view.View
@@ -59,6 +58,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.zhanghai.android.files.file.formatBinaryFileSize
+import me.zhanghai.android.files.file.formatSelectionSize
 import me.zhanghai.android.files.provider.common.createDirectories
 import me.zhanghai.android.files.provider.common.exists
 import me.zhanghai.android.files.provider.common.isDirectory
@@ -103,6 +104,7 @@ import me.zhanghai.android.files.util.isMounted
 import me.zhanghai.android.files.util.createIntent
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.putArgs
+import me.zhanghai.android.files.util.setOnEditorConfirmActionListener
 import me.zhanghai.android.files.util.showToast
 import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.viewer.text.TextEditorActivity
@@ -1043,6 +1045,8 @@ class FileListActivity : AppActivity() {
                     "create_choice" -> showCreateDialog()
                     "duplicate_finder" -> showDuplicateFinderDialog()
                     "jump_to_path" -> showJumpToPathDialog()
+                    "active_panel_line_on", "active_panel_line_off" ->
+                        Settings.ACTIVE_PANEL_LINE.putValue(action.endsWith("_on"))
                     "icon_style_0", "icon_style_1", "icon_style_2", "icon_style_3", "icon_style_4", "icon_style_5", "icon_style_6" ->
                         Settings.FILE_ICON_STYLE.putValue(action.takeLast(1))
                     "ui_style_0", "ui_style_1", "ui_style_2", "ui_style_3", "ui_style_4" ->
@@ -1823,11 +1827,11 @@ class FileListActivity : AppActivity() {
                 val avail = stat.availableBytes.coerceIn(0L, total)
                 val used = (total - avail).coerceAtLeast(0L)
                 val percent = ((used * 100L) / total).toInt().coerceIn(0, 100)
-                val usedStr = Formatter.formatFileSize(this, used)
-                val availStr = Formatter.formatFileSize(this, avail)
+                val usedStr = formatBinaryFileSize(used)
+                val availStr = formatBinaryFileSize(avail)
                 return StorageSpaceStats(
                     percent = percent,
-                    formattedText = "$usedStr usado, $availStr disponible ($percent%)",
+                    formattedText = getString(R.string.om_storage_used_avail_format, usedStr, availStr, percent),
                     resolvedLinuxPath = cleanPath
                 )
             } catch (_: Throwable) {
@@ -2154,8 +2158,8 @@ class FileListActivity : AppActivity() {
                 val rootAvail = rootStat.availableBytes
                 val rootUsed = rootTotal - rootAvail
                 val rootPercent = if (rootTotal > 0) ((rootUsed * 100) / rootTotal).toInt() else 100
-                val rootUsedStr = Formatter.formatFileSize(this@FileListActivity, rootUsed)
-                val rootAvailStr = Formatter.formatFileSize(this@FileListActivity, rootAvail)
+                val rootUsedStr = formatBinaryFileSize(rootUsed)
+                val rootAvailStr = formatBinaryFileSize(rootAvail)
                 rootPercent to getString(R.string.om_storage_used_avail_format, rootUsedStr, rootAvailStr, rootPercent)
             } catch (e: Exception) {
                 100 to getString(R.string.om_nav_root_subtitle)
@@ -2167,8 +2171,8 @@ class FileListActivity : AppActivity() {
                 val emulatedAvail = emulatedStat.availableBytes
                 val emulatedUsed = emulatedTotal - emulatedAvail
                 val emulatedPercent = if (emulatedTotal > 0) ((emulatedUsed * 100) / emulatedTotal).toInt() else 80
-                val emulatedUsedStr = Formatter.formatFileSize(this@FileListActivity, emulatedUsed)
-                val emulatedAvailStr = Formatter.formatFileSize(this@FileListActivity, emulatedAvail)
+                val emulatedUsedStr = formatBinaryFileSize(emulatedUsed)
+                val emulatedAvailStr = formatBinaryFileSize(emulatedAvail)
                 emulatedPercent to getString(R.string.om_storage_used_avail_format, emulatedUsedStr, emulatedAvailStr, emulatedPercent)
             } catch (e: Exception) {
                 80 to "/storage/emulated/0"
@@ -2666,16 +2670,7 @@ class FileListActivity : AppActivity() {
      * Total size of the selected files, as the bar shows it next to "Selected: N / M". Folders are
      * counted, not walked (that can take minutes on a big tree): "12 MB + 2 folders".
      */
-    private fun selectionSizeText(): String {
-        var bytes = 0L
-        var folders = 0
-        for (file in activeFragment.selectedFiles) {
-            val attributes = file.attributes
-            if (attributes.isDirectory) folders++ else bytes += attributes.size().coerceAtLeast(0)
-        }
-        val size = Formatter.formatFileSize(this, bytes)
-        return if (folders == 0) size else resources.getQuantityString(R.plurals.om_selected_size_folders, folders, size, folders)
-    }
+    private fun selectionSizeText(): String = formatSelectionSize(this, activeFragment.selectedFiles)
 
     private fun updateBottomBarMargin() {
         val bottomBar = findViewById<View>(R.id.bottomBar) ?: return
@@ -2934,6 +2929,7 @@ class FileListActivity : AppActivity() {
                 if (!single && Settings.PANEL_RESIZE_HANDLE.valueCompat) View.VISIBLE else View.GONE
             positionResizeHandle()
         }
+        syncActivePanelLine()
     }
 
     private val isPanelsRtl: Boolean
@@ -3232,6 +3228,7 @@ class FileListActivity : AppActivity() {
             applyPanelLayout()
             keepActivePanelShown()
         }
+        Settings.ACTIVE_PANEL_LINE.observe(this) { syncActivePanelLine() }
     }
 
     /** The back arrow keeps the theme's icon color in every icon style (3.0.3: it was amber in 3D). */
@@ -3476,6 +3473,47 @@ class FileListActivity : AppActivity() {
             containerA.setBackgroundColor(inactive)
             containerB.setBackgroundColor(active)
         }
+        activePanelLineColor = palette.accentColor
+        syncActivePanelLine()
+    }
+
+    /** The theme color the active panel line is drawn in, as the panel colors last took it. */
+    private var activePanelLineColor: Int? = null
+    /** The panel the line is drawn under (-1 for none) and its color, so nothing is redrawn for nothing. */
+    private var activePanelLineShownOn = -1
+    private var activePanelLineShownColor = 0
+
+    /**
+     * The line in the theme color along the bottom of the active panel (Settings, issue #21): with
+     * both panels on screen it tells at a glance which one the bottom bar works on. Called on every
+     * touch of a panel, so it only changes the panels' foreground when the line moves.
+     */
+    private fun syncActivePanelLine() {
+        if (!this::containerA.isInitialized || !this::containerB.isInitialized) return
+        val panel = if (Settings.ACTIVE_PANEL_LINE.valueCompat && containerA.isVisible && containerB.isVisible) {
+            activePanelIndex
+        } else {
+            -1
+        }
+        val color = if (panel < 0) {
+            0
+        } else {
+            activePanelLineColor ?: OpenManagerPalette.from(this).accentColor.also { activePanelLineColor = it }
+        }
+        if (panel == activePanelLineShownOn && color == activePanelLineShownColor) return
+        activePanelLineShownOn = panel
+        activePanelLineShownColor = color
+        val line = if (panel < 0) {
+            null
+        } else {
+            android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(color))).apply {
+                setLayerGravity(0, android.view.Gravity.BOTTOM or android.view.Gravity.FILL_HORIZONTAL)
+                setLayerHeight(0, (3 * resources.displayMetrics.density).toInt().coerceAtLeast(2))
+            }
+        }
+        containerA.foreground = if (panel == 0) line else null
+        containerB.foreground = if (panel == 1) line else null
+        android.util.Log.i("OMPanels", if (panel < 0) "Active panel line off" else "Active panel line under panel ${panel + 1}")
     }
 
     /** CustomBackground.version shown last; -1 before the first look. */
@@ -3529,8 +3567,8 @@ class FileListActivity : AppActivity() {
             lifecycleScope.launch(Dispatchers.IO) {
                 val res = try {
                     val stat = StatFs(android.os.Environment.getExternalStorageDirectory().path)
-                    val available = Formatter.formatShortFileSize(this@FileListActivity, stat.availableBytes).replace(" ", "")
-                    val total = Formatter.formatShortFileSize(this@FileListActivity, stat.totalBytes).replace(" ", "")
+                    val available = formatBinaryFileSize(stat.availableBytes, short = true).replace(" ", "")
+                    val total = formatBinaryFileSize(stat.totalBytes, short = true).replace(" ", "")
                     getString(R.string.om_stats_disk, available, total)
                 } catch (_: Exception) {
                     cachedDiskStats
@@ -3651,6 +3689,7 @@ class FileListActivity : AppActivity() {
             setText(currentDisplayPath)
             setSingleLine(true)
             selectAll()
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             setTextColor(palette.textPrimary)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
             supportBackgroundTintList = android.content.res.ColorStateList.valueOf(palette.accentColor)
@@ -3828,6 +3867,12 @@ class FileListActivity : AppActivity() {
                 }
             }
             .create()
+        // A name without "/" is looked for in the current folder (PathNavigator), so a folder here
+        // is one word and Enter away (#21).
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        editText.setOnEditorConfirmActionListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.performClick()
+        }
 
         dialog.setOnShowListener {
             editText.requestFocus()
@@ -4254,6 +4299,7 @@ class FileListActivity : AppActivity() {
         val nameInput = EditText(this).apply {
             setSingleLine()
             hint = getString(R.string.om_search_filename_hint)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val historyButton = ImageButton(this).apply {
@@ -4349,6 +4395,11 @@ class FileListActivity : AppActivity() {
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.reset) { _, _ -> activeFragment.stopSearching() }
             .create()
+        // The keyboard comes up with the dialog, to type the name at once (#21).
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        nameInput.setOnEditorConfirmActionListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)?.performClick()
+        }
         dialog.setOnShowListener {
             nameInput.requestFocus()
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -4595,6 +4646,32 @@ class FileListActivity : AppActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_ACTIVE_PANEL, activePanelIndex)
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (startQuickFilterFromKey(event)) return true
+        return super.onKeyDown(keyCode, event)
+    }
+
+    /**
+     * A character typed on a keyboard over the file list opens the quick filter of the active panel
+     * with it, and "/" opens it empty: the folder is searched as it is typed, with no tap and no
+     * leading slash (#21). Keys with Ctrl or Meta stay shortcuts.
+     */
+    private fun startQuickFilterFromKey(event: KeyEvent): Boolean {
+        if (event.repeatCount != 0 || event.isCtrlPressed || event.isMetaPressed) return false
+        val char = event.unicodeChar
+        if (char == 0 || char and android.view.KeyCharacterMap.COMBINING_ACCENT != 0) return false
+        if (Character.isISOControl(char) || Character.isWhitespace(char)) return false
+        if (!::fragmentA.isInitialized || !::fragmentB.isInitialized || !activeFragment.isAdded) return false
+        if (currentFocus is EditText || drawerLayout.isDrawerOpen(GravityCompat.START)) return false
+        openQuickFilter()
+        if (char != '/'.code) {
+            etQuickFilter.append(String(Character.toChars(char)))
+            etQuickFilter.setSelection(etQuickFilter.text?.length ?: 0)
+        }
+        android.util.Log.i("OMQuickFilter", "Opened by a typed key")
+        return true
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent): Boolean {

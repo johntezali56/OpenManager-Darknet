@@ -311,7 +311,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
             val sizeBytes = file.attributes.fileSize
             val (_, tvSize) = addRow(
                 getString(R.string.file_properties_basic_size),
-                "${sizeBytes.formatHumanReadable(context)} (${sizeBytes.value} B)"
+                sizeBytes.formatHumanReadableWithBytes(context)
             )
             tvSizeOrContents = tvSize
         }
@@ -327,8 +327,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                     tvFormat.setTextColor(Color.parseColor("#81C784"))
                     tvDetails.text = report.details ?: getString(R.string.om_prop_low_level_partition)
                     if (report.sizeBytes > 0 && file.attributes.fileSize.value == 0L) {
-                        val humanSize = report.sizeBytes.asFileSize().formatHumanReadable(context)
-                        tvSizeOrContents.text = "$humanSize (${report.sizeBytes} B)"
+                        tvSizeOrContents.text = report.sizeBytes.asFileSize().formatHumanReadableWithBytes(context)
                     }
                 }
             }
@@ -464,7 +463,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                                             if (!isAdded) return@withContext
                                             tvLe.text = "LF (Unix)"
                                             tvLe.setTextColor(Color.parseColor("#81C784"))
-                                            tvSizeOrContents.text = "${converted.size.toLong().asFileSize().formatHumanReadable(context)} (${converted.size} B)"
+                                            tvSizeOrContents.text = converted.size.toLong().asFileSize().formatHumanReadableWithBytes(context)
                                             Toast.makeText(context, R.string.file_properties_script_convert_success, Toast.LENGTH_SHORT).show()
                                         }
                                     } catch (e: Exception) {

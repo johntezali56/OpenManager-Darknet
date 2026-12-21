@@ -175,7 +175,8 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
                         return FileVisitResult.CONTINUE
                     }
                     path?.let { ++count }
-                    attributes?.let { size += it.size() }
+                    // A folder's own entry size is not part of what it holds (the native walk agrees).
+                    attributes?.let { if (!it.isDirectory) size += it.size() }
                     exception?.printStackTrace()
                     val currentTimeMillis = System.currentTimeMillis()
                     if (currentTimeMillis >= lastTimeMillis + intervalMillis) {

@@ -41,6 +41,7 @@ object SettingsUiLogic {
         "key_theme_color" to "color acento paleta tema personalizado accent palette swatch",
         "key_material_design_3" to "material design 3 monet md3 estilo ui",
         "key_dual_panel_contrast" to "contraste paneles dual a b separador divisor gpu contrast pane",
+        "key_active_panel_line" to "linea panel activo color borde inferior active panel line marker underline",
         "key_ui_icon_style" to "estilo iconos interfaz botones barra lateral 3d moderno redondeado ui icon style buttons side bar modern rounded",
         "key_file_icon_style" to "estilo iconos 3d papel escritorio windows material you monet duotone dos tonos carpetas archivos icon style folders files paper desktop",
         "key_launcher_icon" to "icono lanzador app launcher icon predeterminado duotone default",

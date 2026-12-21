@@ -13,12 +13,15 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -33,7 +36,9 @@ import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
+import java8.nio.file.ReadOnlyFileSystemException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -44,9 +49,13 @@ import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
 import me.zhanghai.android.files.filelist.DexCompareEngine.Change
 import me.zhanghai.android.files.filelist.DexCompareEngine.ClassChange
+import me.zhanghai.android.files.filejob.FileJobService
+import me.zhanghai.android.files.filelist.FileCompareEngine.Hunk
 import me.zhanghai.android.files.filelist.FileCompareEngine.Kind
 import me.zhanghai.android.files.filelist.FileCompareEngine.Result
 import me.zhanghai.android.files.filelist.FileCompareEngine.Row
+import me.zhanghai.android.files.filelist.FileCompareEngine.TextDoc
+import me.zhanghai.android.files.provider.common.isWritable
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
@@ -58,7 +67,8 @@ import me.zhanghai.android.files.viewer.dex.DexEngine
 /**
  * Compares two files: their differing lines (unified or side by side, wrapped or not), byte facts
  * for binaries, and for two DEX files or APKs the classes added, removed or changed, each with its
- * smali diff. The diff can be copied or exported to a file in any folder.
+ * smali diff. The diff can be copied or exported to a file in any folder. For two UTF-8 text files
+ * each change can be copied to the other side, edited or deleted, then saved or undone (GitHub #22).
  */
 class FileCompareActivity : AppActivity() {
 
@@ -103,6 +113,30 @@ class FileCompareActivity : AppActivity() {
     private var listPosition = 0
     private var job: Job? = null
 
+    /** Both files as text, while their changes can be copied, edited or deleted (GitHub #22). */
+    private var docA: TextDoc? = null
+    private var docB: TextDoc? = null
+    private var writableA = false
+    private var writableB = false
+    private var dirtyA = false
+    private var dirtyB = false
+    /** The changes of [rows], one per run of removed and added lines. */
+    private var hunks: List<Hunk> = emptyList()
+    private val undoStack = ArrayDeque<Undo>()
+    private var diffJob: Job? = null
+    private var saving = false
+
+    /** One side as it was before an action; [wasDirty] whether it differed from the file then. */
+    private class Undo(val left: Boolean, val doc: TextDoc, var wasDirty: Boolean)
+
+    private class Loaded(
+        val result: Result,
+        val docA: TextDoc? = null,
+        val docB: TextDoc? = null,
+        val writableA: Boolean = false,
+        val writableB: Boolean = false
+    )
+
     private val charWidth by lazy {
         Paint().apply {
             typeface = Typeface.MONOSPACE
@@ -116,6 +150,10 @@ class FileCompareActivity : AppActivity() {
 
     private val backToList = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closeClass()
+    }
+
+    private val unsavedChanges = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = confirmLeave()
     }
 
     private sealed class Item {
@@ -138,6 +176,7 @@ class FileCompareActivity : AppActivity() {
         dexMode = DexCompareEngine.isDexCompareName(pathA.fileName.toString()) &&
             DexCompareEngine.isDexCompareName(pathB.fileName.toString())
         onBackPressedDispatcher.addCallback(this, backToList)
+        onBackPressedDispatcher.addCallback(this, unsavedChanges)
 
         toolbar = Toolbar(this).apply {
             setBackgroundColor(palette.toolbarBg)
@@ -147,7 +186,13 @@ class FileCompareActivity : AppActivity() {
             subtitle = "${pathA.fileName} ⇄ ${pathB.fileName}"
             setNavigationIcon(R.drawable.arrow_back_icon_white_24dp)
             navigationIcon?.setTint(palette.iconTint)
-            setNavigationOnClickListener { if (openClass != null) closeClass() else finish() }
+            setNavigationOnClickListener {
+                when {
+                    openClass != null -> closeClass()
+                    dirtyA || dirtyB -> confirmLeave()
+                    else -> finish()
+                }
+            }
             minimumHeight = dp(56)
         }
         buildMenu()
@@ -220,6 +265,14 @@ class FileCompareActivity : AppActivity() {
     private fun buildMenu() {
         val menu = toolbar.menu
         menu.clear()
+        menu.add(Menu.NONE, MENU_UNDO, 0, R.string.om_compare_undo).apply {
+            setIcon(R.drawable.ic_undo_24dp)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        }
+        menu.add(Menu.NONE, MENU_SAVE, 0, R.string.om_compare_save).apply {
+            setIcon(R.drawable.save_icon_control_normal_24dp)
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+        }
         menu.add(Menu.NONE, MENU_SIDE, 1, R.string.om_compare_side_by_side).apply {
             isCheckable = true
             isChecked = sideBySide
@@ -257,6 +310,8 @@ class FileCompareActivity : AppActivity() {
                     backToList.isEnabled = false
                     runDexCompare()
                 }
+                MENU_UNDO -> undo()
+                MENU_SAVE -> save()
                 MENU_COPY -> copyAll()
                 MENU_EXPORT -> exportLauncher.launch(exportName())
             }
@@ -272,6 +327,21 @@ class FileCompareActivity : AppActivity() {
         val lines = !(dexMode && openClass == null)
         toolbar.menu.findItem(MENU_SIDE)?.isVisible = lines
         toolbar.menu.findItem(MENU_WRAP)?.isVisible = lines
+        updateEditMenu()
+    }
+
+    /** Undo and Save show while the files can be changed, dimmed when there is nothing to do. */
+    private fun updateEditMenu() {
+        val editable = isEditable()
+        for ((id, enabled) in listOf(MENU_UNDO to undoStack.isNotEmpty(), MENU_SAVE to (dirtyA || dirtyB))) {
+            val item = toolbar.menu.findItem(id) ?: continue
+            item.isVisible = editable
+            item.isEnabled = enabled && !saving
+            item.icon?.mutate()?.apply {
+                setTint(palette.iconTint)
+                alpha = if (item.isEnabled) 255 else 90
+            }
+        }
     }
 
     // ---- comparing -----------------------------------------------------------------------------
@@ -281,12 +351,18 @@ class FileCompareActivity : AppActivity() {
             val result = withContext(Dispatchers.IO) { runCatching { compareFiles(pathA, pathB) } }
             if (!isUiAlive) return@launch
             progress.visibility = View.GONE
-            result.onSuccess { showFileResult(it) }
-                .onFailure { setSummary(getString(R.string.om_compare_error, it.message ?: it.toString())) }
+            result.onSuccess {
+                docA = it.docA
+                docB = it.docB
+                writableA = it.writableA
+                writableB = it.writableB
+                updateEditMenu()
+                showFileResult(it.result)
+            }.onFailure { setSummary(getString(R.string.om_compare_error, it.message ?: it.toString())) }
         }
     }
 
-    private fun compareFiles(a: Path, b: Path): Result {
+    private fun compareFiles(a: Path, b: Path): Loaded {
         val sizeA = a.size()
         val sizeB = b.size()
         val asText = sizeA <= FileCompareEngine.MAX_TEXT_BYTES && sizeB <= FileCompareEngine.MAX_TEXT_BYTES
@@ -295,19 +371,40 @@ class FileCompareActivity : AppActivity() {
             val bytesB = b.newInputStream().use { it.readBytes() }
             if (!FileCompareEngine.looksBinary(bytesA) && !FileCompareEngine.looksBinary(bytesB)) {
                 // The whole file, like MT Manager: the change map and the drag strip get around it.
-                return FileCompareEngine.compareText(bytesA, bytesB, FileCompareEngine.WHOLE_FILE)
+                return Loaded(
+                    FileCompareEngine.compareText(bytesA, bytesB, FileCompareEngine.WHOLE_FILE),
+                    TextDoc.decode(bytesA), TextDoc.decode(bytesB), canWrite(a), canWrite(b)
+                )
             }
         }
-        return FileCompareEngine.compareBinary({ a.newInputStream() }, { b.newInputStream() })
+        return Loaded(FileCompareEngine.compareBinary({ a.newInputStream() }, { b.newInputStream() }))
     }
 
-    private fun showFileResult(result: Result) {
+    /** Files inside archives and on read-only places can't be changed from here. */
+    private fun canWrite(path: Path): Boolean = try {
+        path.isWritable
+    } catch (e: ReadOnlyFileSystemException) {
+        false
+    } catch (e: UnsupportedOperationException) {
+        // The file system can't tell (WebDAV): try, a failed save says so.
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun showFileResult(result: Result, keepPosition: Boolean = false) {
         when (result) {
             is Result.Text -> {
-                setSummary(textSummary(result))
-                showRows(result.rows)
+                hunks = FileCompareEngine.hunks(result.rows)
+                setSummary(textSummary(result) + editHint())
+                showRows(result.rows, keepPosition)
             }
-            is Result.TooDifferent -> setSummary(getString(R.string.om_compare_too_different, result.oldLines, result.newLines))
+            is Result.TooDifferent -> {
+                hunks = emptyList()
+                setSummary(getString(R.string.om_compare_too_different, result.oldLines, result.newLines))
+                // Changed into this by the actions: the list must not show the old lines.
+                if (rows.isNotEmpty()) showRows(emptyList())
+            }
             is Result.Binary -> setSummary(
                 if (result.identical) {
                     getString(R.string.om_compare_identical) + "\n\nSHA-256 " + result.sha256A
@@ -458,10 +555,10 @@ class FileCompareActivity : AppActivity() {
         tvSummary.text = text
     }
 
-    private fun showRows(newRows: List<Row>) {
+    private fun showRows(newRows: List<Row>, keepPosition: Boolean = false) {
         rows = newRows
         changeCursor = -1
-        rebuildItems(keepPosition = false)
+        rebuildItems(keepPosition)
     }
 
     /** Unified: one row per line. Side by side: removed lines paired with the added ones after them. */
@@ -584,6 +681,223 @@ class FileCompareActivity : AppActivity() {
         if (changeStarts.isEmpty()) return
         changeCursor = (changeCursor + direction).mod(changeStarts.size)
         (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(changeStarts[changeCursor], 0)
+    }
+
+    // ---- block actions (GitHub #22) ------------------------------------------------------------
+
+    private fun isEditable(): Boolean = !dexMode && docA != null && docB != null
+
+    private fun canEdit(left: Boolean): Boolean = isEditable() && if (left) writableA else writableB
+
+    /** How to reach the actions, and which side can't be changed. */
+    private fun editHint(): String {
+        if (dexMode || hunks.isEmpty()) return ""
+        if (!isEditable()) return "\n" + getString(R.string.om_compare_not_utf8)
+        return buildString {
+            append('\n').append(getString(R.string.om_compare_block_hint, pathA.fileName.toString(), pathB.fileName.toString()))
+            if (!writableA) append('\n').append(getString(R.string.om_compare_side_read_only_format, pathA.fileName.toString()))
+            if (!writableB) append('\n').append(getString(R.string.om_compare_side_read_only_format, pathB.fileName.toString()))
+        }
+    }
+
+    /** The lines of [hunk] on one side, as shown (also when the file is not UTF-8). */
+    private fun sideText(hunk: Hunk, left: Boolean): String = rows.filter { row ->
+        if (left) row.kind == Kind.REMOVED && row.oldNo - 1 >= hunk.aStart && row.oldNo - 1 < hunk.aEnd
+        else row.kind == Kind.ADDED && row.newNo - 1 >= hunk.bStart && row.newNo - 1 < hunk.bEnd
+    }.joinToString("\n") { it.text }
+
+    /** Tapping a changed line: copy its block to the other side, edit, delete or copy it (like MT). */
+    private fun showBlockActions(row: Row) {
+        // A tap while the diff is redone would act on the old line numbers.
+        if (dexMode || saving || diffJob?.isActive == true) return
+        val hunk = FileCompareEngine.hunkOf(hunks, row) ?: return
+        val actions = ArrayList<Pair<String, () -> Unit>>()
+        if (canEdit(left = false)) {
+            actions += getString(R.string.om_compare_block_to_right) to {
+                applyEdit(left = false) { a, b -> FileCompareEngine.copyBlock(a, b, hunk, toRight = true) }
+            }
+        }
+        if (canEdit(left = true)) {
+            actions += getString(R.string.om_compare_block_to_left) to {
+                applyEdit(left = true) { a, b -> FileCompareEngine.copyBlock(b, a, hunk, toRight = false) }
+            }
+        }
+        for (left in listOf(true, false)) {
+            if (canEdit(left) && !hunk.isEmpty(left)) {
+                actions += getString(if (left) R.string.om_compare_block_delete_left else R.string.om_compare_block_delete_right) to {
+                    applyEdit(left) { a, b -> FileCompareEngine.deleteBlock(if (left) a else b, hunk, left) }
+                }
+            }
+        }
+        for (left in listOf(true, false)) {
+            if (canEdit(left)) {
+                actions += getString(if (left) R.string.om_compare_block_edit_left else R.string.om_compare_block_edit_right) to {
+                    showEditDialog(hunk, left)
+                }
+            }
+        }
+        for (left in listOf(true, false)) {
+            if (!hunk.isEmpty(left)) {
+                actions += getString(if (left) R.string.om_compare_block_copy_left else R.string.om_compare_block_copy_right) to {
+                    val text = sideText(hunk, left)
+                    if (text.length > MAX_CLIP_CHARS) {
+                        Toast.makeText(this, R.string.om_compare_copy_too_large, Toast.LENGTH_LONG).show()
+                    } else {
+                        copy(text, getString(R.string.om_compare_copied))
+                    }
+                }
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.om_compare_block_title_format, hunks.indexOf(hunk) + 1, hunks.size))
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showEditDialog(hunk: Hunk, left: Boolean) {
+        val doc = (if (left) docA else docB) ?: return
+        val input = EditText(this).apply {
+            typeface = Typeface.MONOSPACE
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP + 2)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            gravity = Gravity.TOP or Gravity.START
+            minLines = 3
+            maxLines = 14
+            setTextColor(palette.textPrimary)
+            setText(FileCompareEngine.blockText(doc, hunk, left))
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val name = (if (left) pathA else pathB).fileName.toString()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.om_compare_edit_title_format, name))
+            .setView(box)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val text = input.text.toString()
+                applyEdit(left) { a, b -> FileCompareEngine.editBlock(if (left) a else b, hunk, left, text) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** Changes one side ([left] or the right one) to what [change] makes of the two files. */
+    private fun applyEdit(left: Boolean, change: (TextDoc, TextDoc) -> TextDoc) {
+        val a = docA ?: return
+        val b = docB ?: return
+        if (saving || diffJob?.isActive == true) return
+        val next = runCatching { change(a, b) }.getOrElse {
+            Toast.makeText(this, getString(R.string.om_compare_error, it.message ?: it.toString()), Toast.LENGTH_LONG).show()
+            return
+        }
+        undoStack.addLast(Undo(left, if (left) a else b, if (left) dirtyA else dirtyB))
+        // Each step holds a copy of a side's line list: a bound keeps big files in memory bounds.
+        while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
+        if (left) {
+            docA = next
+            dirtyA = true
+        } else {
+            docB = next
+            dirtyB = true
+        }
+        onDocsChanged()
+    }
+
+    private fun undo() {
+        if (saving || diffJob?.isActive == true) return
+        val step = undoStack.removeLastOrNull() ?: return
+        if (step.left) {
+            docA = step.doc
+            dirtyA = step.wasDirty
+        } else {
+            docB = step.doc
+            dirtyB = step.wasDirty
+        }
+        onDocsChanged()
+    }
+
+    private fun onDocsChanged() {
+        unsavedChanges.isEnabled = dirtyA || dirtyB
+        updateSubtitle()
+        updateEditMenu()
+        val a = docA ?: return
+        val b = docB ?: return
+        diffJob?.cancel()
+        diffJob = lifecycleScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                FileCompareEngine.compareText(a.bytes(), b.bytes(), FileCompareEngine.WHOLE_FILE)
+            }
+            if (!isUiAlive) return@launch
+            showFileResult(result, keepPosition = true)
+        }
+    }
+
+    /** An unsaved side shows a star after its name, like the editor's tabs. */
+    private fun updateSubtitle() {
+        if (openClass != null) return
+        toolbar.subtitle = "${pathA.fileName}${if (dirtyA) "*" else ""} ⇄ ${pathB.fileName}${if (dirtyB) "*" else ""}"
+    }
+
+    /** Writes the changed sides back to their files, then runs [after] if all were written. */
+    private fun save(after: (() -> Unit)? = null) {
+        if (saving) return
+        val sides = listOf(true, false).filter { if (it) dirtyA else dirtyB }
+        if (sides.isEmpty()) {
+            after?.invoke()
+            return
+        }
+        saving = true
+        updateEditMenu()
+        var pending = sides.size
+        val saved = ArrayList<String>()
+        val failed = ArrayList<String>()
+        for (left in sides) {
+            val doc = (if (left) docA else docB) ?: continue
+            val path = if (left) pathA else pathB
+            FileJobService.write(path, doc.bytes(), this) { successful ->
+                val name = path.fileName.toString()
+                if (successful) {
+                    saved += name
+                    // Still the text that was written: the side matches its file now.
+                    if (doc === (if (left) docA else docB)) {
+                        if (left) dirtyA = false else dirtyB = false
+                    }
+                    // Undoing past the save changes the file again.
+                    undoStack.forEach { if (it.left == left) it.wasDirty = true }
+                } else {
+                    failed += name
+                }
+                if (--pending > 0) return@write
+                saving = false
+                if (!isUiAlive) return@write
+                unsavedChanges.isEnabled = dirtyA || dirtyB
+                updateSubtitle()
+                updateEditMenu()
+                if (failed.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.om_compare_saved_format, saved.joinToString(", ")), Toast.LENGTH_SHORT).show()
+                    after?.invoke()
+                } else {
+                    Toast.makeText(this, getString(R.string.om_compare_save_failed_format, failed.joinToString(", ")), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun confirmLeave() {
+        if (!(dirtyA || dirtyB)) {
+            finish()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.om_compare_unsaved_title)
+            .setMessage(R.string.om_compare_unsaved_message)
+            .setPositiveButton(R.string.om_compare_save) { _, _ -> save { finish() } }
+            .setNegativeButton(R.string.om_compare_discard) { _, _ -> finish() }
+            .setNeutralButton(android.R.string.cancel, null)
+            .show()
     }
 
     // ---- copy and export -----------------------------------------------------------------------
@@ -785,7 +1099,11 @@ class FileCompareActivity : AppActivity() {
             }.let { styled(it, row) }
             tv.setTextColor(palette.textPrimary)
             tv.setBackgroundColor(colorOf(row))
-            tv.setOnClickListener(null)
+            if (row.kind == Kind.REMOVED || row.kind == Kind.ADDED) {
+                tv.setOnClickListener { showBlockActions(row) }
+            } else {
+                tv.setOnClickListener(null)
+            }
             tv.setOnLongClickListener {
                 copy(row.text, getString(R.string.om_compare_copied))
                 true
@@ -794,6 +1112,8 @@ class FileCompareActivity : AppActivity() {
 
         private fun bindSide(layout: LinearLayout, item: Item.Side) {
             val fixed = !wrap
+            // Either cell of a changed pair opens its block, also the empty one.
+            val changed = item.left?.takeIf { it.kind != Kind.SAME } ?: item.right?.takeIf { it.kind != Kind.SAME }
             for (k in 0..1) {
                 val tv = layout.getChildAt(k) as TextView
                 val row = if (k == 0) item.left else item.right
@@ -801,6 +1121,11 @@ class FileCompareActivity : AppActivity() {
                     LinearLayout.LayoutParams(columnWidth(), ViewGroup.LayoutParams.MATCH_PARENT)
                 } else {
                     LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                }
+                if (changed != null) {
+                    tv.setOnClickListener { showBlockActions(changed) }
+                } else {
+                    tv.setOnClickListener(null)
                 }
                 if (row == null) {
                     tv.text = ""
@@ -853,6 +1178,9 @@ class FileCompareActivity : AppActivity() {
         private const val MENU_DEBUG = 3
         private const val MENU_COPY = 4
         private const val MENU_EXPORT = 5
+        private const val MENU_UNDO = 6
+        private const val MENU_SAVE = 7
+        private const val MAX_UNDO = 30
         private const val TEXT_SP = 12f
         private const val UNIFIED_PREFIX = 15
         private const val SIDE_PREFIX = 7

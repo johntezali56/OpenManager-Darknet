@@ -294,6 +294,8 @@
     <string name="settings_single_panel_summary">Setiap panel memenuhi layar; geser ke samping pada daftar untuk pindah ke panel lain. Pilih file dengan mengetuk atau menggeser ikonnya.</string>
     <string name="settings_panel_resize_handle_title">Pegangan ubah ukuran panel</string>
     <string name="settings_panel_resize_handle_summary">Pegangan di atas bilah bawah, di antara panel: seret ke samping untuk melebarkan satu panel, sampai ke tepi untuk menyembunyikan panel lainnya; ketuk untuk kembali sama lebar.</string>
+    <string name="settings_active_panel_line_title">Garis di bawah panel aktif</string>
+    <string name="settings_active_panel_line_summary">Garis berwarna tema di tepi bawah panel aktif, agar sekilas terlihat panel mana yang dikenai bilah bawah.</string>
     <string name="om_panel_resize_handle">Ubah ukuran panel</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Kontras standar MT (default)</item>
@@ -3060,6 +3062,27 @@
     <string name="om_compare_dex_identical_format">%1$d kelas yang sama, tidak ada perubahan.</string>
     <string name="om_compare_dex_hint">Ketuk kelas untuk melihat perubahannya; tekan lama untuk menyalin namanya.</string>
     <string name="om_compare_class_copied_format">Disalin %1$s</string>
+    <string name="om_compare_block_hint">Ketuk perubahan untuk menyalinnya ke sisi lain, mengeditnya, atau menghapusnya. Kiri: %1$s · Kanan: %2$s</string>
+    <string name="om_compare_not_utf8">Bukan teks UTF-8: perubahan hanya dapat disalin.</string>
+    <string name="om_compare_side_read_only_format">%1$s hanya-baca: barisnya hanya dapat disalin.</string>
+    <string name="om_compare_block_title_format">Perubahan %1$d dari %2$d</string>
+    <string name="om_compare_block_to_right">Salin kiri → kanan</string>
+    <string name="om_compare_block_to_left">Salin kanan → kiri</string>
+    <string name="om_compare_block_delete_left">Hapus baris kiri</string>
+    <string name="om_compare_block_delete_right">Hapus baris kanan</string>
+    <string name="om_compare_block_edit_left">Edit baris kiri…</string>
+    <string name="om_compare_block_edit_right">Edit baris kanan…</string>
+    <string name="om_compare_block_copy_left">Salin baris kiri</string>
+    <string name="om_compare_block_copy_right">Salin baris kanan</string>
+    <string name="om_compare_edit_title_format">Edit baris di %1$s</string>
+    <string name="om_compare_save">Simpan</string>
+    <string name="om_compare_undo">Urungkan</string>
+    <string name="om_compare_saved_format">Disimpan %1$s</string>
+    <string name="om_compare_save_failed_format">Tidak dapat menyimpan %1$s</string>
+    <string name="om_compare_unsaved_title">Simpan perubahan?</string>
+    <string name="om_compare_unsaved_message">Perubahan pada file yang dibandingkan belum disimpan.</string>
+    <string name="om_compare_discard">Buang</string>
+    <string name="om_html_theme_original">Asli (warna halaman)</string>
     <string name="om_translation_menu">Mode terjemahan</string>
     <string name="om_translation_title">Mode terjemahan</string>
     <string name="om_translation_reference">Berkas bahasa asli…</string>

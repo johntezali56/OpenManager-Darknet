@@ -59,23 +59,28 @@ var TextView.isItalic: Boolean
 /** @see com.android.keyguard.KeyguardPasswordView#onEditorAction */
 fun TextView.setOnEditorConfirmActionListener(listener: (TextView) -> Unit) {
     setOnEditorActionListener { view, actionId, event ->
-        val isConfirmAction = if (event != null) {
+        if (event != null) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
-                KeyEvent.KEYCODE_NUMPAD_ENTER -> true
-                else -> false
-            } && event.action == KeyEvent.ACTION_DOWN
-        } else {
-            when (actionId) {
-                EditorInfo.IME_NULL, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_NEXT -> true
+                KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    // TextView reports Enter when it goes down and again when it comes up: confirm
+                    // on the press, and keep the release too, or it moves the focus to the next field.
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        listener(view)
+                    }
+                    true
+                }
                 else -> false
             }
-        }
-        if (isConfirmAction) {
-            listener(view)
-            true
         } else {
-            false
+            when (actionId) {
+                EditorInfo.IME_NULL, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_NEXT,
+                EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEARCH -> {
+                    listener(view)
+                    true
+                }
+                else -> false
+            }
         }
     }
 }

@@ -5,6 +5,7 @@
 
 package me.zhanghai.android.files.viewer.docx
 
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,7 +19,6 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.text.Editable
 import android.text.TextWatcher
-import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Choreographer
 import android.view.Menu
@@ -648,7 +648,7 @@ class DocxViewerActivity : AppActivity() {
                 append("• ").append(getString(R.string.docx_info_images)).append(": ").append(meta.imageCount).append("\n\n")
             }
             if (fileSize > 0) {
-                val formatted = Formatter.formatFileSize(this@DocxViewerActivity, fileSize)
+                val formatted = formatBinaryFileSize(fileSize)
                 val exact = String.format("%,d", fileSize)
                 append("• ").append(getString(R.string.docx_info_size)).append(": ").append(formatted)
                     .append(" (").append(exact).append(" bytes)\n\n")

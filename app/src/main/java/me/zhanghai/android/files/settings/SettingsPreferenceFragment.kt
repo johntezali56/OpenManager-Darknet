@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.provider.root.DeadManProtectedRulesDialogFragment
 import me.zhanghai.android.files.provider.root.DfrootProtectedFilesDialogFragment
@@ -126,7 +127,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
                 com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
                     .setTitle(R.string.om_text_editor_part_size)
                     .setSingleChoiceItems(
-                        sizes.map { android.text.format.Formatter.formatShortFileSize(ctx, it) }.toTypedArray(),
+                        sizes.map { formatBinaryFileSize(it, short = true) }.toTypedArray(),
                         current
                     ) { dialog, which ->
                         me.zhanghai.android.files.viewer.text.TextEditorSettings.setPartSize(ctx, sizes[which])
@@ -850,8 +851,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         val ctx = context ?: return
         pref.summary = getString(
             R.string.om_text_editor_part_size_summary,
-            android.text.format.Formatter.formatShortFileSize(ctx, me.zhanghai.android.files.viewer.text.TextEditorViewModel.maxFileSize),
-            android.text.format.Formatter.formatShortFileSize(ctx, me.zhanghai.android.files.viewer.text.TextEditorSettings.getPartSize(ctx))
+            formatBinaryFileSize(me.zhanghai.android.files.viewer.text.TextEditorViewModel.maxFileSize, short = true),
+            formatBinaryFileSize(me.zhanghai.android.files.viewer.text.TextEditorSettings.getPartSize(ctx), short = true)
         )
     }
 }

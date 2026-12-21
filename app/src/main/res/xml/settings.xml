@@ -180,6 +180,13 @@
             android:defaultValue="@bool/pref_default_value_panel_resize_handle"
             app:iconSpaceReserved="true" />
 
+        <SwitchPreferenceCompat
+            android:key="@string/pref_key_active_panel_line"
+            android:title="@string/settings_active_panel_line_title"
+            android:summary="@string/settings_active_panel_line_summary"
+            android:defaultValue="@bool/pref_default_value_active_panel_line"
+            app:iconSpaceReserved="true" />
+
         <me.zhanghai.android.files.settings.IconMenuPreference
             android:key="@string/pref_key_dual_panel_contrast"
             android:title="@string/settings_dual_panel_contrast_title"

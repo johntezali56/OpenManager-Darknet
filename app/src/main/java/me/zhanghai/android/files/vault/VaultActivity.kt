@@ -15,7 +15,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
-import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -38,6 +37,7 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import me.zhanghai.android.files.BuildConfig
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.vault.VaultAuth.secure
 import java.io.File
 import me.zhanghai.android.files.file.fileProviderUri
@@ -693,7 +693,7 @@ class VaultActivity : VaultBaseActivity() {
             val item = items[position]
             holder.name?.text = item.meta.name
             holder.details?.let { details ->
-                val parts = mutableListOf(Formatter.formatShortFileSize(this@VaultActivity, item.meta.size))
+                val parts = mutableListOf(formatBinaryFileSize(item.meta.size, short = true))
                 if (item.meta.width > 0 && item.meta.height > 0) parts += "${item.meta.width}×${item.meta.height}"
                 if (item.meta.codec.isNotEmpty()) parts += item.meta.codec.uppercase()
                 details.text = parts.joinToString(" · ")

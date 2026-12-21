@@ -518,6 +518,61 @@ object DocxDocumentEngine {
         return imagesMap
     }
 
+    /**
+     * What a printed book or document looks like, whatever the reading theme on screen: black
+     * text on white in a plain system serif, with no shadow, filter, see-through layer or
+     * background. Chromium prints a blurred shadow as a picture on every page and text with a
+     * shadow (or in Roboto, a variable font) as Type3 glyphs, so a PDF saved from a dark theme
+     * read as pictures to TTS and to other readers (a972).
+     */
+    internal val PRINT_CSS = """
+        @media print {
+            @page { margin: 16mm 14mm; }
+            html, body, :root.theme-day, :root.theme-night, :root.theme-sepia {
+                background: #FFFFFF !important;
+                color: #000000 !important;
+            }
+            body {
+                padding: 0 !important;
+                font-family: "Noto Serif", "Droid Serif", Georgia, "Times New Roman", serif !important;
+                font-size: 12pt !important;
+                line-height: 1.5 !important;
+            }
+            *, *::before, *::after {
+                color: #000000 !important;
+                background: transparent !important;
+                text-shadow: none !important;
+                box-shadow: none !important;
+                filter: none !important;
+                -webkit-filter: none !important;
+                backdrop-filter: none !important;
+                opacity: 1 !important;
+                mix-blend-mode: normal !important;
+                transition: none !important;
+                animation: none !important;
+                -webkit-print-color-adjust: economy;
+                print-color-adjust: economy;
+            }
+            body * { font-family: inherit !important; }
+            pre, code, kbd, samp, tt {
+                font-family: "Droid Sans Mono", "Noto Sans Mono", monospace !important;
+            }
+            .doc-paper {
+                max-width: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                border-radius: 0 !important;
+            }
+            h1, h2, h3, h4, h5, h6 { break-after: avoid; page-break-after: avoid; }
+            h1, h2, blockquote, table.doc-table, table.doc-table th, table.doc-table td,
+            .legacy-doc-banner, hr { border-color: #000000 !important; }
+            img, svg, video, canvas { max-width: 100% !important; break-inside: avoid; page-break-inside: avoid; }
+            .table-container { overflow: visible !important; }
+            .doc-page-break { break-after: page; page-break-after: always; margin: 0 !important; }
+            .doc-page-break hr, .doc-page-break .page-break-tag { display: none !important; }
+        }
+    """.trimIndent()
+
     internal fun buildFullHtml(title: String, bodyContent: String, theme: DocxReadingTheme): String {
         return """
 <!DOCTYPE html>
@@ -729,6 +784,7 @@ object DocxDocumentEngine {
             border-color: #D7CCC8;
             color: #795548;
         }
+$PRINT_CSS
     </style>
     <script>
         function setThemeClass(themeClass) {

@@ -90,6 +90,8 @@ object DexDebugStripEngine {
                 ZipFile(inputApk).use { zip ->
                     zip.getInputStream(zip.getEntry(entry)).use { ins -> original.outputStream().use { ins.copyTo(it) } }
                 }
+                // null opcodes: those of the DEX's own format, so DexPool writes it back in that
+                // format (a 035-039 DEX never comes out as 040, see strippedDexKeepsItsOwnFormat).
                 val dex = DexFileFactory.loadDexFile(original, null)
                 val (clean, n, s) = try {
                     stripDex(dex)

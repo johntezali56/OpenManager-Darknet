@@ -1128,6 +1128,8 @@
     <string name="settings_single_panel_summary">Each panel uses the whole screen; swipe sideways on the list to go to the other. Select files by tapping or swiping across their icon.</string>
     <string name="settings_panel_resize_handle_title">Panel resize handle</string>
     <string name="settings_panel_resize_handle_summary">A handle above the bottom bar, between the panels: drag it sideways to widen a panel, all the way to hide the other one; tap it for equal halves.</string>
+    <string name="settings_active_panel_line_title">Line under the active panel</string>
+    <string name="settings_active_panel_line_summary">A line in the theme color along the bottom of the active panel, to tell at a glance which panel the bottom bar works on.</string>
     <string name="om_panel_resize_handle">Resize panels</string>
     <string-array name="settings_dual_panel_contrast_entries">
         <item>Standard MT contrast (Default)</item>
@@ -3993,6 +3995,27 @@
     <string name="om_compare_dex_identical_format">Same %1$d classes, no changes.</string>
     <string name="om_compare_dex_hint">Tap a class to see its changes; long-press to copy its name.</string>
     <string name="om_compare_class_copied_format">Copied %1$s</string>
+    <string name="om_compare_block_hint">Tap a change to copy it to the other side, edit it or delete it. Left: %1$s · Right: %2$s</string>
+    <string name="om_compare_not_utf8">Not UTF-8 text: the changes can only be copied.</string>
+    <string name="om_compare_side_read_only_format">%1$s is read-only: its lines can only be copied.</string>
+    <string name="om_compare_block_title_format">Change %1$d of %2$d</string>
+    <string name="om_compare_block_to_right">Copy left → right</string>
+    <string name="om_compare_block_to_left">Copy right → left</string>
+    <string name="om_compare_block_delete_left">Delete the left lines</string>
+    <string name="om_compare_block_delete_right">Delete the right lines</string>
+    <string name="om_compare_block_edit_left">Edit the left lines…</string>
+    <string name="om_compare_block_edit_right">Edit the right lines…</string>
+    <string name="om_compare_block_copy_left">Copy the left lines</string>
+    <string name="om_compare_block_copy_right">Copy the right lines</string>
+    <string name="om_compare_edit_title_format">Edit lines in %1$s</string>
+    <string name="om_compare_save">Save</string>
+    <string name="om_compare_undo">Undo</string>
+    <string name="om_compare_saved_format">Saved %1$s</string>
+    <string name="om_compare_save_failed_format">Could not save %1$s</string>
+    <string name="om_compare_unsaved_title">Save the changes?</string>
+    <string name="om_compare_unsaved_message">The changes to the compared files are not saved yet.</string>
+    <string name="om_compare_discard">Discard</string>
+    <string name="om_html_theme_original">Original (page colors)</string>
     <string name="om_translation_menu">Translation mode</string>
     <string name="om_translation_title">Translation mode</string>
     <string name="om_translation_reference">Original language file…</string>

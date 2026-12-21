@@ -65,4 +65,30 @@ class DexDebugStripEngineTest {
             dir.deleteRecursively()
         }
     }
+
+    /**
+     * Each DEX keeps its own format (a973/a976/a979): a 035-039 DEX without debug info must not
+     * come out as 040, which Android 10 and older refuse.
+     */
+    @Test
+    fun strippedDexKeepsItsOwnFormat() {
+        val dir = Files.createTempDirectory("nodebugfmt").toFile()
+        try {
+            val src = dir.resolve("Debug.smali").apply { writeText(smali) }
+            for ((api, version) in listOf(23 to "035", 25 to "037", 27 to "038", 28 to "039", 30 to "040")) {
+                val dex = dir.resolve("in$api.dex")
+                assertTrue(Smali.assemble(SmaliOptions().apply { apiLevel = api; outputDexFile = dex.absolutePath }, listOf(src.absolutePath)))
+                assertEquals("input for API $api", version, dexVersion(dex))
+                val (clean, _, _) = DexDebugStripEngine.stripDex(DexFileFactory.loadDexFile(dex, null))
+                val out = dir.resolve("out$api.dex")
+                DexDebugStripEngine.writeDex(clean, out)
+                assertEquals("output for API $api", version, dexVersion(out))
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun dexVersion(file: java.io.File): String =
+        String(file.readBytes().copyOfRange(4, 7), Charsets.US_ASCII)
 }

@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.format.Formatter
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -39,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.util.escapeShellArg
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -521,9 +521,9 @@ class RunningAppsActivity : AppActivity() {
                     updateElevationUi()
 
                     // Update RAM monitor card
-                    val totalStr = Formatter.formatFileSize(this@RunningAppsActivity, ram.totalBytes)
-                    val usedStr = Formatter.formatFileSize(this@RunningAppsActivity, ram.usedBytes)
-                    val availStr = Formatter.formatFileSize(this@RunningAppsActivity, ram.availBytes)
+                    val totalStr = formatBinaryFileSize(ram.totalBytes)
+                    val usedStr = formatBinaryFileSize(ram.usedBytes)
+                    val availStr = formatBinaryFileSize(ram.availBytes)
 
                     binding.tvRamUsageTitle.text = getString(R.string.running_apps_ram_usage, usedStr, totalStr, ram.usedPercent)
                     binding.tvRamAvailable.text = getString(R.string.running_apps_ram_available, availStr)
@@ -641,10 +641,10 @@ class RunningAppsActivity : AppActivity() {
         val usage = RunningAppsLoader.selfUsage(allProcesses, android.os.Process.myUid())
         binding.tvProcessCounters.text = getString(
             R.string.om_self_usage_format,
-            Formatter.formatFileSize(this, usage.totalBytes),
-            Formatter.formatFileSize(this, usage.appBytes),
+            formatBinaryFileSize(usage.totalBytes),
+            formatBinaryFileSize(usage.appBytes),
             usage.scriptCount,
-            Formatter.formatFileSize(this, usage.scriptBytes)
+            formatBinaryFileSize(usage.scriptBytes)
         )
     }
 
@@ -765,7 +765,7 @@ class RunningAppsActivity : AppActivity() {
         val cpuStr = getString(R.string.om_running_apps_cpu_format, item.cpuPercent)
         dialogBinding.dialogProcessState.text = "${getString(R.string.om_proc_state_format, item.state, typeLabel)} • $cpuStr"
         dialogBinding.dialogTvPidPpid.text = "${item.pid} / ${item.ppid}"
-        val memStr = if (item.memoryBytes > 0) Formatter.formatFileSize(this, item.memoryBytes) else getString(R.string.unknown)
+        val memStr = if (item.memoryBytes > 0) formatBinaryFileSize(item.memoryBytes) else getString(R.string.unknown)
         dialogBinding.dialogTvMemory.text = "$memStr (${if (item.memoryIsPss) "PSS" else "RSS"})"
         dialogBinding.dialogTvUidUser.text = "${item.uid} (${item.user})"
         dialogBinding.dialogTvThreads.text = getString(R.string.om_proc_threads_format, item.threadCount)

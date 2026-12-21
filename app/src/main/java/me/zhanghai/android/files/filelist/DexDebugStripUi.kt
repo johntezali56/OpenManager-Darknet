@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
 import me.zhanghai.android.files.ui.isUiAlive
@@ -52,8 +53,8 @@ fun stripApkDebugInfo(hostActivity: FragmentActivity, file: FileItem) {
                 }
                 hostActivity.getString(
                     R.string.om_apk_strip_debug_done_format, result.debugItems, result.dexFiles,
-                    android.text.format.Formatter.formatShortFileSize(hostActivity, result.bytesBefore),
-                    android.text.format.Formatter.formatShortFileSize(hostActivity, result.bytesAfter),
+                    formatBinaryFileSize(result.bytesBefore, short = true),
+                    formatBinaryFileSize(result.bytesAfter, short = true),
                     output.absolutePath
                 )
             } catch (e: Throwable) {

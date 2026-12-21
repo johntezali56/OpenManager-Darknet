@@ -16,7 +16,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
-import android.text.format.Formatter
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
@@ -66,6 +65,7 @@ import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.SelectionMovement
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.databinding.TextEditorFragmentBinding
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.settings.PerformanceModeManager
 import me.zhanghai.android.files.util.ActionState
@@ -820,14 +820,14 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                 R.string.om_text_editor_part_short,
                 page.index + 1,
                 page.count,
-                Formatter.formatShortFileSize(requireContext(), page.fileSize)
+                formatBinaryFileSize(page.fileSize, short = true)
             ) + ")"
             viewModel.isPartial.value && fileSize > TextEditorViewModel.maxFileSize -> " (" + getString(
                 R.string.om_text_editor_partial_status,
-                Formatter.formatShortFileSize(requireContext(), TextEditorViewModel.maxFileSize),
-                Formatter.formatFileSize(requireContext(), fileSize)
+                formatBinaryFileSize(TextEditorViewModel.maxFileSize, short = true),
+                formatBinaryFileSize(fileSize)
             ) + ")"
-            fileSize > 0 -> " (${Formatter.formatFileSize(requireContext(), fileSize)})"
+            fileSize > 0 -> " (${formatBinaryFileSize(fileSize)})"
             else -> ""
         }
         // ABX: the tag first and the end cut, so a long name never hides it (the name is in the
@@ -1631,7 +1631,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val fileName = displayName()
         val filePath = viewModel.file.value.toAbsolutePath().toString()
         val sizeBytes = viewModel.fileSize.value
-        val formattedSize = "${Formatter.formatFileSize(requireContext(), sizeBytes)} ($sizeBytes B)"
+        val formattedSize = "${formatBinaryFileSize(sizeBytes)} ($sizeBytes B)"
         val encodingName = viewModel.encoding.value.displayName()
         val lineEnding = if (viewModel.isCrlf.value) "Windows (CRLF)" else "Unix (LF)"
         val languageName = syntaxName(currentLanguage)
@@ -2306,7 +2306,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         if (!tooLarge) return
         binding.errorOpenPartialButton.text = getString(
             R.string.om_text_editor_open_partial,
-            Formatter.formatShortFileSize(requireContext(), TextEditorViewModel.maxFileSize)
+            formatBinaryFileSize(TextEditorViewModel.maxFileSize, short = true)
         )
         binding.errorOpenHexButton.setOnClickListener {
             me.zhanghai.android.files.viewer.hex.HexEditorActivity.start(requireContext(), argsFile)
@@ -2356,9 +2356,9 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             R.string.om_text_editor_part_status,
             page.index + 1,
             page.count,
-            Formatter.formatShortFileSize(ctx, page.start),
-            Formatter.formatShortFileSize(ctx, page.end),
-            Formatter.formatShortFileSize(ctx, page.fileSize)
+            formatBinaryFileSize(page.start, short = true),
+            formatBinaryFileSize(page.end, short = true),
+            formatBinaryFileSize(page.fileSize, short = true)
         )
         val palette = me.zhanghai.android.files.theme.custom.OpenManagerPalette.from(ctx)
         binding.partBar.setBackgroundColor(palette.bottomBarBg)
@@ -2440,7 +2440,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val current = sizes.indexOf(TextEditorSettings.getPartSize(ctx))
         MaterialAlertDialogBuilder(ctx)
             .setTitle(R.string.om_text_editor_part_size)
-            .setSingleChoiceItems(sizes.map { Formatter.formatShortFileSize(ctx, it) }.toTypedArray(), current) { dialog, which ->
+            .setSingleChoiceItems(sizes.map { formatBinaryFileSize(it, short = true) }.toTypedArray(), current) { dialog, which ->
                 dialog.dismiss()
                 if (which == current) return@setSingleChoiceItems
                 if (viewModel.isTextChanged.value) {
@@ -2462,8 +2462,8 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         return if (throwable is TextEditorViewModel.FileTooLargeException) {
             getString(
                 R.string.om_text_editor_too_large,
-                Formatter.formatFileSize(ctx, throwable.size),
-                Formatter.formatFileSize(ctx, throwable.maxSize)
+                formatBinaryFileSize(throwable.size),
+                formatBinaryFileSize(throwable.maxSize)
             )
         } else {
             getString(
@@ -2478,7 +2478,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         val size = viewModel.fileSize.value
         if (size > 3 * 1024 * 1024L && !hasWarnedLargeFile) {
             hasWarnedLargeFile = true
-            showToast(getString(R.string.text_editor_large_file_warning, Formatter.formatFileSize(requireContext(), size)))
+            showToast(getString(R.string.text_editor_large_file_warning, formatBinaryFileSize(size)))
         }
     }
 

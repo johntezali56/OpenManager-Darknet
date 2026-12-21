@@ -44,6 +44,7 @@ import me.zhanghai.android.files.databinding.DialogHexFillBinding
 import me.zhanghai.android.files.databinding.DialogHexGotoBinding
 import me.zhanghai.android.files.databinding.DialogHexInsertBinding
 import me.zhanghai.android.files.databinding.ItemHexInspectorCardBinding
+import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.provider.common.newByteChannel
 import me.zhanghai.android.files.provider.common.newInputStream
@@ -407,14 +408,8 @@ class HexEditorActivity : AppActivity() {
         invalidateOptionsMenu()
     }
 
-    private fun formatFileSize(size: Long): String {
-        return when {
-            size < 1024 -> "$size B"
-            size < 1024 * 1024 -> String.format("%.1f KB", size / 1024.0)
-            size < 1024L * 1024 * 1024 -> String.format("%.2f MB", size / (1024.0 * 1024.0))
-            else -> String.format("%.2f GB", size / (1024.0 * 1024.0 * 1024.0))
-        }
-    }
+    /** As the file list and Properties show it (issue #20), whatever the language's decimal mark. */
+    private fun formatFileSize(size: Long): String = formatBinaryFileSize(size)
 
     // ---- search ------------------------------------------------------------------------------
 
