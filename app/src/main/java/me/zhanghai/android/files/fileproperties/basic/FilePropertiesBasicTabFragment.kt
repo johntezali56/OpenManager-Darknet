@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.file.FileItem
@@ -81,11 +80,25 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
                 val textView = addItemView(
                     R.string.file_properties_basic_contents, getDirectoryContentsText(0, 0)
                 )
+                val dotPx = (8 * resources.displayMetrics.density).toInt()
+                val statusDot = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setSize(dotPx, dotPx)
+                    setColor(0xFFEF5350.toInt())
+                }
+                textView.compoundDrawablePadding = (6 * resources.displayMetrics.density).toInt()
+                textView.setCompoundDrawablesRelativeWithIntrinsicBounds(statusDot, null, null, null)
                 contentJob = viewLifecycleOwner.lifecycleScope.launch {
                     getDirectoryContents(
                         path,
                         GET_DIRECTORY_CONTENTS_INTERVAL_MILLIS
-                    ) { (count, size) -> textView.text = getDirectoryContentsText(count, size) }
+                    ) { (count, size), done ->
+                        textView.text = getDirectoryContentsText(count, size)
+                        if (done) {
+                            statusDot.setColor(0xFF66BB6A.toInt())
+                            textView.invalidate()
+                        }
+                    }
                 }
             } else {
                 addItemView(R.string.file_properties_basic_size, getSizeText(file))
@@ -108,37 +121,30 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
     private suspend fun getDirectoryContents(
         directory: Path,
         intervalMillis: Long,
-        listener: (Pair<Int, Long>) -> Unit
+        listener: (Pair<Int, Long>, done: Boolean) -> Unit
     ) {
         withContext(Dispatchers.IO) {
+            val walkScope = this
             var count = 0
             var size = 0L
+            fun postProgress(totalCount: Int, totalSize: Long) {
+                walkScope.launch(Dispatchers.Main) {
+                    if (walkScope.isActive) listener(totalCount to totalSize, false)
+                }
+            }
             // Native walk first (FUSE storage); the old walk when it cannot.
             val native = me.zhanghai.android.files.filejob.NativeWalk.dirSize(directory) { files, dirs, bytes ->
-                if (isActive) {
-                    runBlocking(Dispatchers.Main.immediate) {
-                        if (this@withContext.isActive) listener((files + dirs).toInt() to bytes)
-                    }
-                }
+                if (isActive) postProgress((files + dirs).toInt(), bytes)
                 isActive
             }
             if (native != null) {
-                runBlocking(Dispatchers.Main.immediate) {
-                    if (this@withContext.isActive) listener((native[0] + native[1]).toInt() to native[2])
+                withContext(Dispatchers.Main) {
+                    if (this@withContext.isActive) listener((native[0] + native[1]).toInt() to native[2], true)
                 }
                 return@withContext
             }
             fun notifyListener() {
-                // kotlinc: Suspension functions can be called only within coroutine body
-                //withContext(Dispatchers.Main.immediate) {
-                // We need to keep our job alive to know if it has been canceled before notifying
-                // our listener on main thread.
-                //mainExecutor.execute {
-                runBlocking(Dispatchers.Main.immediate) {
-                    if (this@withContext.isActive) {
-                        listener(count to size)
-                    }
-                }
+                postProgress(count, size)
             }
             Files.walkFileTree(directory, object : FileVisitor<Path> {
                 private var lastTimeMillis = System.currentTimeMillis()
@@ -186,7 +192,9 @@ class FilePropertiesBasicTabFragment : FilePropertiesTabFragment() {
                     return FileVisitResult.CONTINUE
                 }
             })
-            notifyListener()
+            withContext(Dispatchers.Main) {
+                if (this@withContext.isActive) listener(count to size, true)
+            }
         }
     }
 

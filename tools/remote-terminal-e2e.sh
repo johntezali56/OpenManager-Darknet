@@ -8700,6 +8700,21 @@ px_close() {
 }
 adb shell am force-stop $PKG; sleep 1
 adb logcat -c
+# Optional (off by default): no handle until turned on in Settings.
+adb shell "run-as $PKG sed -i 's#<boolean name=\"key_panel_resize_handle\"[^>]*/>##; s#<int name=\"key_panel_split\"[^>]*/>##' $PREFS"
+adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
+    --es "$PKG.extra.PATH_URI" "file://$R19" >/dev/null; sleep 4
+read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"
+log "      by default (off): frame=$FX+$FW A=$WA B=$WB handle=$HX"
+if [ "${HX:-1}" = 0 ] && [ "${WA:-0}" -gt 0 ] && px_close "$WA" "$WB" 4; then
+    pass "the resize handle is off by default and both panels are equal"
+else
+    fail "the resize handle should be off by default (A=$WA B=$WB handle=$HX)"
+fi
+# Turn the handle on in Settings to test resizing.
+adb shell am force-stop $PKG; sleep 1
+adb logcat -c
+adb shell "run-as $PKG sed -i 's#<boolean name=\"key_panel_resize_handle\"[^>]*/>##; s#</map>#<boolean name=\"key_panel_resize_handle\" value=\"true\" /></map>#' $PREFS"
 adb shell am start -W -n "$MAIN" -a android.intent.action.VIEW \
     --es "$PKG.extra.PATH_URI" "file://$R19" >/dev/null; sleep 4
 read -r FX FW WA WB HX HY HL HR <<< "$(pane_state)"

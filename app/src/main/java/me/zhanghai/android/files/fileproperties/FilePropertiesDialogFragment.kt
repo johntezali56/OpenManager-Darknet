@@ -246,12 +246,25 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                 getString(R.string.om_prop_calculating)
             )
             tvSizeOrContents = tvContents
+            // Red dot while calculating, green once finished (GitHub #23).
+            val dotPx = (8 * resources.displayMetrics.density).toInt()
+            val statusDot = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setSize(dotPx, dotPx)
+                setColor(0xFFEF5350.toInt())
+            }
+            tvContents.compoundDrawablePadding = (6 * resources.displayMetrics.density).toInt()
+            tvContents.setCompoundDrawablesRelativeWithIntrinsicBounds(statusDot, null, null, null)
             // Like MT Manager, the count and size grow while the walk runs instead of
             // showing "Calculating…" until it ends (issue #13).
-            fun showContents(folders: Int, files: Int, bytes: Long) {
+            fun showContents(folders: Int, files: Int, bytes: Long, done: Boolean = false) {
                 if (!isAdded) return
                 val humanSize = bytes.asFileSize().formatHumanReadable(context)
                 tvContents.text = getString(R.string.om_props_folders_files_size, folders, files, humanSize)
+                if (done) {
+                    statusDot.setColor(0xFF66BB6A.toInt())
+                    tvContents.invalidate()
+                }
             }
             lifecycleScope.launch(Dispatchers.IO) {
                 val walkScope = this
@@ -305,7 +318,7 @@ class FilePropertiesDialogFragment : AppCompatDialogFragment() {
                         ): FileVisitResult = FileVisitResult.CONTINUE
                     })
                 } catch (_: Throwable) {}
-                withContext(Dispatchers.Main) { showContents(folderCount, fileCount, totalBytes) }
+                withContext(Dispatchers.Main) { showContents(folderCount, fileCount, totalBytes, done = true) }
             }
         } else {
             val sizeBytes = file.attributes.fileSize

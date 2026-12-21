@@ -79,6 +79,24 @@ fn folder_size_matches_a_plain_walk() {
 }
 
 #[test]
+fn flat_large_folder_size_matches_plain_walk() {
+    let root = tmp("walk-flat-size").join("root");
+    fs::create_dir_all(&root).unwrap();
+    let mut expected_bytes = 0u64;
+    for i in 0..1000 {
+        let len = (i * 17) as u64 % 512 + 1;
+        let data = vec![b'a'; len as usize];
+        fs::write(root.join(format!("f_{i:04}.dat")), &data).unwrap();
+        expected_bytes += len;
+    }
+    let link = root.join("sym");
+    std::os::unix::fs::symlink(root.join("f_0001.dat"), &link).unwrap();
+    expected_bytes += fs::symlink_metadata(&link).unwrap().len();
+    let s = dir_size(&root, &AtomicBool::new(false), Duration::from_millis(50), &mut |_| true).unwrap();
+    assert_eq!((s.files, s.dirs, s.bytes), (1001, 0, expected_bytes));
+}
+
+#[test]
 fn duplicates_are_found_exactly() {
     let root = tmp("walk-dups").join("root");
     fs::create_dir_all(root.join("a/b")).unwrap();

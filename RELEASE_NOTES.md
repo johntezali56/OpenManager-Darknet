@@ -1,3 +1,24 @@
+# OpenManager v3.6.16: SFTP y SSH más rápidos y eficientes, terminal fluida bajo ráfagas, y cálculo de carpetas en paralelo
+
+### ⚡ SFTP y SSH más eficientes y con menos consumo
+- **Ventana SFTP adaptativa:** antes se enviaban siempre 32 peticiones a la vez. Ahora el controlador mide el RTT (RFC 6298) y el ancho de banda real para ajustar las peticiones en vuelo:
+  - En archivos pequeños (16 KiB con 180 ms de latencia) pasa de 64 peticiones a 9.
+  - En enlaces WAN de 180 ms la lectura sube de 5,70 a 10,20 MB/s y la escritura de 5,41 a 10,04 MB/s (menos tiempo con la radio encendida).
+  - Bajo *bufferbloat* el RTT medio cae de 937,9 a 133,5 ms manteniendo el mismo rendimiento; con servidores que limitan a 16 KiB la lectura pasa de 2,84 a 8,52 MB/s.
+- **Cifrados AEAD primero:** SSH prioriza `chacha20-poly1305` y AES-GCM (más rápidos y seguros en móviles; 66–84 MB/s frente a 55 MB/s de `aes128-ctr + hmac-sha1`), manteniendo los cifrados heredados al final por compatibilidad.
+- **Reconexión con espera aleatoria (*decorrelated jitter*):** evita tormentas de reconexión al volver la red (retraso medio de 4064 a 2659 ms; con 16 pestañas a la vez, como mucho 5 reintentan en los mismos 100 ms).
+- **Eco local y reloj de ejecución:** se corrige el truncado del estimador de RTT en el eco local (25 ms reales ya no se quedaban en 18 ms) y el contador de la barra de la terminal se alinea al segundo exacto (de 41 segundos saltados en 3600 ticks a 0).
+
+### 🖥️ Terminal más fluida bajo ráfagas y caché de glifos
+- La salida masiva se procesa en cortes de hasta `4 ms` (`8 KiB`) por mensaje para que la interfaz siga respondiendo al tacto; el p99 de bloqueo baja de 11,1 a 5,8 ms en CJK, de 3,1 a 2,3 ms en Braille y de 4,0 a 3,1 ms en ANSI.
+- El renderizador usa una tabla de 4096 ranuras con hash de Fibonacci y direccionamiento abierto (vacía al 50% de carga), elimina todas las divisiones en coma flotante por celda y omite los espacios vacíos al final de cada racha (hasta un 71% menos de caracteres enviados al motor de texto).
+
+### 📁 Carpetas más rápidas y mejoras de interfaz
+- **Cálculo de tamaño de carpetas en paralelo (#24):** en carpetas planas grandes (p. ej. fotos o cachés con miles de archivos), el caminante nativo en Rust reparte ahora las llamadas `fstatat` en lotes entre varios hilos en lugar de hacerlas una a una en un solo hilo, usa `fstatat` también para enlaces simbólicos y evita despertares innecesarios de hilos. Además, la pestaña Básica de Propiedades ya no bloquea el hilo nativo al refrescar el progreso.
+- **Indicador de cálculo en Propiedades (#23):** un punto rojo indica que se está calculando el tamaño de la carpeta y cambia a verde al terminar. (El renombrado por lotes de archivos y carpetas ya está disponible en Selección → ⋮ → «Renombrar por lotes».)
+- **Tirador para redimensionar paneles opcional:** ahora viene desactivado por defecto para dejar ambos paneles iguales; se puede activar en **Preferencias → Apariencia → Tirador para redimensionar paneles**.
+- **Carpeta vacía más limpia:** se quitó el icono gigante de 240 dp sobre «Sin archivos».
+
 # OpenManager v3.6.15: Una terminal más rápida y estable, tamaños en unidades de 1024 y escribir sobre la lista para filtrar
 
 ### ⚡ Terminal más rápida
