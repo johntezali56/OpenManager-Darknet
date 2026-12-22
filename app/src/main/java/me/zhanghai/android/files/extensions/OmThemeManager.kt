@@ -81,12 +81,22 @@ object OmThemeManager {
         val dir = activeDir ?: return null
         val relPath = manifest.icons[slot] ?: return null
         val cacheKey = "${manifest.id}:$slot"
-        iconCache.get(cacheKey)?.let { return BitmapDrawable(context.resources, it) }
+        iconCache.get(cacheKey)?.let { return toIconDrawable(context, it) }
         val file = File(dir, relPath)
         if (!file.isFile) return null
         val bitmap = runCatching { BitmapFactory.decodeFile(file.path) }.getOrNull() ?: return null
         iconCache.put(cacheKey, bitmap)
-        return BitmapDrawable(context.resources, bitmap)
+        return toIconDrawable(context, bitmap)
+    }
+
+    /** Treats any custom icon pack PNG/WebP as a 24dp vector-sized drawable, crisp at every DPI. */
+    private fun toIconDrawable(context: Context, bitmap: Bitmap): BitmapDrawable {
+        val maxDim = maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
+        val iconDensity = ((maxDim / 24f) * android.util.DisplayMetrics.DENSITY_DEFAULT).toInt().coerceAtLeast(1)
+        bitmap.density = iconDensity
+        return BitmapDrawable(context.resources, bitmap).apply {
+            setTargetDensity(context.resources.displayMetrics.densityDpi)
+        }
     }
 
     fun applyTheme(context: Context, themeId: String?): Long {
