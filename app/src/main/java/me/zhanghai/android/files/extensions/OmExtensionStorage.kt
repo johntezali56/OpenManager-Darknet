@@ -120,11 +120,6 @@ object OmExtensionStorage {
                         put("manifest", rec.manifest.toJson())
                         put("installedAtMs", rec.installedAtMs)
                         put("sha256", rec.sha256)
-                        if (rec.settingsValues.isNotEmpty()) {
-                            put("settingsValues", JSONObject().apply {
-                                rec.settingsValues.forEach { (k, v) -> put(k, v) }
-                            })
-                        }
                     })
                 }
             })
