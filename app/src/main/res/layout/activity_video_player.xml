@@ -119,30 +119,6 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/btnVideoStats"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/om_video_stats"
-                android:fontFamily="monospace"
-                android:gravity="center"
-                android:minWidth="44dp"
-                android:text="i"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/btnVideoLocate"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/om_smart_open_location"
-                android:src="@drawable/directory_icon_white_24dp"
-                app:tint="#FFFFFF" />
-
             <!-- Picture-in-picture; a long press turns entering it on Home on or off. -->
             <ImageButton
                 android:id="@+id/btnVideoPip"
@@ -174,10 +150,21 @@
                 android:contentDescription="@string/om_video_aspect_ratio"
                 android:src="@drawable/ic_aspect_ratio_24dp"
                 app:tint="#FFFFFF" />
+
+            <!-- Statistics, open location and delete: one more button each does not fit in 360 dp. -->
+            <ImageButton
+                android:id="@+id/btnVideoMore"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/om_more_options"
+                android:src="@drawable/more_vertical_icon_white_24dp"
+                app:tint="#FFFFFF" />
         </LinearLayout>
 
         <!-- Center: previous video, play/pause, next video (the folder's videos). -->
         <LinearLayout
+            android:id="@+id/videoCenterControls"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"

@@ -23,6 +23,7 @@ import coil.request.Options
 import coil.size.Dimension
 import java8.nio.file.Path
 import java8.nio.file.attribute.BasicFileAttributes
+import kotlinx.coroutines.CancellationException
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.compat.use
 import me.zhanghai.android.files.file.MimeType
@@ -76,8 +77,13 @@ class PathAttributesFetcher(
         val (width, height) = options.size
         val px = maxOf((width as? Dimension.Pixels)?.px ?: 0, (height as? Dimension.Pixels)?.px ?: 0)
         // Ultra RAM: the memory cache is tiny, so expensive thumbnails (video frame, APK icon,
-        // PDF page) are kept as small files instead of being made again on every scroll back.
-        if (px !in 1..512 || !(PerformanceModeManager.isEnabled || keepVideoFrameOnDisk())) return fetchUncached()
+        // PDF page) are kept as small files instead of being made again on every scroll back. So is
+        // the icon of an APK only root can read, which takes a copy of the whole file.
+        if (px !in 1..512 ||
+            !(PerformanceModeManager.isEnabled || keepVideoFrameOnDisk() || isApkOnlyRootCanRead())
+        ) {
+            return fetchUncached()
+        }
         val context = options.context
         val key = ThumbnailDiskCache.key(
             path.toString(), attributes.lastModifiedInstant.toEpochMilli(), attributes.size(), px
@@ -112,6 +118,12 @@ class PathAttributesFetcher(
         return VideoThumbnailPolicy.shouldKeep(
             attributes.lastModifiedInstant.toEpochMilli(), System.currentTimeMillis(), videos
         )
+    }
+
+    private fun isApkOnlyRootCanRead(): Boolean {
+        val (path, attributes) = data
+        return AndroidFileTypeDetector.getMimeType(path, attributes).asMimeType().isApk &&
+            ReadableApkCopy.isNeeded(path)
     }
 
     private suspend fun fetchUncached(): FetchResult? {
@@ -154,7 +166,14 @@ class PathAttributesFetcher(
         when {
             mimeType.isApk && path.isGetPackageArchiveInfoCompatible -> {
                 try {
-                    return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                    if (!ReadableApkCopy.isNeeded(path)) {
+                        return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                    }
+                    return ReadableApkCopy.use(path, attributes.size(), options.context.cacheDir) {
+                        appIconFetcherFactory.create(it, options, imageLoader).fetch()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }

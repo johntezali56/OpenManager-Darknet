@@ -113,6 +113,41 @@ class VideoPlaylistTest {
     }
 
     @Test
+    fun removingTheCurrentGoesToTheNextOrThePreviousAfterTheLast() {
+        val list = VideoPlaylist(listOf("a", "b", "c"), 1)
+        assertEquals("c", list.removeCurrent())
+        assertEquals(listOf("a", "c"), list.items)
+        assertEquals(1, list.currentIndex)
+        // The last one: back to the one before.
+        assertEquals("a", list.removeCurrent())
+        assertEquals(0, list.currentIndex)
+        assertNull(list.next())
+        // The only one: nothing left.
+        assertNull(list.removeCurrent())
+        assertEquals(0, list.size)
+        assertEquals(-1, list.currentIndex)
+        assertNull(list.removeCurrent())
+    }
+
+    @Test
+    fun removingWhileShuffledKeepsTheRestOfTheOrder() {
+        val all = (0 until 8).map { "v$it" }
+        val order = VideoPlaylist(all, 3, Random(7)).run {
+            setShuffled(true)
+            listOf(current!!) + (1 until size).map { next()!! }
+        }
+        val list = VideoPlaylist(all, 3, Random(7)).apply { setShuffled(true) }
+        assertEquals(order[1], list.next())
+        assertEquals(order[2], list.removeCurrent())
+        assertEquals(order.drop(3), generateSequence { list.next(wrap = false) }.toList())
+        assertEquals(all - order[1], list.items)
+        // Shuffle off afterwards: the list's order, on the same video.
+        val now = list.current
+        list.setShuffled(false)
+        assertEquals(now, list.current)
+    }
+
+    @Test
     fun naturalOrderSortsNumbersByValue() {
         val names = listOf("Episode 10.mp4", "episode 2.mp4", "Episode 1.mp4", "clip.mp4", "Episode 02b.mp4")
         assertEquals(

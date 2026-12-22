@@ -5,11 +5,13 @@
 
 package me.zhanghai.android.files.vault
 
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -19,6 +21,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import me.zhanghai.android.files.BuildConfig
+import me.zhanghai.android.files.R
+import me.zhanghai.android.files.vault.VaultAuth.secure
 import me.zhanghai.android.files.viewer.video.VideoPlayerActivity
 import java.io.File
 
@@ -74,6 +78,26 @@ class VaultPlayerActivity : VideoPlayerActivity() {
 
     override val pauseBlurSpec: me.zhanghai.android.files.viewer.video.PauseBlurProcessor.Spec
         get() = me.zhanghai.android.files.viewer.video.PauseBlurProcessor.VAULT_SPEC
+
+    // Straight from the vault, as its list does: never through the recycle bin, and the question
+    // (with the name) stays out of screenshots like every screen of the vault.
+    override fun canDelete(): Boolean = VaultSession.isUnlocked
+
+    override fun deleteMessage(): String =
+        getString(R.string.om_vault_delete_confirm, intent.getStringExtra(VideoPlayerActivity.EXTRA_DISPLAY_NAME).orEmpty())
+
+    override fun onDeleteDialogCreated(dialog: Dialog) {
+        dialog.secure()
+    }
+
+    override fun deleteVideo(): Boolean {
+        if (!VaultSession.isUnlocked || !file.delete()) {
+            Toast.makeText(this, R.string.file_job_delete_error_title, Toast.LENGTH_SHORT).show()
+            return false
+        }
+        VaultConfig.thumbFile(file).delete()
+        return true
+    }
 
     override fun onPlayerCreated(player: ExoPlayer) {
         player.addListener(object : Player.Listener {
