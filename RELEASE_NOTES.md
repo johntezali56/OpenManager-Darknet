@@ -1,3 +1,15 @@
+# OpenManager v3.6.21: Pulido completo de `.omplugin` y `.omtheme`, acciones en pulsación larga y selector de idioma en traducción
+
+### 🎨 Temas `.omtheme` completos y restauración limpia
+- Los **17 iconos** personalizables se aplican ahora también a los botones `toolbar_menu` y `toolbar_more` del explorador.
+- Al cambiar o desactivar un tema, tanto el explorador como la terminal restauran los iconos y tintes vectoriales originales según el estilo de iconos activo (corregido también que abrir una sesión de terminal pisara los iconos de detener y auditar).
+- Actualización en vivo en el explorador aunque dos temas compartan colores y solo cambien sus iconos.
+
+### 🧩 Plugins `.omplugin` en pulsación larga y traductor mejorado
+- El menú de pulsación larga (`MtFileMenuHelper`) muestra las acciones de terminal de los plugins activos (p. ej. **Run Python · Python Runner** sobre `.py`).
+- El diálogo de traducción por plugin en el editor de texto se abre al instante con selector de **11 idiomas** (`OmTranslateLanguages`), recuerda el último elegido y reutiliza en memoria los idiomas ya traducidos sin repetir llamadas de red.
+- Nuevas pruebas unitarias para el esquema real `registry.json` v1, cambios de tema, tamaño de iconos y selección de idioma.
+
 # OpenManager v3.6.20: Tienda de plugins `.omplugin` y temas `.omtheme`, barra inferior del menú lateral fija y repo oficial en GitHub
 
 ### 🧩 Plugins `.omplugin` y temas `.omtheme` (seguros y en < 0,1 s)

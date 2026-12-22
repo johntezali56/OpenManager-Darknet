@@ -1,0 +1,5 @@
+• .omtheme: all 17 icon slots now include explorer toolbar_menu and toolbar_more; removing a theme restores original vector icons and tints
+• Live theme refresh now updates open explorer screens even when only icons change; fixed terminal sessions overwriting stop/audit theme icons
+• Long-press menu now shows matching .omplugin file actions (e.g. Run Python on .py)
+• Plugin text translation dialog opens immediately with an 11-language picker, remembers last choice, and caches translations in-dialog
+• Added unit tests for real registry.json v1, theme swaps, icon bounds, and language selection
