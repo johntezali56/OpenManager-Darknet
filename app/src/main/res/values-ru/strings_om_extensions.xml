@@ -34,5 +34,6 @@
     <string name="om_ext_translate_result_title">Перевод</string>
     <string name="om_ext_translate_replace">Заменить</string>
     <string name="om_ext_translate_error_format">Ошибка перевода: %1$s</string>
+    <string name="om_ext_translate_to_format">Перевести на: %1$s</string>
     <string name="om_ext_open_default">Открыть как обычно</string>
 </resources>
