@@ -7,9 +7,11 @@ package me.zhanghai.android.files.terminal
 
 import android.app.Dialog
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -35,7 +37,9 @@ class TerminalPreferencesDialog : DialogFragment() {
             null,
             false
         )
-        OpenManagerPalette.from(ctx).applyToDialogSurface(container)
+        val palette = OpenManagerPalette.from(ctx)
+        palette.applyToDialogSurface(container)
+        applyCardTheme(container, palette)
 
         val textStartPathValue = container.findViewById<TextView>(R.id.textStartPathValue)
         val textFontSizeValue = container.findViewById<TextView>(R.id.textFontSizeValue)
@@ -54,10 +58,10 @@ class TerminalPreferencesDialog : DialogFragment() {
             if (isInstalled) {
                 val ver = TerminalExpansionManager.getTermexVersion(ctx) ?: "v3.8 arm64"
                 textExpansionValue.text = getString(R.string.terminal_pref_expansion_installed) + " ($ver)"
-                textExpansionValue.setTextColor(Color.parseColor("#4CAF50"))
+                textExpansionValue.setTextColor(Color.parseColor(if (palette.isDark) "#4CAF50" else "#2E7D32"))
             } else {
                 textExpansionValue.text = getString(R.string.terminal_pref_expansion_not_installed)
-                textExpansionValue.setTextColor(Color.parseColor("#FF9800"))
+                textExpansionValue.setTextColor(Color.parseColor(if (palette.isDark) "#FF9800" else "#E65100"))
             }
         }
         updateExpansionStatus()
@@ -155,5 +159,40 @@ class TerminalPreferencesDialog : DialogFragment() {
         builder.setView(container)
         builder.setPositiveButton(android.R.string.ok, null)
         return builder.create().bindToLifecycle(this)
+    }
+
+    private fun applyCardTheme(container: View, palette: OpenManagerPalette) {
+        val density = resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
+        val radiusPx = 12f * density
+        val cardIds = intArrayOf(
+            R.id.cardEnvSection,
+            R.id.cardDisplaySection,
+            R.id.cardSystemSection
+        )
+        for (id in cardIds) {
+            val card = container.findViewById<ViewGroup>(id) ?: continue
+            card.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radiusPx
+                setColor(palette.cardBg)
+                setStroke(strokePx, palette.dividerLineColor)
+            }
+            for (i in 0 until card.childCount) {
+                val child = card.getChildAt(i)
+                if (child.tag == "om_divider") {
+                    child.setBackgroundColor(palette.dividerLineColor)
+                }
+            }
+        }
+        val headerIds = intArrayOf(
+            R.id.labelEnvSection,
+            R.id.labelDisplaySection,
+            R.id.labelSystemSection
+        )
+        for (id in headerIds) {
+            container.findViewById<TextView>(id)?.setTextColor(palette.accentColor)
+        }
+        container.findViewById<TextView>(R.id.textFontSizeValue)?.setTextColor(palette.accentColor)
     }
 }

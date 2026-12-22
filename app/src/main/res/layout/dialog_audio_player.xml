@@ -139,12 +139,13 @@
             android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_repeat_24dp"
-            app:tint="#666666"
+            app:tint="#C8C8C8"
             android:contentDescription="@string/om_audio_repeat" />
 
         <Space
-            android:layout_width="16dp"
-            android:layout_height="wrap_content" />
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/btnAudioPrevious"
@@ -156,8 +157,9 @@
             android:contentDescription="@string/om_audio_previous" />
 
         <Space
-            android:layout_width="16dp"
-            android:layout_height="wrap_content" />
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
 
         <!-- Play/Pause Circle Button -->
         <FrameLayout
@@ -179,8 +181,9 @@
         </FrameLayout>
 
         <Space
-            android:layout_width="16dp"
-            android:layout_height="wrap_content" />
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/btnAudioNext"
@@ -192,8 +195,9 @@
             android:contentDescription="@string/om_audio_next" />
 
         <Space
-            android:layout_width="16dp"
-            android:layout_height="wrap_content" />
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
 
         <ImageButton
             android:id="@+id/btnAudioShuffle"
@@ -201,7 +205,7 @@
             android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_shuffle_24dp"
-            app:tint="#666666"
+            app:tint="#C8C8C8"
             android:contentDescription="@string/om_audio_shuffle" />
     </LinearLayout>
 </LinearLayout>

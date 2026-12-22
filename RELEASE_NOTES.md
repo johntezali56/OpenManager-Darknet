@@ -1,3 +1,20 @@
+# OpenManager v3.6.19: Ajustes de terminal en tema claro, reproductor de audio, barra de desplazamiento en ARSC y respaldo para APKs en Segundo Espacio
+
+### 🎨 Ajustes de terminal legibles en modo claro, oscuro y AMOLED
+- Las tarjetas, divisores y encabezados del diálogo **Ajustes de terminal** ahora siguen la paleta activa de la app (`OpenManagerPalette`). Se corrige el texto negro ilegible sobre tarjetas oscuras en modo claro.
+- Mejor contraste para el estado del paquete de expansión en modo claro.
+
+### 🎧 Reproductor de audio
+- Los botones **Repetir** y **Aleatorio** ya no se recortan en pantallas o diálogos estrechos (los espaciadores fijos pasan a ser flexibles).
+- Mayor contraste cuando están inactivos (`#666666 → #C8C8C8`).
+
+### 🌐 Traductor de `resources.arsc`
+- Añadida barra de desplazamiento rápido arrastrable (`ThemedFastScroller`) para moverse al instante entre miles de cadenas.
+
+### 📱 APKs de Segundo Espacio
+- Respaldo automático a copia temporal con root cuando el montaje FUSE/Segundo Espacio indica `canRead() == true` pero bloquea el análisis directo (`getPackageArchiveInfo` devuelve `null`), tanto en iconos de lista (serializados y cacheados en disco) como en diálogos de APK.
+- La copia temporal se marca como solo lectura (`setReadOnly()`) antes de abrirla en Android 14+/HyperOS y registra avisos claros en `logcat` (`OMApkIcon`) si falla.
+
 # OpenManager v3.6.18: Búsquedas DEX ultrarrápidas con cadenas gigantes, archivos con «:», notificaciones más ligeras y APKs en Segundo Espacio
 
 ### 🧩 Editor DEX ágil incluso con cadenas y búsquedas de megabytes
