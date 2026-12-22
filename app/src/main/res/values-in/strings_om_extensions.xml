@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">Plugin &amp; Tema</string>
+    <string name="om_ext_perf_subtitle_format">Plugin: %1$d ms · Tema: %2$d ms</string>
+    <string name="om_ext_tab_installed">Terpasang</string>
+    <string name="om_ext_tab_store">Toko</string>
+    <string name="om_ext_tab_repos">Repo</string>
+    <string name="om_ext_search_hint">Cari plugin atau tema…</string>
+    <string name="om_ext_import_file">Impor .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">Tambah repo GitHub</string>
+    <string name="om_ext_refresh">Muat ulang</string>
+    <string name="om_ext_section_plugins">PLUGIN (%1$d)</string>
+    <string name="om_ext_section_themes">TEMA (%1$d)</string>
+    <string name="om_ext_no_plugins">Belum ada plugin terpasang. Buka tab Toko atau impor berkas .omplugin.</string>
+    <string name="om_ext_no_themes">Belum ada tema terpasang. Buka tab Toko atau impor berkas .omtheme.</string>
+    <string name="om_ext_reset_theme">Kembali ke tema bawaan</string>
+    <string name="om_ext_active">Aktif</string>
+    <string name="om_ext_apply">Terapkan</string>
+    <string name="om_ext_update">Perbarui</string>
+    <string name="om_ext_reinstall">Pasang ulang</string>
+    <string name="om_ext_theme_applied_ms">%1$s diterapkan dalam %2$d ms</string>
+    <string name="om_ext_theme_reset_ms">Tema direset dalam %1$d ms</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d ikon kustom</string>
+    <string name="om_ext_store_empty">Belum ada item dimuat. Ketuk Muat ulang untuk mengambil indeks GitHub.</string>
+    <string name="om_ext_permissions_format">Izin: %1$s</string>
+    <string name="om_ext_no_permissions">Tidak memerlukan izin khusus.</string>
+    <string name="om_ext_install_confirm_format">Versi %1$s oleh %2$s\n\nIzin:\n%3$s</string>
+    <string name="om_ext_installed_ms">%1$s terpasang dalam %2$d ms</string>
+    <string name="om_ext_install_failed_format">Gagal memasang: %1$s</string>
+    <string name="om_ext_invalid_repo">Masukkan owner/repo, tautan https://github.com/owner/repo, atau URL registry.json.</string>
+    <string name="om_ext_repo_count_format">%1$d item</string>
+    <string name="om_ext_repo_not_loaded">Belum dimuat ulang</string>
+    <string name="om_ext_repo_errors_format">Gagal memuat ulang %1$d repo.</string>
+    <string name="om_ext_translate_result_title">Terjemahan</string>
+    <string name="om_ext_translate_replace">Ganti</string>
+    <string name="om_ext_translate_error_format">Kesalahan terjemahan: %1$s</string>
+    <string name="om_ext_open_default">Buka normal</string>
+</resources>

@@ -10,7 +10,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -46,8 +45,8 @@ object OmActionExecutor {
         "uppercase" -> text.uppercase()
         "lowercase" -> text.lowercase()
         "trim" -> text.trim()
-        "base64_encode" -> Base64.encodeToString(text.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        "base64_decode" -> String(Base64.decode(text.trim(), Base64.DEFAULT), Charsets.UTF_8)
+        "base64_encode" -> encodeBase64(text.toByteArray(Charsets.UTF_8))
+        "base64_decode" -> String(decodeBase64(text), Charsets.UTF_8)
         "url_encode" -> OmPackageSecurity.percentEncode(text)
         "url_decode" -> java.net.URLDecoder.decode(text, "UTF-8")
         "sha256" -> OmPackageSecurity.sha256Hex(text.toByteArray(Charsets.UTF_8))
@@ -157,5 +156,43 @@ object OmActionExecutor {
             }
             return out.toString(Charsets.UTF_8.name())
         }
+    }
+
+    private const val B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+    private fun encodeBase64(bytes: ByteArray): String {
+        val sb = StringBuilder(((bytes.size + 2) / 3) * 4)
+        var i = 0
+        while (i < bytes.size) {
+            val b0 = bytes[i++].toInt() and 0xFF
+            val hasB1 = i < bytes.size
+            val b1 = if (hasB1) bytes[i++].toInt() and 0xFF else 0
+            val hasB2 = i < bytes.size
+            val b2 = if (hasB2) bytes[i++].toInt() and 0xFF else 0
+            sb.append(B64_ALPHABET[b0 ushr 2])
+            sb.append(B64_ALPHABET[((b0 and 0x03) shl 4) or (b1 ushr 4)])
+            sb.append(if (hasB1) B64_ALPHABET[((b1 and 0x0F) shl 2) or (b2 ushr 6)] else '=')
+            sb.append(if (hasB2) B64_ALPHABET[b2 and 0x3F] else '=')
+        }
+        return sb.toString()
+    }
+
+    private fun decodeBase64(input: String): ByteArray {
+        val clean = input.filterNot { it.isWhitespace() }
+        val out = ByteArrayOutputStream((clean.length * 3) / 4)
+        var buffer = 0
+        var bits = 0
+        for (ch in clean) {
+            if (ch == '=') break
+            val idx = B64_ALPHABET.indexOf(ch)
+            if (idx < 0) throw OmFormatException("Invalid base64 character")
+            buffer = (buffer shl 6) or idx
+            bits += 6
+            if (bits >= 8) {
+                bits -= 8
+                out.write((buffer ushr bits) and 0xFF)
+            }
+        }
+        return out.toByteArray()
     }
 }
