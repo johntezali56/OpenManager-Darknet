@@ -1524,7 +1524,7 @@ class FileListActivity : AppActivity() {
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads,
             R.id.drawerItemAndroidData, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemConnections,
-            R.id.drawerItemTerminal, R.id.drawerItemRecycleBin, R.id.drawerItemAbout
+            R.id.drawerItemStore, R.id.drawerItemTerminal, R.id.drawerItemRecycleBin, R.id.drawerItemAbout
         )
         for (id in ids) {
             val item = findViewById<View>(id) ?: continue
@@ -1552,13 +1552,6 @@ class FileListActivity : AppActivity() {
     }
 
     private fun setupDrawerControls() {
-        // Fit again when the room changes (rotation, insets) or the list does (storage bars
-        // arriving, a bookmark added, a section folded).
-        val fitOnResize = View.OnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) v.post { fitDrawerContent() }
-        }
-        findViewById<View>(R.id.navigationDrawerView)?.addOnLayoutChangeListener(fitOnResize)
-        findViewById<ViewGroup>(R.id.drawerScrollView)?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
         setupDrawerSections()
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {
             val dark = isDarkThemeShown
@@ -1736,6 +1729,11 @@ class FileListActivity : AppActivity() {
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             }
+        }
+
+        findViewById<View>(R.id.drawerItemStore)?.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.START)
+            me.zhanghai.android.files.extensions.OmStoreActivity.start(this)
         }
 
         findViewById<View>(R.id.drawerItemAbout).setOnClickListener {
@@ -2007,48 +2005,23 @@ class FileListActivity : AppActivity() {
         }
         refreshDrawerBookmarks()
         applyDrawerPalette(OpenManagerPalette.from(this))
-        fitDrawerContent()
+        logDrawerFit()
     }
 
     /**
-     * The side bar's list at its own height, with About and Exit right below it (no gap above
-     * them); a list taller than the room scrolls above the fixed footer. Rows and text keep
-     * their size (14.5 sp titles, 36 dp icon circles): with many bookmarks the sections fold
-     * under their headers ([setupDrawerSections]) instead of the rows shrinking.
+     * Debug builds log whether the side bar's list fits above About and Exit (read by the E2E).
+     * The layout itself does the fitting: the list takes the room above the pinned footer and
+     * scrolls when it is taller. Rows and text keep their size (14.5 sp titles, 36 dp icon
+     * circles): with many bookmarks the sections fold under their headers ([setupDrawerSections]).
      */
-    private fun fitDrawerContent() {
-        val drawer = findViewById<LinearLayout>(R.id.navigationDrawerView) ?: return
-        val scroll = findViewById<View>(R.id.drawerScrollView) ?: return
-        val content = (scroll as? ViewGroup)?.getChildAt(0) ?: return
-        val space = findViewById<View>(R.id.drawerBottomSpace) ?: return
-        if (drawer.height <= 0) return
-        var others = drawer.paddingTop + drawer.paddingBottom
-        for (i in 0 until drawer.childCount) {
-            val child = drawer.getChildAt(i)
-            if (child === scroll || child === space || child.visibility == View.GONE) continue
-            val lp = child.layoutParams as ViewGroup.MarginLayoutParams
-            others += child.height + lp.topMargin + lp.bottomMargin
-        }
-        val room = drawer.height - others
-        val list = content.height + scroll.paddingTop + scroll.paddingBottom
-        val fits = list in 1 until room
-        val lp = scroll.layoutParams as LinearLayout.LayoutParams
-        val height = if (fits) list else 0
-        val weight = if (fits) 0f else 1f
-        if (lp.height != height || lp.weight != weight) {
-            lp.height = height
-            lp.weight = weight
-            scroll.layoutParams = lp
-        }
-        val spaceLp = space.layoutParams as LinearLayout.LayoutParams
-        if (spaceLp.weight != 1f) {
-            spaceLp.weight = 1f
-            space.layoutParams = spaceLp
-        }
-        space.isVisible = fits
-        if (BuildConfig.DEBUG) {
+    private fun logDrawerFit() {
+        if (!BuildConfig.DEBUG) return
+        val scroll = findViewById<ViewGroup>(R.id.drawerScrollView) ?: return
+        scroll.post {
+            val room = scroll.height
+            val list = (scroll.getChildAt(0)?.height ?: 0) + scroll.paddingTop + scroll.paddingBottom
             val dp = resources.displayMetrics.density
-            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=$fits roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
+            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=${list <= room} roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
         }
     }
 
@@ -3383,16 +3356,53 @@ class FileListActivity : AppActivity() {
         findViewById<View>(R.id.layoutDrawerHeader)?.setBackgroundColor(palette.drawerHeaderBg)
         findViewById<View>(R.id.drawerFooterDivider)?.setBackgroundColor(palette.dividerLineColor)
         findViewById<ImageView>(R.id.btnDrawerSettings)?.let {
-            ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
+            val custom = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "nav_settings")
+            if (custom != null) {
+                it.setImageDrawable(custom)
+                ImageViewCompat.setImageTintList(it, null)
+            } else {
+                ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
+            }
         }
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.let {
             ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
         }
         applyPaletteToDrawerTree(drawerView, palette)
+        applyCustomThemeIcons()
         for ((headerId, _, _) in DRAWER_SECTIONS) {
             findViewById<TextView>(headerId)?.let {
                 TextViewCompat.setCompoundDrawableTintList(it, ColorStateList.valueOf(it.currentTextColor))
             }
+        }
+    }
+
+    private fun applyCustomThemeIcons() {
+        val tm = me.zhanghai.android.files.extensions.OmThemeManager
+        fun findFirstImage(v: View?): ImageView? {
+            if (v is ImageView) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    findFirstImage(v.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+        val rowSlots = listOf(
+            R.id.drawerItemAbout to "nav_about",
+            R.id.drawerItemExit to "nav_exit",
+            R.id.drawerItemTerminal to "nav_terminal",
+            R.id.drawerItemTextEditor to "nav_editor",
+            R.id.drawerItemInstalledApps to "nav_apps",
+            R.id.btnBottomHome to "bottom_home",
+            R.id.btnBottomAdd to "bottom_add",
+            R.id.btnBottomSwap to "bottom_swap"
+        )
+        for ((viewId, slot) in rowSlots) {
+            val icon = tm.resolveIcon(this, slot) ?: continue
+            val img = findFirstImage(findViewById(viewId)) ?: continue
+            img.setImageDrawable(icon)
+            ImageViewCompat.setImageTintList(img, null)
+            img.setTag(R.id.tag_ui_icon_bg, true)
         }
     }
 
@@ -4696,7 +4706,7 @@ class FileListActivity : AppActivity() {
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads, R.id.drawerItemAndroidData,
             R.id.drawerItemAddStorage, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
-            R.id.drawerItemConnections, R.id.drawerItemRecycleBin
+            R.id.drawerItemConnections, R.id.drawerItemStore, R.id.drawerItemRecycleBin
         )
         /** Menu entries whose icons keep their own colors. */
         private val COLORED_MENU_ICONS = setOf(R.id.mt_menu_search_text, R.id.mt_menu_export_file_list)

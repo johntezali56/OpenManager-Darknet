@@ -545,6 +545,13 @@
             android:theme="@style/Theme.MaterialFiles" />
 
         <activity
+            android:name="me.zhanghai.android.files.extensions.OmStoreActivity"
+            android:exported="false"
+            android:label="@string/om_ext_store_title"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MaterialFiles" />
+
+        <activity
             android:name="me.zhanghai.android.files.about.AboutActivity"
             android:exported="false"
             android:label="@string/about_title"

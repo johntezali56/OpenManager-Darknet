@@ -1,0 +1,5 @@
+• New .omplugin and .omtheme ecosystem: fast (< 100 ms), sandboxed, no arbitrary DEX/SO execution
+• Built-in Store (Tools → Plugins & Themes) supporting multi-item GitHub repos (registry.json) with SHA-256 verification and permission previews
+• Official repo pre-added (uamo11/OpenManager-Plugins) with Python Runner, Text Translator, and Cyber Emerald theme (17 custom icons including terminal_send)
+• Text editor selection menu supports plugin actions; file tap runs matching plugin actions (e.g. .py)
+• Navigation drawer footer (About / Exit) is now permanently pinned to the bottom edge on all screen sizes

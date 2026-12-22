@@ -1,0 +1,5 @@
+• Nuevo ecosistema .omplugin y .omtheme: ultrarrápido (< 100 ms), seguro y sin ejecución DEX/SO arbitraria
+• Tienda integrada (Herramientas → Plugins y Temas) compatible con repos de GitHub (registry.json) con verificación SHA-256 y vista previa de permisos
+• Repo oficial preconfigurado (uamo11/OpenManager-Plugins) con Python Runner, Text Translator y el tema Cyber Emerald (17 iconos propios incluyendo terminal_send)
+• El menú de selección del editor y la apertura de archivos (.py, etc.) integran las acciones de plugins instalados
+• La barra inferior del menú lateral (Acerca de / Salir) queda siempre fijada al borde inferior de la pantalla

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">Plugins e Temas</string>
+    <string name="om_ext_perf_subtitle_format">Plugins: %1$d ms · Tema: %2$d ms</string>
+    <string name="om_ext_tab_installed">Instalados</string>
+    <string name="om_ext_tab_store">Loja</string>
+    <string name="om_ext_tab_repos">Repos</string>
+    <string name="om_ext_search_hint">Pesquisar plugins ou temas…</string>
+    <string name="om_ext_import_file">Importar .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">Adicionar repo do GitHub</string>
+    <string name="om_ext_refresh">Atualizar</string>
+    <string name="om_ext_section_plugins">PLUGINS (%1$d)</string>
+    <string name="om_ext_section_themes">TEMAS (%1$d)</string>
+    <string name="om_ext_no_plugins">Nenhum plugin instalado. Abra a aba Loja ou importe um arquivo .omplugin.</string>
+    <string name="om_ext_no_themes">Nenhum tema instalado. Abra a aba Loja ou importe um arquivo .omtheme.</string>
+    <string name="om_ext_reset_theme">Voltar ao tema padrão</string>
+    <string name="om_ext_active">Ativo</string>
+    <string name="om_ext_apply">Aplicar</string>
+    <string name="om_ext_update">Atualizar</string>
+    <string name="om_ext_reinstall">Reinstalar</string>
+    <string name="om_ext_theme_applied_ms">%1$s aplicado em %2$d ms</string>
+    <string name="om_ext_theme_reset_ms">Tema redefinido em %1$d ms</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d ícones próprios</string>
+    <string name="om_ext_store_empty">Nenhum item carregado. Toque em Atualizar para buscar os catálogos do GitHub.</string>
+    <string name="om_ext_permissions_format">Permissões: %1$s</string>
+    <string name="om_ext_no_permissions">Sem permissões especiais.</string>
+    <string name="om_ext_install_confirm_format">Versão %1$s por %2$s\n\nPermissões:\n%3$s</string>
+    <string name="om_ext_installed_ms">%1$s instalado em %2$d ms</string>
+    <string name="om_ext_install_failed_format">Falha na instalação: %1$s</string>
+    <string name="om_ext_invalid_repo">Informe dono/repo, um link https://github.com/dono/repo ou uma URL registry.json.</string>
+    <string name="om_ext_repo_count_format">%1$d itens</string>
+    <string name="om_ext_repo_not_loaded">Ainda não atualizado</string>
+    <string name="om_ext_repo_errors_format">Não foi possível atualizar %1$d repo(s).</string>
+    <string name="om_ext_translate_result_title">Tradução</string>
+    <string name="om_ext_translate_replace">Substituir</string>
+    <string name="om_ext_translate_error_format">Erro ao traduzir: %1$s</string>
+    <string name="om_ext_open_default">Abrir normalmente</string>
+</resources>

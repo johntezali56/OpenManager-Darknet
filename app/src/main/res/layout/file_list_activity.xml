@@ -416,9 +416,8 @@
             android:layout_weight="1"
             android:clipToPadding="false">
 
-            <!-- Shorter than the room: the list takes only its height and the footer follows it,
-                 with no gap above About and Exit; taller: it scrolls above the fixed footer
-                 (FileListActivity.fitDrawerContent). -->
+            <!-- The list takes all the room above the footer: a short one starts at the top, a
+                 taller one scrolls. Its rows keep their size either way. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -929,6 +928,38 @@
                             android:textSize="14.5sp" />
                     </LinearLayout>
 
+                    <!-- Plugins & Themes Store (.omplugin / .omtheme) -->
+                    <LinearLayout
+                        android:id="@+id/drawerItemStore"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="?selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
+
+                        <FrameLayout
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:background="@drawable/drawer_icon_circle">
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_apps_white_24dp"
+                                app:tint="#DCDCDC" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="14dp"
+                            android:text="@string/om_ext_store_title"
+                            android:textColor="#FFFFFF"
+                            android:textSize="14.5sp" />
+                    </LinearLayout>
+
                     <!-- Recycle Bin (hidden while it is turned off) -->
                     <LinearLayout
                         android:id="@+id/drawerItemRecycleBin"
@@ -966,7 +997,8 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <!-- Always visible, whatever the drawer holds above. -->
+        <!-- Always at the bottom edge, whatever the drawer holds above; the navigation bar's
+             inset is added to the footer's padding (FileListActivity). -->
         <View
             android:id="@+id/drawerFooterDivider"
             android:layout_width="match_parent"
@@ -1035,13 +1067,6 @@
                     android:textSize="14.5sp" />
             </LinearLayout>
         </LinearLayout>
-
-        <!-- The room below the footer when the list is short (fitDrawerContent). -->
-        <View
-            android:id="@+id/drawerBottomSpace"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:visibility="gone" />
     </LinearLayout>
 
 </androidx.drawerlayout.widget.DrawerLayout>

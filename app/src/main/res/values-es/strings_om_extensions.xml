@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">Plugins y Temas</string>
+    <string name="om_ext_perf_subtitle_format">Plugins: %1$d ms · Tema: %2$d ms</string>
+    <string name="om_ext_tab_installed">Instalados</string>
+    <string name="om_ext_tab_store">Tienda</string>
+    <string name="om_ext_tab_repos">Repos</string>
+    <string name="om_ext_search_hint">Buscar plugins o temas…</string>
+    <string name="om_ext_import_file">Importar .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">Añadir repo de GitHub</string>
+    <string name="om_ext_refresh">Actualizar</string>
+    <string name="om_ext_section_plugins">PLUGINS (%1$d)</string>
+    <string name="om_ext_section_themes">TEMAS (%1$d)</string>
+    <string name="om_ext_no_plugins">No hay plugins instalados. Abre la pestaña Tienda o importa un archivo .omplugin.</string>
+    <string name="om_ext_no_themes">No hay temas instalados. Abre la pestaña Tienda o importa un archivo .omtheme.</string>
+    <string name="om_ext_reset_theme">Volver al tema integrado</string>
+    <string name="om_ext_active">Activo</string>
+    <string name="om_ext_apply">Aplicar</string>
+    <string name="om_ext_update">Actualizar</string>
+    <string name="om_ext_reinstall">Reinstalar</string>
+    <string name="om_ext_theme_applied_ms">%1$s aplicado en %2$d ms</string>
+    <string name="om_ext_theme_reset_ms">Tema restablecido en %1$d ms</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d iconos propios</string>
+    <string name="om_ext_store_empty">Sin elementos cargados. Pulsa Actualizar para consultar los repos de GitHub.</string>
+    <string name="om_ext_permissions_format">Permisos: %1$s</string>
+    <string name="om_ext_no_permissions">No requiere permisos especiales.</string>
+    <string name="om_ext_install_confirm_format">Versión %1$s de %2$s\n\nPermisos:\n%3$s</string>
+    <string name="om_ext_installed_ms">%1$s instalado en %2$d ms</string>
+    <string name="om_ext_install_failed_format">Error al instalar: %1$s</string>
+    <string name="om_ext_invalid_repo">Escribe usuario/repo, un enlace https://github.com/usuario/repo o una URL registry.json.</string>
+    <string name="om_ext_repo_count_format">%1$d elementos</string>
+    <string name="om_ext_repo_not_loaded">Sin actualizar</string>
+    <string name="om_ext_repo_errors_format">No se pudieron actualizar %1$d repo(s).</string>
+    <string name="om_ext_translate_result_title">Traducción</string>
+    <string name="om_ext_translate_replace">Reemplazar</string>
+    <string name="om_ext_translate_error_format">Error al traducir: %1$s</string>
+    <string name="om_ext_open_default">Abrir normalmente</string>
+</resources>

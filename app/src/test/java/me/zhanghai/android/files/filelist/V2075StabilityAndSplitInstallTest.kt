@@ -189,9 +189,9 @@ class V2075StabilityAndSplitInstallTest {
         }
 
         val buildGradle = resolveAppBuildGradle().readText()
-        assertTrue("app/build.gradle must default to versionCode 238", buildGradle.contains(": 238"))
-        assertTrue("app/build.gradle must default to versionName '3.6.19'", buildGradle.contains(": '3.6.19'"))
-        assertTrue(UpdateChecker.isVersionNewer("3.6.19", "3.6.18"))
+        assertTrue("app/build.gradle must default to versionCode 239", buildGradle.contains(": 239"))
+        assertTrue("app/build.gradle must default to versionName '3.6.20'", buildGradle.contains(": '3.6.20'"))
+        assertTrue(UpdateChecker.isVersionNewer("3.6.20", "3.6.19"))
         assertTrue(UpdateChecker.isVersionNewer("3.4.4", "1.9.73"))
     }
 }

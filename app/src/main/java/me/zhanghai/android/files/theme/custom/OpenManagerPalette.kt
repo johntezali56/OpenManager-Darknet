@@ -393,12 +393,17 @@ data class OpenManagerPalette(
                 PANEL_CONTRAST_STANDARD
             }
             val accentColor = resolveAccentColor(context, isDark)
-            return compute(
+            val base = compute(
                 isDark = isDark,
                 isAmoled = isAmoled,
                 accentColor = accentColor,
                 dualPanelContrast = dualPanelContrast
             )
+            return try {
+                me.zhanghai.android.files.extensions.OmThemeManager.applyColorOverrides(base)
+            } catch (_: Throwable) {
+                base
+            }
         }
     }
 }

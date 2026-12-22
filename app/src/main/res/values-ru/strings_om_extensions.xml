@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">Плагины и темы</string>
+    <string name="om_ext_perf_subtitle_format">Плагины: %1$d ms · Тема: %2$d ms</string>
+    <string name="om_ext_tab_installed">Установленные</string>
+    <string name="om_ext_tab_store">Магазин</string>
+    <string name="om_ext_tab_repos">Репозитории</string>
+    <string name="om_ext_search_hint">Поиск плагинов или тем…</string>
+    <string name="om_ext_import_file">Импортировать .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">Добавить репозиторий GitHub</string>
+    <string name="om_ext_refresh">Обновить</string>
+    <string name="om_ext_section_plugins">ПЛАГИНЫ (%1$d)</string>
+    <string name="om_ext_section_themes">ТЕМЫ (%1$d)</string>
+    <string name="om_ext_no_plugins">Плагины не установлены. Откройте магазин или импортируйте файл .omplugin.</string>
+    <string name="om_ext_no_themes">Темы не установлены. Откройте магазин или импортируйте файл .omtheme.</string>
+    <string name="om_ext_reset_theme">Вернуть встроенную тему</string>
+    <string name="om_ext_active">Активна</string>
+    <string name="om_ext_apply">Применить</string>
+    <string name="om_ext_update">Обновить</string>
+    <string name="om_ext_reinstall">Переустановить</string>
+    <string name="om_ext_theme_applied_ms">%1$s применена за %2$d ms</string>
+    <string name="om_ext_theme_reset_ms">Тема сброшена за %1$d ms</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d значков</string>
+    <string name="om_ext_store_empty">Элементы ещё не загружены. Нажмите «Обновить» для загрузки каталогов GitHub.</string>
+    <string name="om_ext_permissions_format">Разрешения: %1$s</string>
+    <string name="om_ext_no_permissions">Особые разрешения не требуются.</string>
+    <string name="om_ext_install_confirm_format">Версия %1$s от %2$s\n\nРазрешения:\n%3$s</string>
+    <string name="om_ext_installed_ms">%1$s установлен за %2$d ms</string>
+    <string name="om_ext_install_failed_format">Ошибка установки: %1$s</string>
+    <string name="om_ext_invalid_repo">Введите owner/repo, ссылку https://github.com/owner/repo или URL registry.json.</string>
+    <string name="om_ext_repo_count_format">%1$d элементов</string>
+    <string name="om_ext_repo_not_loaded">Не обновлён</string>
+    <string name="om_ext_repo_errors_format">Не удалось обновить репозитории: %1$d.</string>
+    <string name="om_ext_translate_result_title">Перевод</string>
+    <string name="om_ext_translate_replace">Заменить</string>
+    <string name="om_ext_translate_error_format">Ошибка перевода: %1$s</string>
+    <string name="om_ext_open_default">Открыть как обычно</string>
+</resources>
