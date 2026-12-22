@@ -5,10 +5,13 @@
 
 package me.zhanghai.android.files.filelist
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 /** The side bar: one row per tool (the owner did not want a grid of circles), About and Exit
  *  pinned at the bottom so Exit always shows. */
@@ -86,9 +89,32 @@ class DrawerLayoutTest {
             assertTrue(layout.contains("@+id/$content\""))
             assertTrue(activity.contains("R.id.$header, R.id.$content"))
         }
-        // The list keeps its own height when short, so the footer follows it (no gap above it).
-        assertTrue(layout.contains("@+id/drawerBottomSpace"))
-        assertFalse(layout.substringAfter("@+id/drawerScrollView").substringBefore(">").contains("fillViewport"))
+    }
+
+    /**
+     * The footer stays on the bottom edge with few rows too (3.6.19 left an empty gap under it):
+     * only the list takes the spare room, and nothing comes after the footer.
+     */
+    @Test
+    fun footerIsLastAndOnlyTheListTakesTheSpareRoom() {
+        val android = "http://schemas.android.com/apk/res/android"
+        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File(main, "res/layout/file_list_activity.xml"))
+        val all = document.getElementsByTagName("*")
+        val drawer = (0 until all.length).map { all.item(it) as Element }
+            .single { it.getAttributeNS(android, "id") == "@+id/navigationDrawerView" }
+        assertEquals("match_parent", drawer.getAttributeNS(android, "layout_height"))
+        val children = (0 until drawer.childNodes.length).mapNotNull { drawer.childNodes.item(it) as? Element }
+        assertEquals(
+            listOf("layoutDrawerHeader", "drawerScrollView", "drawerFooterDivider", "drawerFooter"),
+            children.map { it.getAttributeNS(android, "id").removePrefix("@+id/") }
+        )
+        val list = children.single { it.hasAttributeNS(android, "layout_weight") }
+        assertEquals("@+id/drawerScrollView", list.getAttributeNS(android, "id"))
+        assertEquals("1", list.getAttributeNS(android, "layout_weight"))
+        assertEquals("0dp", list.getAttributeNS(android, "layout_height"))
+        // No code resizes the list or adds room under the footer.
+        assertFalse(activity.contains("fitDrawerContent"))
     }
 
     @Test
@@ -109,7 +135,7 @@ class DrawerLayoutTest {
         assertFalse(activity.contains("showMoreDrawerTools"))
         assertFalse(activity.contains("showManageDrawerTools"))
         assertFalse(activity.contains("drawer_hidden_tools"))
-        val drawer = layout.substringAfter("@+id/navigationDrawerView").substringBefore("@+id/drawerBottomSpace")
+        val drawer = layout.substringAfter("@+id/navigationDrawerView")
         val rows = Regex("""android:layout_height="(\d+)dp"""").findAll(drawer).map { it.groupValues[1].toInt() }.toList()
         assertFalse("a 48 dp row is left", rows.contains(48))
         assertTrue("rows of 44 dp", rows.count { it == 44 } >= 10)

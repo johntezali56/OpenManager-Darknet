@@ -1552,13 +1552,6 @@ class FileListActivity : AppActivity() {
     }
 
     private fun setupDrawerControls() {
-        // Fit again when the room changes (rotation, insets) or the list does (storage bars
-        // arriving, a bookmark added, a section folded).
-        val fitOnResize = View.OnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) v.post { fitDrawerContent() }
-        }
-        findViewById<View>(R.id.navigationDrawerView)?.addOnLayoutChangeListener(fitOnResize)
-        findViewById<ViewGroup>(R.id.drawerScrollView)?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
         setupDrawerSections()
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {
             val dark = isDarkThemeShown
@@ -2007,48 +2000,23 @@ class FileListActivity : AppActivity() {
         }
         refreshDrawerBookmarks()
         applyDrawerPalette(OpenManagerPalette.from(this))
-        fitDrawerContent()
+        logDrawerFit()
     }
 
     /**
-     * The side bar's list at its own height, with About and Exit right below it (no gap above
-     * them); a list taller than the room scrolls above the fixed footer. Rows and text keep
-     * their size (14.5 sp titles, 36 dp icon circles): with many bookmarks the sections fold
-     * under their headers ([setupDrawerSections]) instead of the rows shrinking.
+     * Debug builds log whether the side bar's list fits above About and Exit (read by the E2E).
+     * The layout itself does the fitting: the list takes the room above the pinned footer and
+     * scrolls when it is taller. Rows and text keep their size (14.5 sp titles, 36 dp icon
+     * circles): with many bookmarks the sections fold under their headers ([setupDrawerSections]).
      */
-    private fun fitDrawerContent() {
-        val drawer = findViewById<LinearLayout>(R.id.navigationDrawerView) ?: return
-        val scroll = findViewById<View>(R.id.drawerScrollView) ?: return
-        val content = (scroll as? ViewGroup)?.getChildAt(0) ?: return
-        val space = findViewById<View>(R.id.drawerBottomSpace) ?: return
-        if (drawer.height <= 0) return
-        var others = drawer.paddingTop + drawer.paddingBottom
-        for (i in 0 until drawer.childCount) {
-            val child = drawer.getChildAt(i)
-            if (child === scroll || child === space || child.visibility == View.GONE) continue
-            val lp = child.layoutParams as ViewGroup.MarginLayoutParams
-            others += child.height + lp.topMargin + lp.bottomMargin
-        }
-        val room = drawer.height - others
-        val list = content.height + scroll.paddingTop + scroll.paddingBottom
-        val fits = list in 1 until room
-        val lp = scroll.layoutParams as LinearLayout.LayoutParams
-        val height = if (fits) list else 0
-        val weight = if (fits) 0f else 1f
-        if (lp.height != height || lp.weight != weight) {
-            lp.height = height
-            lp.weight = weight
-            scroll.layoutParams = lp
-        }
-        val spaceLp = space.layoutParams as LinearLayout.LayoutParams
-        if (spaceLp.weight != 1f) {
-            spaceLp.weight = 1f
-            space.layoutParams = spaceLp
-        }
-        space.isVisible = fits
-        if (BuildConfig.DEBUG) {
+    private fun logDrawerFit() {
+        if (!BuildConfig.DEBUG) return
+        val scroll = findViewById<ViewGroup>(R.id.drawerScrollView) ?: return
+        scroll.post {
+            val room = scroll.height
+            val list = (scroll.getChildAt(0)?.height ?: 0) + scroll.paddingTop + scroll.paddingBottom
             val dp = resources.displayMetrics.density
-            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=$fits roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
+            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=${list <= room} roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
         }
     }
 
