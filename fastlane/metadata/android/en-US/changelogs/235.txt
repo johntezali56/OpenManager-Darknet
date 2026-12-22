@@ -1,0 +1,6 @@
+• Adaptive SFTP pipelining (RFC 6298 / BDP): faster WAN transfers, fewer wasted requests
+• SSH prefers ChaCha20-Poly1305 / AES-GCM and uses jittered reconnect backoff
+• Terminal: 4 ms frame-sliced output drain, Fibonacci glyph cache, zero drift timer
+• Faster parallel fstatat folder size calculation in Rust (#24)
+• Properties: red/green dot while calculating folder size (#23); clean empty folder view
+• Panel resize handle is now off by default (Settings → Appearance)

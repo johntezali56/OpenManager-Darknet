@@ -495,15 +495,23 @@ public final class TerminalSession extends TerminalOutput {
     @SuppressLint("HandlerLeak")
     class MainThreadHandler extends Handler {
 
-        final byte[] mReceiveBuffer = new byte[64 * 1024];
+        final TerminalOutputDrain mDrain = new TerminalOutputDrain();
+        private final TerminalOutputDrain.Source mSource = buffer -> mProcessToTerminalIOQueue.read(buffer, false);
+        private final TerminalOutputDrain.Sink mSink = (buffer, length) -> {
+            mEmulator.append(buffer, length);
+            mClient.onTerminalDataReceived(TerminalSession.this, buffer, 0, length);
+        };
 
         @Override
         public void handleMessage(Message msg) {
-            int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
-            if (bytesRead > 0) {
-                mEmulator.append(mReceiveBuffer, bytesRead);
-                mClient.onTerminalDataReceived(TerminalSession.this, mReceiveBuffer, 0, bytesRead);
-                notifyScreenUpdate();
+            if (msg.what == MSG_PROCESS_EXITED) {
+                // All the output comes before the exit line.
+                if (mDrain.drainAll(mSource, mSink) > 0) notifyScreenUpdate();
+            } else {
+                boolean more = mDrain.drain(mSource, mSink, TerminalOutputDrain.FRAME_BUDGET_NANOS);
+                if (mDrain.getLastBytes() > 0) notifyScreenUpdate();
+                // Let the looper draw a frame and take input, then go on.
+                if (more && !hasMessages(MSG_NEW_INPUT)) sendEmptyMessage(MSG_NEW_INPUT);
             }
 
             if (msg.what == MSG_PROCESS_EXITED) {

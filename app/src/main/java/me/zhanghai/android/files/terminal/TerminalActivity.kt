@@ -129,7 +129,7 @@ class TerminalActivity : AppActivity() {
             if (!isUiAlive) return
             if (terminalSession?.isRunning == true) {
                 updateRunningSubtitle()
-                runtimeHandler.postDelayed(this, 1000L)
+                runtimeHandler.postDelayed(this, nextRuntimeTickDelay())
             }
         }
     }
@@ -908,8 +908,11 @@ class TerminalActivity : AppActivity() {
     private fun startRuntimeTicker() {
         runtimeHandler.removeCallbacks(runtimeTickRunnable)
         updateRunningSubtitle()
-        runtimeHandler.postDelayed(runtimeTickRunnable, 1000L)
+        runtimeHandler.postDelayed(runtimeTickRunnable, nextRuntimeTickDelay())
     }
+
+    private fun nextRuntimeTickDelay(): Long =
+        TerminalUiHelper.millisToNextSecond(ScriptExecutionManager.startTimeMillis, System.currentTimeMillis())
 
     private fun stopRuntimeTicker() {
         runtimeHandler.removeCallbacks(runtimeTickRunnable)

@@ -1,0 +1,6 @@
+• Ventana SFTP adaptativa (RFC 6298 / BDP): más velocidad en WAN y menos peticiones extra
+• SSH prioriza ChaCha20-Poly1305 / AES-GCM y reconecta con espera aleatoria
+• Terminal: salida en cortes de 4 ms, caché de glifos Fibonacci y reloj sin deriva
+• Cálculo de tamaño de carpetas con fstatat en paralelo en Rust (#24)
+• Propiedades: punto rojo/verde al calcular tamaño (#23); vista de carpeta vacía limpia
+• Tirador para redimensionar paneles desactivado por defecto (Preferencias → Apariencia)

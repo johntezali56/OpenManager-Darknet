@@ -82,6 +82,43 @@ class LocalEchoPredictorTest {
         assertEquals("All 5 predicted keys were shown early and confirmed", 5, predictor.shownConfirmedCount)
     }
 
+    /** One key echoed by the server after [rttMs]. */
+    private fun echo(c: Char, rttMs: Long) {
+        // Keys at the last column are never predicted: start a new line first.
+        if (screen.col >= 70) server("\r\n")
+        type(c.toString())
+        now += rttMs
+        server(c.toString())
+    }
+
+    @Test
+    fun smoothedRoundTripReachesTheTrueOneInsteadOfStickingBelowIt() {
+        // Old estimator: (srtt * 7 + 25) / 8 from 13 floors to 14, 15, 16, 17, 18 and stays at
+        // 18 (7 × 18 + 25 = 151, / 8 = 18): under the 20 ms threshold, so a 25 ms link never
+        // showed a prediction.
+        echo('a', 13)
+        var legacy = 13L
+        repeat(60) {
+            echo('b', 25)
+            legacy = (legacy * 7 + 25) / 8
+        }
+        assertEquals(18L, legacy)
+        assertEquals(25L, predictor.smoothedRttMs)
+        type("c")
+        assertTrue("25 ms echo is worth predicting", predictor.shouldDisplay())
+    }
+
+    @Test
+    fun smoothedRoundTripFollowsAFallingLinkWithoutStickingAbove() {
+        echo('a', 300)
+        repeat(80) { echo('b', 40) }
+        assertEquals(40L, predictor.smoothedRttMs)
+        repeat(80) { echo('c', 0) }
+        assertEquals(0L, predictor.smoothedRttMs)
+        type("d")
+        assertFalse("Instant echo: nothing to predict", predictor.shouldDisplay())
+    }
+
     @Test
     fun passwordPromptsNeverDisplayTypedCharacters() {
         type("s")

@@ -122,7 +122,7 @@ class SshTransport(
         // An automatic reconnect starts as soon as the phone has a network again, but the first
         // packets often still fail for a few seconds (Wi-Fi back on: "refused", no route, DNS not
         // ready): it keeps trying for about half a minute instead of ending the tab at once.
-        val waits = if (reconnecting) RECONNECT_WAITS_MS else LongArray(0)
+        val backoff = if (reconnecting) ReconnectBackoff() else null
         var attempt = 0
         var sshClient = newClient(sink)
         while (true) {
@@ -131,13 +131,15 @@ class SshTransport(
                 break
             } catch (e: IOException) {
                 runCatching { sshClient.disconnect() }
-                if (!closed && attempt < waits.size && isRetryableConnectError(e)) {
+                val wait = if (!closed && backoff != null && isRetryableConnectError(e)) backoff.nextWaitMs() else null
+                if (wait != null) {
                     if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                         android.util.Log.i("OMReconnect", "Connect attempt ${attempt + 1} failed (${rootMessage(e)}), retrying")
                     }
                     sink.print(status(appContext.getString(R.string.om_remote_waiting_network)))
+                    attempt++
                     try {
-                        Thread.sleep(waits[attempt++])
+                        Thread.sleep(wait)
                     } catch (interrupted: InterruptedException) {
                         throw IOException(appContext.getString(R.string.om_remote_error_cancelled), e)
                     }
@@ -418,6 +420,7 @@ class SshTransport(
         val config = DefaultConfig().apply {
             // Detects dead links (Wi-Fi/mobile switch) instead of hanging forever.
             keepAliveProvider = KeepAliveProvider.KEEP_ALIVE
+            me.zhanghai.android.files.provider.sftp.client.SshAlgorithmPreference.apply(this)
         }
         val sshClient = SSHClient(config)
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
@@ -544,8 +547,6 @@ class SshTransport(
         )
         private const val CONNECT_TIMEOUT_MS = 15_000
         private const val MAX_ATTEMPTS = 3
-        /** Waits between connect attempts of an automatic reconnect (about 30 s in all). */
-        private val RECONNECT_WAITS_MS = longArrayOf(2_000, 3_000, 5_000, 8_000, 12_000)
         private val KEY_PROVIDER_FACTORIES by lazy { DefaultConfig().fileKeyProviderFactories }
 
         fun status(text: String): String = "\u001b[2;36m» $text\u001b[0m\r\n"

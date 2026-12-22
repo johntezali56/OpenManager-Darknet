@@ -11,10 +11,13 @@ use std::io;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 const DENTS_BUF: usize = 64 * 1024;
+/// Minimum entries needing fstatat inside one folder before extra batches are fanned out to idle workers.
+const STAT_BATCH_SIZE: usize = 64;
+const STAT_FANOUT_THRESHOLD: usize = STAT_BATCH_SIZE * 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -154,8 +157,17 @@ pub struct WalkStats {
     pub unreadable: AtomicU64,
 }
 
+enum WorkItem {
+    Dir(PathBuf),
+    StatBatch {
+        dir: Arc<Dir>,
+        path: Arc<PathBuf>,
+        entries: Vec<Vec<u8>>,
+    },
+}
+
 struct Queue {
-    pending: Vec<PathBuf>,
+    pending: Vec<WorkItem>,
     busy: usize,
     done: bool,
 }
@@ -171,11 +183,24 @@ pub fn walk(
     tick: Duration,
     on_tick: &mut dyn FnMut() -> bool,
 ) -> io::Result<()> {
+    walk_impl(root, opts, false, cancel, stats, visit, tick, on_tick)
+}
+
+fn walk_impl(
+    root: &Path,
+    opts: &WalkOptions,
+    stat_non_dirs: bool,
+    cancel: &AtomicBool,
+    stats: &WalkStats,
+    visit: &(dyn Fn(&Entry) + Sync),
+    tick: Duration,
+    on_tick: &mut dyn FnMut() -> bool,
+) -> io::Result<()> {
     // The root is opened here first, so an unreadable root is the caller's error (it can then
     // try another way, root for instance).
     drop(Dir::open(root)?);
     let threads = if opts.threads == 0 { 6 } else { opts.threads.clamp(1, 16) };
-    let queue = Mutex::new(Queue { pending: vec![root.to_path_buf()], busy: 0, done: false });
+    let queue = Mutex::new(Queue { pending: vec![WorkItem::Dir(root.to_path_buf())], busy: 0, done: false });
     let wake = Condvar::new();
     let finished = AtomicBool::new(false);
     // Workers still running (a panicking one must not leave the caller waiting forever).
@@ -198,7 +223,7 @@ pub fn walk(
                     let _leave = Leave(alive);
                     let mut buf = vec![0u8; DENTS_BUF];
                     loop {
-                        let dir = {
+                        let item = {
                             let mut q = queue.lock().unwrap_or_else(|p| p.into_inner());
                             loop {
                                 if q.done {
@@ -223,17 +248,30 @@ pub fn walk(
                                 q = wake.wait(q).unwrap_or_else(|p| p.into_inner());
                             }
                         };
-                        // A panic in a visitor must still hand the folder back (busy count).
-                        let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            read_one(&dir, opts, stats, visit, &mut buf)
+                        // A panic in a visitor must still hand the work item back (busy count).
+                        let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match item {
+                            WorkItem::Dir(dir) => read_one(&dir, opts, stat_non_dirs, stats, visit, &mut buf),
+                            WorkItem::StatBatch { dir, path, entries } => {
+                                stat_batch(&dir, &path, &entries, visit);
+                                Vec::new()
+                            }
                         }))
                         .unwrap_or_default();
                         let mut q = queue.lock().unwrap_or_else(|p| p.into_inner());
                         q.busy -= 1;
-                        if !found.is_empty() {
+                        let added = found.len();
+                        if added > 0 {
                             q.pending.extend(found);
                         }
-                        wake.notify_all();
+                        if q.busy == 0 && q.pending.is_empty() {
+                            q.done = true;
+                            finished.store(true, Ordering::SeqCst);
+                            wake.notify_all();
+                        } else if added == 1 {
+                            wake.notify_one();
+                        } else if added > 1 {
+                            wake.notify_all();
+                        }
                     }
                 })
                 .expect("spawn walk worker");
@@ -254,23 +292,36 @@ pub fn walk(
     Ok(())
 }
 
-/// Reads one folder; returns its subfolders to walk.
+fn stat_batch(dir: &Dir, path: &Path, entries: &[Vec<u8>], visit: &(dyn Fn(&Entry) + Sync)) {
+    for name in entries {
+        if let Some(st) = dir.stat(name) {
+            let kind = kind_of_mode(st.st_mode as u32);
+            let size = st.st_size as u64;
+            let mtime_ms = st.st_mtime as i64 * 1000 + st.st_mtime_nsec as i64 / 1_000_000;
+            visit(&Entry { dir: path, name, kind, size, mtime_ms });
+        }
+    }
+}
+
+/// Reads one folder; returns its subfolders and (for large flat folders) extra fstatat batches.
 fn read_one(
     dir: &Path,
     opts: &WalkOptions,
+    stat_non_dirs: bool,
     stats: &WalkStats,
     visit: &(dyn Fn(&Entry) + Sync),
     buf: &mut [u8],
-) -> Vec<PathBuf> {
-    let mut subdirs = Vec::new();
+) -> Vec<WorkItem> {
+    let mut work = Vec::new();
     let d = match Dir::open(dir) {
         Ok(d) => d,
         Err(_) => {
             stats.unreadable.fetch_add(1, Ordering::Relaxed);
-            return subdirs;
+            return work;
         }
     };
     stats.dirs.fetch_add(1, Ordering::Relaxed);
+    let mut deferred: Vec<Vec<u8>> = Vec::new();
     let r = d.for_each(buf, |name, d_type| {
         if opts.skip_hidden && name.first() == Some(&b'.') {
             return;
@@ -279,8 +330,17 @@ fn read_one(
         let mut kind = kind_of_dtype(d_type);
         let mut size = 0;
         let mut mtime_ms = 0;
-        let need_stat = kind.is_none() || (opts.stat_files && kind == Some(Kind::File));
-        if need_stat {
+        let wants_stat = match kind {
+            None => true,
+            Some(Kind::File) => opts.stat_files,
+            Some(Kind::Dir) => false,
+            Some(Kind::Link | Kind::Other) => stat_non_dirs,
+        };
+        if wants_stat {
+            if opts.stat_files && kind.is_some() {
+                deferred.push(name.to_vec());
+                return;
+            }
             match d.stat(name) {
                 Some(st) => {
                     kind = Some(kind_of_mode(st.st_mode as u32));
@@ -292,14 +352,30 @@ fn read_one(
         }
         let kind = kind.unwrap_or(Kind::Other);
         if kind == Kind::Dir && opts.recursive {
-            subdirs.push(dir.join(OsStr::from_bytes(name)));
+            work.push(WorkItem::Dir(dir.join(OsStr::from_bytes(name))));
         }
         visit(&Entry { dir, name, kind, size, mtime_ms });
     });
     if r.is_err() {
         stats.unreadable.fetch_add(1, Ordering::Relaxed);
     }
-    subdirs
+    if deferred.len() >= STAT_FANOUT_THRESHOLD {
+        // Fan out extra fstatat batches across all workers while keeping the first batch here.
+        let shared_dir = Arc::new(d);
+        let shared_path = Arc::new(dir.to_path_buf());
+        let local = deferred.split_off(deferred.len().saturating_sub(STAT_BATCH_SIZE));
+        for chunk in deferred.chunks(STAT_BATCH_SIZE) {
+            work.push(WorkItem::StatBatch {
+                dir: Arc::clone(&shared_dir),
+                path: Arc::clone(&shared_path),
+                entries: chunk.to_vec(),
+            });
+        }
+        stat_batch(&shared_dir, &shared_path, &local, visit);
+    } else if !deferred.is_empty() {
+        stat_batch(&d, dir, &deferred, visit);
+    }
+    work
 }
 
 /// Paths under `root` whose name contains `query` (case-insensitive), handed to `on_batch`
@@ -383,19 +459,9 @@ pub fn dir_size(
         bytes: bytes.load(Ordering::Relaxed),
         unreadable: stats.unreadable.load(Ordering::Relaxed),
     };
-    // Links and odd files need their size too: stat everything that is not a folder.
-    let opts = WalkOptions { ..opts };
+    // Links and odd files are stat'ed with fstatat on the open dirfd inside walk_impl (no full path lookup).
     let mut tick = || on_tick(&snapshot(&stats));
-    walk(root, &opts, cancel, &stats, &|e: &Entry| {
-        if e.kind == Kind::Link || e.kind == Kind::Other {
-            // Not stat'ed by the walker (it only stats regular files): do it here.
-            let p = e.path();
-            let size = std::fs::symlink_metadata(&p).map(|m| m.len()).unwrap_or(0);
-            visit(&Entry { size, ..*e });
-        } else {
-            visit(e)
-        }
-    }, interval, &mut tick)?;
+    walk_impl(root, &opts, true, cancel, &stats, &visit, interval, &mut tick)?;
     if cancel.load(Ordering::Relaxed) {
         return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
     }

@@ -13,6 +13,7 @@ import me.zhanghai.android.files.provider.common.asFuture
 import me.zhanghai.android.files.provider.common.map
 import me.zhanghai.android.files.util.closeSafe
 import me.zhanghai.android.files.util.findCauseByClass
+import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.sftp.FileAttributes
 import net.schmizz.sshj.sftp.FileMode
@@ -449,7 +450,7 @@ object Client {
             SecurityProviderHelper.ensureInitialized()
             // Verify the server like the SSH terminal does (it used to accept any key, which let a
             // machine on the same network impersonate the server and read files and passwords).
-            val sshClient = SSHClient().apply {
+            val sshClient = SSHClient(DefaultConfig().also(SshAlgorithmPreference::apply)).apply {
                 addHostKeyVerifier(
                     me.zhanghai.android.files.terminal.remote.KnownHostsVerifier(
                         me.zhanghai.android.files.app.application,

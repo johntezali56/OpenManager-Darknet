@@ -169,6 +169,18 @@ object TerminalUiHelper {
         return clean
     }
 
+    /**
+     * Delay until the shown elapsed seconds change, so the next tick lands right on it. A fixed
+     * one-second delay keeps whatever phase the first tick had (the label lags the real time by
+     * up to a second) and adds each tick's lateness to the next, so the label now and then skips a
+     * second; `1000 − elapsed mod 1000` re-aligns every tick. No start time, or a clock that went
+     * backwards: one second.
+     */
+    fun millisToNextSecond(startMs: Long, nowMs: Long): Long {
+        if (startMs <= 0L || nowMs < startMs) return 1000L
+        return 1000L - (nowMs - startMs) % 1000L
+    }
+
     fun formatElapsedSeconds(totalSeconds: Long): String {
         val s = totalSeconds.coerceAtLeast(0L)
         val hours = s / 3600L
