@@ -320,6 +320,19 @@ object MtFileMenuHelper {
             }
         }
 
+        // 12. Compare the two selected files (GitHub #26: select two, long press, compare, as in MT)
+        val btnCompare = view.findViewById<LinearLayout>(R.id.btnCompare)
+        val compared = targetFiles.toList()
+        if (compared.size != 2 || compared.any { it.attributes.isDirectory }) {
+            btnCompare.alpha = 0.4f
+            btnCompare.isEnabled = false
+        } else {
+            btnCompare.setOnClickListener {
+                dialog.dismissSafely()
+                fragment.startActivity(FileCompareActivity.createIntent(context, compared[0].path, compared[1].path))
+            }
+        }
+
         dialog.show()
     }
 

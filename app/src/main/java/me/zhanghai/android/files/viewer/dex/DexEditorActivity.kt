@@ -66,11 +66,12 @@ class DexEditorActivity : AppActivity() {
     private lateinit var binding: ActivityDexEditorBinding
     private val initialPaths = mutableListOf<Path>()
     private val dexEntries = mutableListOf<LoadedDex>()
-    private val membersByClass = HashMap<String, List<String>>()
-    private val matchedMemberByClass = HashMap<String, String>()
     private var filterJob: Job? = null
 
-    private val allClasses = mutableListOf<DexClassModel>()
+    /** The classes and strings of [dexEntries], replaced whole on every load. */
+    private var dexIndex = DexIndex.EMPTY
+    private val allClasses: List<DexClassModel>
+        get() = dexIndex.classes
     private val displayedClasses = mutableListOf<ClassRow>()
     private lateinit var classAdapter: ClassesAdapter
 
@@ -78,7 +79,8 @@ class DexEditorActivity : AppActivity() {
     sealed class ClassRow {
         object Up : ClassRow()
         data class Folder(val folder: DexPackageTree.Folder) : ClassRow()
-        data class Class(val model: DexClassModel) : ClassRow()
+        /** [matchedMember] is the method or field a search found it by, if not by its own name. */
+        data class Class(val model: DexClassModel, val matchedMember: String? = null) : ClassRow()
     }
 
     private var packageTree = DexPackageTree(emptyList<DexClassModel>()) { it.packageName }
@@ -98,7 +100,6 @@ class DexEditorActivity : AppActivity() {
         }
     }
 
-    private val allStrings = mutableListOf<DexStringModel>()
     private val displayedStrings = mutableListOf<DexStringModel>()
     private lateinit var stringAdapter: StringsAdapter
 
@@ -248,20 +249,14 @@ class DexEditorActivity : AppActivity() {
                     }
                 }
 
-                val mergedClasses = mutableListOf<DexClassModel>()
-                val mergedStrings = mutableListOf<DexStringModel>()
-                val mergedMembers = HashMap<String, List<String>>()
-
+                val builder = DexIndex.Builder()
                 for (entry in entriesToLoad) {
-                    val parsed = DexEngine.parseDexFull(entry.localFile, entry.displayName)
+                    DexEngine.parseDexFull(entry.localFile, entry.displayName, builder)
                     entry.lastModified = entry.localFile.lastModified()
-                    mergedClasses += parsed.classes
-                    mergedStrings += parsed.strings
-                    for ((desc, members) in parsed.membersByClass) {
-                        mergedMembers["${entry.displayName}|$desc"] = members
-                    }
                 }
-                mergedClasses.sortBy { "${it.packageName}.${it.simpleName}".lowercase() }
+                val loadedIndex = builder.build()
+                val classCount = loadedIndex.classes.size
+                val stringCount = loadedIndex.strings.size
 
                 withContext(Dispatchers.Main) {
                     if (!isUiAlive) return@withContext
@@ -269,10 +264,7 @@ class DexEditorActivity : AppActivity() {
                         dexEntries.clear()
                         dexEntries.addAll(entriesToLoad)
                     }
-                    allClasses.clear()
-                    allClasses.addAll(mergedClasses)
-                    membersByClass.clear()
-                    membersByClass.putAll(mergedMembers)
+                    dexIndex = loadedIndex
                     packageTree = DexPackageTree(allClasses) { it.packageName }
                     if (currentPackage.isNotEmpty() && packageTree.classes(currentPackage).isEmpty() &&
                         packageTree.folders(currentPackage).isEmpty()
@@ -280,17 +272,14 @@ class DexEditorActivity : AppActivity() {
                         currentPackage = ""
                     }
 
-                    allStrings.clear()
-                    allStrings.addAll(mergedStrings)
-
-                    binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.dex_tab_classes)} (${mergedClasses.size})"
-                    binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.dex_tab_strings)} (${mergedStrings.size})"
-                    binding.toolbar.subtitle = getString(R.string.om_dex_subtitle_format, mergedClasses.size, mergedStrings.size)
+                    binding.tabLayout.getTabAt(0)?.text = "${getString(R.string.dex_tab_classes)} ($classCount)"
+                    binding.tabLayout.getTabAt(1)?.text = "${getString(R.string.dex_tab_strings)} ($stringCount)"
+                    binding.toolbar.subtitle = getString(R.string.om_dex_subtitle_format, classCount, stringCount)
 
                     binding.progressBar.visibility = View.GONE
                     updateDirtyBackState()
                     filterContent()
-                    android.util.Log.i("OMDex", "Loaded classes=${mergedClasses.size} strings=${mergedStrings.size} dexCount=${entriesToLoad.size}")
+                    android.util.Log.i("OMDex", "Loaded classes=$classCount strings=$stringCount dexCount=${entriesToLoad.size}")
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -306,59 +295,31 @@ class DexEditorActivity : AppActivity() {
     private fun filterContent() {
         filterJob?.cancel()
         val q = searchQuery.trim().lowercase()
+        val index = dexIndex
 
         if (activeTab == 0) {
-            displayedClasses.clear()
-            matchedMemberByClass.clear()
-            if (q.isEmpty() && showAsTree) {
-                // Folders first, then the classes of this package, like a file list.
-                if (currentPackage.isNotEmpty()) displayedClasses.add(ClassRow.Up)
-                packageTree.folders(currentPackage).mapTo(displayedClasses) { ClassRow.Folder(it) }
-                packageTree.classes(currentPackage).sortedBy { it.simpleName.lowercase() }
-                    .mapTo(displayedClasses) { ClassRow.Class(it) }
-            } else if (q.isEmpty()) {
-                allClasses.mapTo(displayedClasses) { ClassRow.Class(it) }
-            } else {
-                // Search looks through every package, descriptor AND method/field names.
-                for (cls in allClasses) {
-                    val directMatch = cls.simpleName.lowercase().contains(q) ||
-                        cls.packageName.lowercase().contains(q) ||
-                        cls.descriptor.lowercase().contains(q)
-                    if (directMatch) {
-                        displayedClasses.add(ClassRow.Class(cls))
-                    } else {
-                        val key = "${cls.sourceDexName}|${cls.descriptor}"
-                        val matchedMember = membersByClass[key]?.firstOrNull { it.contains(q, ignoreCase = true) }
-                        if (matchedMember != null) {
-                            matchedMemberByClass[key] = matchedMember
-                            displayedClasses.add(ClassRow.Class(cls))
-                        }
-                    }
-                }
-            }
             upPackageCallback.isEnabled = q.isEmpty() && showAsTree && currentPackage.isNotEmpty()
             updatePackageSubtitle()
-            classAdapter.notifyDataSetChanged()
-            binding.tvEmpty.visibility = if (displayedClasses.isEmpty()) View.VISIBLE else View.GONE
+            if (q.isEmpty()) {
+                showClassRows(browsedClassRows())
+                return
+            }
+            // Search looks through every package, descriptor AND method/field names.
+            filterJob = lifecycleScope.launch {
+                val rows = withContext(Dispatchers.Default) {
+                    index.searchClasses(q) { !isActive }.map { ClassRow.Class(it.model, it.matchedMember) }
+                }
+                if (isActive && isUiAlive) showClassRows(rows)
+            }
         } else {
             upPackageCallback.isEnabled = false
             updatePackageSubtitle()
             filterJob = lifecycleScope.launch {
                 if (q.isNotEmpty()) delay(120)
-                val filtered = withContext(Dispatchers.Default) {
-                    if (q.isEmpty()) {
-                        allStrings.take(MAX_DISPLAYED_STRINGS)
-                    } else {
-                        val out = ArrayList<DexStringModel>()
-                        for (str in allStrings) {
-                            if (!isActive) break
-                            if (str.value.lowercase().contains(q)) {
-                                out.add(str)
-                                if (out.size >= MAX_DISPLAYED_STRINGS) break
-                            }
-                        }
-                        out
-                    }
+                val filtered = if (q.isEmpty()) {
+                    index.strings.take(MAX_DISPLAYED_STRINGS)
+                } else {
+                    withContext(Dispatchers.Default) { index.searchStrings(q, MAX_DISPLAYED_STRINGS) { !isActive } }
                 }
                 if (!isActive || !isUiAlive) return@launch
                 displayedStrings.clear()
@@ -367,6 +328,25 @@ class DexEditorActivity : AppActivity() {
                 binding.tvEmpty.visibility = if (displayedStrings.isEmpty()) View.VISIBLE else View.GONE
             }
         }
+    }
+
+    /** The rows without a search: the current package as a folder, or every class. */
+    private fun browsedClassRows(): List<ClassRow> {
+        if (!showAsTree) return allClasses.map { ClassRow.Class(it) }
+        val rows = ArrayList<ClassRow>()
+        // Folders first, then the classes of this package, like a file list.
+        if (currentPackage.isNotEmpty()) rows.add(ClassRow.Up)
+        packageTree.folders(currentPackage).mapTo(rows) { ClassRow.Folder(it) }
+        packageTree.classes(currentPackage).sortedBy { it.simpleName.lowercase() }
+            .mapTo(rows) { ClassRow.Class(it) }
+        return rows
+    }
+
+    private fun showClassRows(rows: List<ClassRow>) {
+        displayedClasses.clear()
+        displayedClasses.addAll(rows)
+        classAdapter.notifyDataSetChanged()
+        binding.tvEmpty.visibility = if (displayedClasses.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun openPackage(pkg: String) {
@@ -381,7 +361,7 @@ class DexEditorActivity : AppActivity() {
         binding.toolbar.subtitle = if (activeTab == 0 && showAsTree && currentPackage.isNotEmpty() && searchQuery.isBlank()) {
             currentPackage
         } else {
-            getString(R.string.om_dex_subtitle_format, allClasses.size, allStrings.size)
+            getString(R.string.om_dex_subtitle_format, allClasses.size, dexIndex.strings.size)
         }
     }
 
@@ -1209,7 +1189,7 @@ class DexEditorActivity : AppActivity() {
 
                     val superName = formatType(item.superclass)
                     val superStr = if (superName.isNotEmpty() && superName != "java.lang.Object") "extends $superName  •  " else ""
-                    val matched = matchedMemberByClass["${item.sourceDexName}|${item.descriptor}"]
+                    val matched = row.matchedMember
                     val baseDetails = getString(R.string.om_dex_class_details_format, superStr, item.methodCount, item.fieldCount)
                     tvClassDetails.text = if (matched != null) "$baseDetails  •  ↳ $matched" else baseDetails
 

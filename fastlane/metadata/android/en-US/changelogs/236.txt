@@ -1,0 +1,5 @@
+• PDF: read indirect /Contents & /Kids arrays; 2.4x faster extraction, 5.8x less GC
+• DEX editor: compact index cuts retained RAM 3.8x (75 → 20 MB) and speeds search ~5x
+• Video player: swipe-to-seek keeps controls hidden; added Delete action in ⋮ menu
+• Show real APK icons in root-only paths like Android Second Space
+• Long-press menu now offers Compare directly when exactly 2 files are selected (#26)

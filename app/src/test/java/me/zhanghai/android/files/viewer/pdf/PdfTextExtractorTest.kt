@@ -200,6 +200,84 @@ class PdfTextExtractorTest {
         assertEquals("A\u00e9\u00ff", PdfTextExtractor.Latin1Text(byteArrayOf(0x41, 0xE9.toByte(), 0xFF.toByte())).toString())
     }
 
+    @Test
+    fun aPagesContentsReferenceCanBeToAnArrayOfStreams() {
+        // As an editor rewrites a Chromium PDF (a999): the page's own stream between a `q` and a
+        // `Q`, and `/Contents` a reference to the array of the three. Every page read as empty.
+        val content = "BT /F1 12 Tf 40 700 Td (Primera) Tj ET"
+        val pdf = buildPdf(
+            listOf(
+                1 to "<</Pages 2 0 R /Type/Catalog>>".toByteArray(),
+                2 to "<</Count 2/Kids 10 0 R /Type/Pages>>".toByteArray(),
+                3 to "<</Contents 8 0 R /MediaBox[ 0 0 595 841]/Parent 2 0 R /Type/Page>>".toByteArray(),
+                4 to "<</Length ${content.length}>>\nstream\n$content\nendstream".toByteArray(),
+                5 to "<</Length 2>>\nstream\nq \nendstream".toByteArray(),
+                6 to "<</Length 2>>\nstream\n Q\nendstream".toByteArray(),
+                // Its filter is an array: still one stream, not an array of streams.
+                7 to deflate("BT /F1 12 Tf 40 700 Td (Segunda) Tj ET".toByteArray()).let {
+                    "<</Filter[/FlateDecode]/Length ${it.size}>>\nstream\n".toByteArray() + it + "\nendstream".toByteArray()
+                },
+                8 to "[ 5 0 R  4 0 R  6 0 R ]".toByteArray(),
+                9 to "<</Contents 7 0 R /Parent 2 0 R /Type/Page>>".toByteArray(),
+                10 to "[ 3 0 R  9 0 R ]".toByteArray()
+            )
+        )
+        val parsed = requireNotNull(PdfTextExtractor.parse(pdf))
+        assertEquals(2, parsed.pageCount)
+        assertEquals("Primera", PdfTextExtractor.extractPageText(parsed, 0))
+        assertEquals("Segunda", PdfTextExtractor.extractPageText(parsed, 1))
+    }
+
+    @Test
+    fun aStreamWithoutAUsableLengthEndsAtItsEndstream() {
+        val content = "BT /F1 12 Tf 40 700 Td (Hola) Tj ET"
+        for (length in listOf("6 0 R", "3", "99999999", "2147483647")) {
+            val pdf = buildPdf(
+                listOf(
+                    1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                    2 to "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>".toByteArray(),
+                    3 to "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".toByteArray(),
+                    4 to "<< /Length $length >>\nstream\n$content\nendstream".toByteArray(),
+                    5 to "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".toByteArray(),
+                    6 to "${content.length}".toByteArray()
+                )
+            )
+            val parsed = requireNotNull(PdfTextExtractor.parse(pdf))
+            assertEquals("/Length $length", 2, parsed.pageCount)
+            assertEquals("/Length $length", "Hola", PdfTextExtractor.extractPageText(parsed, 1))
+        }
+    }
+
+    @Test
+    fun numbersReadAsKotlinReadsThem() {
+        val words = listOf(
+            "0", "-0", "1", "+7", "-12.5", ".75", "-.23999999", "841.91998", "3.1249292", "-27993.111", "5.",
+            "0.000000", "00012", "123456789012345678", "1234567890123456789012", "0.00000000000000000000012",
+            "1e3", "-", ".", "+.", "--5", "1.2.3", "5-3", "Tj", "re", "f*", ""
+        )
+        for (word in words) {
+            val expected = word.toFloatOrNull()
+            val raw = PdfTextExtractor.Latin1Text("[$word]".toByteArray())
+            val actual = PdfTextExtractor.parseNumber(raw, 1, 1 + word.length)
+            assertEquals(word, expected ?: Float.NaN, actual, 0f)
+        }
+    }
+
+    @Test
+    fun hexStringsAllowSpacesAndAnOddLastDigit() {
+        val content = "BT /F1 12 Tf 40 700 Td <48 6F\n6c 61 2> Tj <7a> Tj ET"
+        val pdf = buildPdf(
+            listOf(
+                1 to "<< /Type /Catalog /Pages 2 0 R >>".toByteArray(),
+                2 to "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".toByteArray(),
+                3 to "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>".toByteArray(),
+                4 to "<< /Length ${content.length} >>\nstream\n$content\nendstream".toByteArray()
+            )
+        )
+        // The last "2" is 0x20, a space.
+        assertEquals("Hola z", PdfTextExtractor.extractPageText(pdf, 0))
+    }
+
     /** A Chromium (Skia) page: ToUnicode with ranges in arrays, `/W` widths, glyphs moved to one by one. */
     private fun chromiumCyrillicPdf(content: String, extraObjects: List<Pair<Int, ByteArray>> = emptyList(),
                                     pageResources: String = "/Font <</F4 4 0 R>>"): ByteArray {

@@ -311,70 +311,63 @@ object DexEngine {
     private fun isInvalidForApi(t: Throwable): Boolean =
         generateSequence(t) { it.cause }.take(8).any { it.message?.contains("is invalid for api") == true }
 
-    fun parseDexFull(dexFile: File, sourceDexName: String = dexFile.name): DexParsedData {
-        val dexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
-        val classModels = mutableListOf<DexClassModel>()
-        val membersByClass = HashMap<String, List<String>>()
+    fun parseDexFull(dexFile: File, sourceDexName: String = dexFile.name): DexIndex =
+        DexIndex.Builder().also { parseDexFull(dexFile, sourceDexName, it) }.build()
 
+    /** Adds the strings and classes of [dexFile] to [index]. */
+    fun parseDexFull(dexFile: File, sourceDexName: String, index: DexIndex.Builder) {
+        val dexBacked: DexBackedDexFile = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
+
+        runCatching {
+            val section = dexBacked.stringSection
+            for (i in 0 until section.size) {
+                val value = runCatching { section[i] }.getOrNull() ?: continue
+                if (value.isNotEmpty()) index.addString(i, value, sourceDexName)
+            }
+        }
+
+        val flagStrings = HashMap<Int, String>()
         for (classDef in dexBacked.classes) {
-            val desc = classDef.type
-            val simple = getSimpleClassName(desc)
-            val pkg = getPackageName(desc)
+            val desc = index.share(classDef.type)
             val flags = classDef.accessFlags
-            val isInterface = AccessFlags.INTERFACE.isSet(flags)
-            val isEnum = AccessFlags.ENUM.isSet(flags)
-            val isAbstract = AccessFlags.ABSTRACT.isSet(flags)
-            val flagStr = formatAccessFlags(flags)
 
             val memberNames = LinkedHashSet<String>()
             var methodCount = 0
             for (method in classDef.methods) {
                 methodCount++
-                if (method.name.isNotBlank()) memberNames += method.name
+                // Read once: each read decodes the name again.
+                val name = method.name
+                if (name.isNotBlank()) memberNames += name
             }
             var fieldCount = 0
             for (field in classDef.fields) {
                 fieldCount++
-                if (field.name.isNotBlank()) memberNames += field.name
-            }
-            if (memberNames.isNotEmpty()) {
-                membersByClass[desc] = memberNames.toList()
+                val name = field.name
+                if (name.isNotBlank()) memberNames += name
             }
 
-            classModels.add(
+            index.addClass(
                 DexClassModel(
                     descriptor = desc,
-                    simpleName = simple,
-                    packageName = pkg,
-                    superclass = classDef.superclass ?: "",
-                    interfaces = classDef.interfaces.toList(),
+                    simpleName = index.share(getSimpleClassName(desc)),
+                    packageName = index.share(getPackageName(desc)),
+                    superclass = index.share(classDef.superclass ?: ""),
+                    interfaces = classDef.interfaces.let { types ->
+                        if (types.isEmpty()) emptyList() else types.map { index.share(it) }
+                    },
                     accessFlags = flags,
-                    accessFlagsString = flagStr,
-                    isInterface = isInterface,
-                    isEnum = isEnum,
-                    isAbstract = isAbstract,
+                    accessFlagsString = flagStrings.getOrPut(flags) { formatAccessFlags(flags) },
+                    isInterface = AccessFlags.INTERFACE.isSet(flags),
+                    isEnum = AccessFlags.ENUM.isSet(flags),
+                    isAbstract = AccessFlags.ABSTRACT.isSet(flags),
                     methodCount = methodCount,
                     fieldCount = fieldCount,
-                    sourceFile = classDef.sourceFile,
+                    sourceFile = classDef.sourceFile?.let { index.share(it) },
                     sourceDexName = sourceDexName
-                )
+                ),
+                memberNames
             )
         }
-
-        classModels.sortBy { "${it.packageName}.${it.simpleName}".lowercase() }
-
-        val stringModels = mutableListOf<DexStringModel>()
-        runCatching {
-            val section = dexBacked.stringSection
-            for (i in 0 until section.size) {
-                val value = runCatching { section[i] }.getOrNull() ?: continue
-                if (value.isNotEmpty()) {
-                    stringModels.add(DexStringModel(i, value, sourceDexName))
-                }
-            }
-        }
-
-        return DexParsedData(classModels, stringModels, membersByClass)
     }
 
     fun parseDexClasses(dexFile: File): Pair<List<DexClassModel>, List<DexStringModel>> =

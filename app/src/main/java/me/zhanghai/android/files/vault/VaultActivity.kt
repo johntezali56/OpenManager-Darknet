@@ -153,7 +153,8 @@ class VaultActivity : VaultBaseActivity() {
             return
         }
         if (VaultSession.isUnlocked) {
-            if (items.isEmpty()) load()
+            // Also after deleting a video from the player.
+            if (items.isEmpty() || items.any { !it.file.exists() }) load()
             return
         }
         clearItems()

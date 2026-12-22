@@ -47,6 +47,18 @@ object VideoGestures {
         DragZone.SYSTEM_EDGE -> false
     }
 
+    /**
+     * Whether the controls come back when playback stops. Not for the pause of the seek gesture
+     * itself (the preview would be under the bars, a1015), nor for the short wait for data after a
+     * seek; a real pause, the end or an interruption (a call) brings them back.
+     */
+    fun showsControlsWhenStopped(
+        seekingByGesture: Boolean,
+        playWhenReady: Boolean,
+        buffering: Boolean,
+        suppressed: Boolean
+    ): Boolean = !seekingByGesture && (!playWhenReady || suppressed || !buffering)
+
     fun seekTarget(startMs: Long, dx: Float, width: Int, durationMs: Long): Long {
         if (width <= 0) return startMs
         val span = if (durationMs > 0) minOf(durationMs, FULL_WIDTH_SEEK_MS) else FULL_WIDTH_SEEK_MS

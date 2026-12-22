@@ -99,8 +99,20 @@ class DexEngineTest {
 
             val parsed = DexEngine.parseDexFull(dex, "classes.dex")
             assertEquals(4, parsed.classes.size)
-            assertTrue(parsed.membersByClass["Lcom/example/AppMain;"].orEmpty().contains("main"))
-            assertTrue(parsed.membersByClass["Lcom/pairip/licensecheck/LicenseClient;"].orEmpty().contains("onServiceConnected"))
+            assertEquals(
+                listOf("Lcom/pairip/licensecheck/LicenseClient;" to "onServiceConnected"),
+                parsed.searchClasses("onserviceCONNECTED").map { it.model.descriptor to it.matchedMember }
+            )
+            // Found by its own name: the member that matches too ("main") is not given.
+            assertEquals(
+                listOf("Lcom/example/AppMain;" to null),
+                parsed.searchClasses("main").map { it.model.descriptor to it.matchedMember }
+            )
+            val mainClass = parsed.classes.single { it.simpleName == "AppMain" }
+            assertTrue(
+                "A class's descriptor is the string of the pool, not a copy",
+                parsed.strings.any { it.value === mainClass.descriptor }
+            )
 
             val stringValues = parsed.strings.map { it.value }.toSet()
             assertTrue("Should read z_tail_marker", "z_tail_marker" in stringValues)

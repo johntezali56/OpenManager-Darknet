@@ -6,6 +6,7 @@
 package me.zhanghai.android.files.viewer.video
 
 import android.annotation.SuppressLint
+import android.app.Dialog
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
@@ -28,7 +29,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.util.Log
 import android.view.GestureDetector
 import android.view.KeyEvent
@@ -47,6 +47,8 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.OptIn
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.MenuItemCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -67,6 +69,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.MediaSource
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java8.nio.file.Path
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
@@ -74,14 +77,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.zhanghai.android.files.R
 import me.zhanghai.android.files.app.AppActivity
+import me.zhanghai.android.files.filejob.FileJobService
 import me.zhanghai.android.files.filelist.SmartUriPathResolver
+import me.zhanghai.android.files.filelist.isInsideRecycleBin
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.settings.PerformanceModeManager
+import me.zhanghai.android.files.settings.Settings
+import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.util.extraPath
 import me.zhanghai.android.files.util.extraPathList
+import me.zhanghai.android.files.util.getColorStateListByAttr
+import me.zhanghai.android.files.util.valueCompat
 import me.zhanghai.android.files.file.MimeType
 import me.zhanghai.android.files.file.guessFromExtension
 import me.zhanghai.android.files.file.isVideo
@@ -125,6 +135,7 @@ open class VideoPlayerActivity : AppActivity() {
     private lateinit var btnNext: ImageButton
     private lateinit var btnShuffle: ImageButton
     private lateinit var btnSelect: ImageButton
+    private lateinit var centerControls: View
 
     /** The folder's videos (a770/a858): null in the vault and for URIs from other apps. */
     private var playlist: VideoPlaylist<Path>? = null
@@ -230,7 +241,11 @@ open class VideoPlayerActivity : AppActivity() {
     private val handler = Handler(Looper.getMainLooper())
 
     private val hideControlsRunnable = Runnable { hideControls() }
-    private val hideSeekFeedbackRunnable = Runnable { tvSeekFeedback.visibility = View.GONE }
+    private val hideSeekFeedbackRunnable = Runnable {
+        tvSeekFeedback.visibility = View.GONE
+        // Hidden while the value of a drag was in their place.
+        centerControls.visibility = View.VISIBLE
+    }
 
     private val progressRunnable = object : Runnable {
         override fun run() {
@@ -291,6 +306,7 @@ open class VideoPlayerActivity : AppActivity() {
         btnNext = findViewById(R.id.btnVideoNext)
         btnShuffle = findViewById(R.id.btnVideoShuffle)
         btnSelect = findViewById(R.id.btnVideoSelect)
+        centerControls = findViewById(R.id.videoCenterControls)
         findViewById<ImageButton>(R.id.btnVideoRotate).setOnClickListener { cycleRotation() }
         seekMark.setOnClickListener { jumpToSeekMark() }
         seekBarVideo.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionSeekMark() }
@@ -325,9 +341,7 @@ open class VideoPlayerActivity : AppActivity() {
             leaveToIncomingFile()
         }
         setupPip()
-        findViewById<ImageButton>(R.id.btnVideoLocate).apply {
-            if (hasCustomSource) visibility = View.GONE else setOnClickListener { locateVideoInExplorer() }
-        }
+        findViewById<ImageButton>(R.id.btnVideoMore).setOnClickListener { showMoreMenu(it) }
         btnVideoPlayPause.setOnClickListener {
             togglePlayPause()
             scheduleControlsAutoHide()
@@ -342,11 +356,6 @@ open class VideoPlayerActivity : AppActivity() {
             val speed = SPEEDS[speedIndex]
             player?.setPlaybackSpeed(speed)
             btnSpeed.text = formatSpeed(speed)
-            scheduleControlsAutoHide()
-        }
-        findViewById<TextView>(R.id.btnVideoStats).setOnClickListener {
-            tvStats.visibility = if (tvStats.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-            updateStats()
             scheduleControlsAutoHide()
         }
         setupPlaylist(savedInstanceState)
@@ -487,7 +496,19 @@ open class VideoPlayerActivity : AppActivity() {
                 updatePipParams()
                 return
             }
-            if (isPlaying) scheduleControlsAutoHide() else showControls()
+            val p = player
+            if (isPlaying) {
+                scheduleControlsAutoHide()
+            } else if (p == null || VideoGestures.showsControlsWhenStopped(
+                    // The scrubbing mode stops playback before the gesture pauses it itself.
+                    seekingByGesture = drag == VideoDrag.SEEK || pausedBySeekGesture,
+                    playWhenReady = p.playWhenReady,
+                    buffering = p.playbackState == Player.STATE_BUFFERING,
+                    suppressed = p.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE
+                )
+            ) {
+                showControls()
+            }
             updatePipParams()
         }
 
@@ -820,7 +841,7 @@ open class VideoPlayerActivity : AppActivity() {
                 hidePauseBlur()
                 isUserTracking = true
                 setSeekMark(dragStartPositionMs)
-                showControls()
+                // Hidden controls stay hidden (a1015); shown ones stay while the finger moves.
                 handler.removeCallbacks(hideControlsRunnable)
             }
             VideoDrag.BRIGHTNESS -> {
@@ -830,6 +851,8 @@ open class VideoPlayerActivity : AppActivity() {
             VideoDrag.VOLUME -> dragStartVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             VideoDrag.NONE -> Unit
         }
+        // The value of the gesture takes the place of play/pause; back when it goes away.
+        centerControls.visibility = View.INVISIBLE
         // Start from where the finger is now, so the value does not jump by the slop.
         dragStartX = event.x
         dragStartY = event.y
@@ -899,6 +922,8 @@ open class VideoPlayerActivity : AppActivity() {
             }
             pausedBySeekGesture = false
             resumeAfterSeekGesture = false
+            // Cut short by leaving (it does not play on): paused for real, so with the controls.
+            if (pausedForSeek && !resumedAfterSeek) showControls()
             scheduleControlsAutoHide()
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
@@ -916,7 +941,9 @@ open class VideoPlayerActivity : AppActivity() {
     }
 
     private fun systemBrightness(): Float = try {
-        Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f
+        android.provider.Settings.System.getInt(
+            contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS
+        ) / 255f
     } catch (_: Exception) {
         0.5f
     }
@@ -1589,14 +1616,19 @@ open class VideoPlayerActivity : AppActivity() {
                 }
             }
         }
-        btnPrevious.visibility = View.VISIBLE
-        btnNext.visibility = View.VISIBLE
-        btnShuffle.visibility = View.VISIBLE
+        updatePlaylistUi()
         updateShuffleUi()
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             Log.i(TAG, "Playlist size=${list.size} index=${list.currentIndex} shuffled=${list.isShuffled} " +
                 "order=${list.items.take(10).joinToString(",") { it.fileName.toString() }}")
         }
+    }
+
+    private fun updatePlaylistUi() {
+        val visibility = if ((playlist?.size ?: 0) > 1) View.VISIBLE else View.GONE
+        btnPrevious.visibility = visibility
+        btnNext.visibility = visibility
+        btnShuffle.visibility = visibility
     }
 
     /** Previous: back to the start when a few seconds in (like music players), else the previous video. */
@@ -1663,7 +1695,117 @@ open class VideoPlayerActivity : AppActivity() {
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
             Log.i(TAG, "Playlist switch index=${playlist?.currentIndex} name=${path.fileName}")
         }
+        // The new name shows for a moment, however the video before it ended.
+        showControls()
         resolveSource()
+    }
+
+    /** What does not fit in the top bar of a 360 dp wide screen: statistics, location and delete. */
+    private fun showMoreMenu(anchor: View) {
+        handler.removeCallbacks(hideControlsRunnable)
+        val tint = getColorStateListByAttr(androidx.appcompat.R.attr.colorControlNormal)
+        val popup = PopupMenu(this, anchor)
+        fun add(title: Int, icon: Int, action: () -> Unit) {
+            val item = popup.menu.add(title).setIcon(icon)
+            MenuItemCompat.setIconTintList(item, tint)
+            item.setOnMenuItemClickListener {
+                action()
+                true
+            }
+        }
+        add(R.string.om_video_stats, R.drawable.information_icon_white_24dp) {
+            tvStats.visibility = if (tvStats.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            updateStats()
+        }
+        if (!hasCustomSource) {
+            add(R.string.om_smart_open_location, R.drawable.directory_icon_white_24dp) { locateVideoInExplorer() }
+        }
+        if (canDelete()) add(R.string.delete, R.drawable.delete_icon_white_24dp) { confirmDelete() }
+        popup.setForceShowIcon(true)
+        popup.setOnDismissListener {
+            hideSystemUI()
+            scheduleControlsAutoHide()
+        }
+        popup.show()
+    }
+
+    /** Not for a URI of another app, nor for a video inside an archive or a read-only place. */
+    protected open fun canDelete(): Boolean =
+        currentPath?.let { !it.isArchivePath && !it.fileSystem.isReadOnly } == true
+
+    protected open fun deleteMessage(): String =
+        getString(R.string.file_delete_message_file_format, currentPath?.fileName?.toString().orEmpty())
+
+    /** Called with the delete question before it is shown (the vault keeps it out of screenshots). */
+    protected open fun onDeleteDialogCreated(dialog: Dialog) {}
+
+    /**
+     * Deletes the video like the file list does: to the recycle bin when that is the default, with
+     * the job that knows root, SAF and servers (and reports what fails). False when nothing was done.
+     */
+    protected open fun deleteVideo(): Boolean {
+        val path = currentPath ?: return false
+        if (DeadManProtectionManager.isDfrootProtectionActive(this) &&
+            DeadManProtectionManager.isProtectedFromModification(path)
+        ) {
+            DeadManProtectionManager.showDirtyFlagProtectionDialog(this)
+            return false
+        }
+        if (Settings.isRecycleBinActive && Settings.MOVE_TO_RECYCLE_BIN_DEFAULT.valueCompat &&
+            !path.isInsideRecycleBin
+        ) {
+            val recycleBin = Settings.recycleBinDirectory
+            runCatching {
+                val directory = File(recycleBin.toString())
+                directory.mkdirs()
+                File(directory, ".nomedia").createNewFile()
+            }
+            FileJobService.move(listOf(path), recycleBin, applicationContext)
+            Toast.makeText(this, R.string.files_moved_to_recycle_bin_toast, Toast.LENGTH_SHORT).show()
+        } else {
+            FileJobService.delete(listOf(path), applicationContext)
+        }
+        return true
+    }
+
+    /** Asks with the name of the video, paused meanwhile so the list does not move on under it. */
+    private fun confirmDelete() {
+        val resume = player?.playWhenReady == true
+        player?.pause()
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setMessage(deleteMessage())
+            .setPositiveButton(R.string.delete) { _, _ -> deleteAndAdvance() }
+            .setNegativeButton(android.R.string.cancel) { dialog, _ -> dialog.cancel() }
+            .setOnCancelListener { if (resume) player?.play() }
+            .create()
+        onDeleteDialogCreated(dialog)
+        dialog.bindToLifecycle(this).show()
+    }
+
+    /** Then the next video of the folder, the previous one after the last, or the list if none is left. */
+    private fun deleteAndAdvance() {
+        val deleted = currentPath
+        val key = resumeKey
+        if (!deleteVideo()) return
+        if (me.zhanghai.android.files.BuildConfig.DEBUG) Log.i(TAG, "Deleted ${deleted?.fileName}")
+        // Lets go of the file, so its position is not remembered on the way out either.
+        sourceJob?.cancel()
+        player?.stop()
+        player?.clearMediaItems()
+        key?.let { resumeStore.remove(it) }
+        deleted?.let { selectedPaths.remove(it) }
+        updateSelectUi()
+        val list = playlist
+        val next = list?.removeCurrent()
+        if (next == null) {
+            finish()
+            return
+        }
+        // Rebuilt from the intent if the process is killed: without the deleted video.
+        intent.extraPathList = list.items
+        intent.putExtra(EXTRA_PLAYLIST_INDEX, list.currentIndex)
+        updatePlaylistUi()
+        switchTo(next)
     }
 
     private fun toggleSelectCurrent() {
