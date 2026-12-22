@@ -2830,8 +2830,10 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
         ) {
             val ctx = context ?: return
             val cursor = editor.cursor
-            val selLeft = cursor.left
-            val selRight = cursor.right
+            val selLeftLine = cursor.leftLine
+            val selLeftCol = cursor.leftColumn
+            val selRightLine = cursor.rightLine
+            val selRightCol = cursor.rightColumn
             val hadSelection = cursor.isSelected && !isReadOnly && editor.isEditable
             showToast("${action.title}…")
             viewLifecycleOwner.lifecycleScope.launch {
@@ -2846,7 +2848,7 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
                             if (hadSelection) {
                                 setPositiveButton(R.string.om_ext_translate_replace) { _, _ ->
                                     runCatching {
-                                        editor.text.replace(selLeft.line, selLeft.column, selRight.line, selRight.column, output)
+                                        editor.text.replace(selLeftLine, selLeftCol, selRightLine, selRightCol, output)
                                     }
                                 }
                             }
