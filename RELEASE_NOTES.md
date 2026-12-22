@@ -1,3 +1,19 @@
+# OpenManager v3.6.18: Búsquedas DEX ultrarrápidas con cadenas gigantes, archivos con «:», notificaciones más ligeras y APKs en Segundo Espacio
+
+### 🧩 Editor DEX ágil incluso con cadenas y búsquedas de megabytes
+- Buscar una consulta de `200.000` caracteres entre `150.000` cadenas baja de `24,4 s` a `0,34 s` (~72× más rápido).
+- La búsqueda profunda sobre una cadena de `1 MB` usada 60 veces baja de `4,7 s` a `0,23 s` (~20× más rápido); «Buscar usos» pasa de `429 ms` a `49 ms` (~8,8× más rápido).
+- Las búsquedas en cirílico ya no generan basura por comparación (`4,9 MB → 0 MB`).
+- Las filas de la lista limitan su vista previa a `512` caracteres (en vez de pintar cadenas enteras de megabytes), la cancelación se comprueba por caracteres leídos, reemplazar cadenas de más de `64 K` muestra un campo vacío con vista previa, y copiar más de `400.000` caracteres avisa en lugar de arriesgar un error del portapapeles.
+
+### 📦 Extracción más fiable con «:» y notificaciones más ligeras
+- En `om-extract` (Rust), los nombres con `:` (como `notes:2026.txt` o `a:b.txt`, que antes se confundía con una unidad de Windows) se conservan intactos si el almacenamiento los admite, y si FUSE los rechaza (`EPERM`/`EINVAL`) pasan a `：` (ancho completo) para no abortar la extracción ni chocar con `_`. También cubre `" * < > ? |`.
+- En operaciones de archivos (copiar, mover, borrar, extraer), el escaneo respetará siempre el límite temporal de `500 ms` en lugar de publicar una notificación cada `100` archivos (~1.000 envíos IPC menos en carpetas de 100.000 archivos).
+
+### 📱 APKs de Segundo Espacio y Comparar en pantallas estrechas
+- El diálogo de apertura de APK (`OpenApkDialogFragment`) y la pestaña de información APK (`ApkInfoLiveData`) leen ahora nombre, icono y detalles de APKs que solo puede abrir root (como `/storage/emulated/10/`) usando copia temporal segura (tope `256 MB`, limpieza automática).
+- En español, el título de la barra de Comparar pasa de «Comparar archivos» a «Comparar» para que no se recorte en pantallas de `720 px`.
+
 # OpenManager v3.6.17: Índice DEX compacto, extracción de PDF mucho más rápida, mejoras en vídeo y Comparar en pulsación larga
 
 ### 📄 PDF: lectura de arrays `/Contents` indirectos y extracción hasta 5,8× más ligera
