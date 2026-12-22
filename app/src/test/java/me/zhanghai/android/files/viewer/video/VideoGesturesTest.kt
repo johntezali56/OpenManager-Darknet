@@ -45,6 +45,23 @@ class VideoGesturesTest {
     }
 
     @Test
+    fun onlyARealStopBringsTheControlsBack() {
+        fun shows(gesture: Boolean = false, play: Boolean = true, buffering: Boolean = false, suppressed: Boolean = false) =
+            VideoGestures.showsControlsWhenStopped(gesture, play, buffering, suppressed)
+        // Swipe to seek: paused, scrubbing or waiting for data, the controls stay as they were.
+        assertEquals(false, shows(gesture = true, play = false))
+        assertEquals(false, shows(gesture = true, suppressed = true))
+        assertEquals(false, shows(gesture = true, play = false, buffering = true))
+        // The wait for data after any seek, while still playing.
+        assertEquals(false, shows(buffering = true))
+        // Paused by the user (also while buffering), interrupted, or ended.
+        assertEquals(true, shows(play = false))
+        assertEquals(true, shows(play = false, buffering = true))
+        assertEquals(true, shows(suppressed = true, buffering = true))
+        assertEquals(true, shows())
+    }
+
+    @Test
     fun seekLabelShowsDeltaAndTarget() {
         assertEquals("+00:15\n01:25 / 45:00", VideoGestures.seekLabel(70_000L, 85_000L, 2_700_000L))
         assertEquals("−00:10\n01:00", VideoGestures.seekLabel(70_000L, 60_000L, 0L))

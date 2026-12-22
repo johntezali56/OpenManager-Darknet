@@ -20,7 +20,8 @@ class VideoPlaylist<T>(
     startIndex: Int,
     private val random: Random = Random.Default
 ) {
-    val items: List<T> = items.toList()
+    var items: List<T> = items.toList()
+        private set
 
     /** The play order: indexes of [items]; [position] points into it. */
     private var order = IntArray(this.items.size) { it }
@@ -71,6 +72,19 @@ class VideoPlaylist<T>(
     fun select(index: Int): T? {
         if (index !in items.indices) return null
         position = order.indexOf(index)
+        return current
+    }
+
+    /**
+     * Drops the current video (deleted) and moves to the one after it in the play order, or to the
+     * one before when it was the last; null when none is left.
+     */
+    fun removeCurrent(): T? {
+        val removed = currentIndex
+        if (removed < 0) return null
+        items = items.filterIndexed { index, _ -> index != removed }
+        order = order.filter { it != removed }.map { if (it > removed) it - 1 else it }.toIntArray()
+        position = position.coerceAtMost((order.size - 1).coerceAtLeast(0))
         return current
     }
 
