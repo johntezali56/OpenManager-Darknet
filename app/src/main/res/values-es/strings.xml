@@ -3241,7 +3241,7 @@
 %1$s</string>
     <string name="om_compare_menu">Comparar</string>
     <string name="om_compare_with_other_panel">Comparar con el otro panel</string>
-    <string name="om_compare_title">Comparar archivos</string>
+    <string name="om_compare_title">Comparar</string>
     <string name="om_compare_overview">Mapa de los cambios: arrastra para recorrer el archivo</string>
     <string name="om_compare_previous">◀ Cambio anterior</string>
     <string name="om_compare_next">Cambio siguiente ▶</string>

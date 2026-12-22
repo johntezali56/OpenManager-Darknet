@@ -12,6 +12,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.DexFileFactory
 import com.android.tools.smali.dexlib2.Opcodes
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile
+import com.android.tools.smali.dexlib2.dexbacked.reference.DexBackedStringReference
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.DexFile
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -383,20 +384,40 @@ object DexEngine {
         return removed
     }
 
+    /**
+     * Tells whether the strings that the code of [dexFile] refers to match, each worked out once:
+     * dexlib2 decodes a string again at every reference to it, slow for one of megabytes.
+     */
+    private class StringMatcher(dexFile: DexBackedDexFile, private val predicate: (String) -> Boolean) {
+        /** By string index: 0 not looked at yet, 1 matches, -1 does not. */
+        private val known = ByteArray(dexFile.stringSection.size)
+
+        fun matches(ref: StringReference): Boolean {
+            val index = (ref as? DexBackedStringReference)?.stringIndex ?: -1
+            if (index !in known.indices) return predicate(ref.string)
+            if (known[index] == 0.toByte()) known[index] = if (predicate(ref.string)) 1 else -1
+            return known[index] == 1.toByte()
+        }
+    }
+
+    /** Stops early, with what it has, once [isCancelled]; so does [searchCodeAndMembers]. */
     fun findStringUsages(
         dexFile: File,
         query: String,
         exactMatch: Boolean,
         sourceDexName: String = dexFile.name,
-        limit: Int = 500
+        limit: Int = 500,
+        isCancelled: () -> Boolean = { false }
     ): List<DexSearchHit> {
         if (query.isEmpty()) return emptyList()
         val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
         val hits = mutableListOf<DexSearchHit>()
         fun matches(value: String): Boolean =
             if (exactMatch) value == query else value.contains(query, ignoreCase = true)
+        val codeStrings = StringMatcher(dexBacked, ::matches)
 
         for (cls in dexBacked.classes) {
+            if (isCancelled()) break
             val desc = cls.type
             val simple = getSimpleClassName(desc)
             val pkg = getPackageName(desc)
@@ -419,8 +440,7 @@ object DexEngine {
                 val instructions = method.implementation?.instructions ?: continue
                 for (insn in instructions) {
                     val ref = (insn as? ReferenceInstruction)?.reference as? StringReference ?: continue
-                    val v = ref.string
-                    if (matches(v)) {
+                    if (codeStrings.matches(ref)) {
                         hits += DexSearchHit(
                             sourceDexName = sourceDexName,
                             classDescriptor = desc,
@@ -428,7 +448,7 @@ object DexEngine {
                             packageName = pkg,
                             memberName = method.name,
                             isField = false,
-                            snippet = "\"${v.take(120)}\""
+                            snippet = "\"${ref.string.take(120)}\""
                         )
                         if (hits.size >= limit) return hits
                         break
@@ -448,13 +468,15 @@ object DexEngine {
         query: String,
         sourceDexName: String = dexFile.name,
         limit: Int = 500,
-        packageName: String? = null
+        packageName: String? = null,
+        isCancelled: () -> Boolean = { false }
     ): List<DexSearchHit> {
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val dexBacked = me.zhanghai.android.files.filelist.ApktoolEngine.loadDexSafely(dexFile)
         val hits = mutableListOf<DexSearchHit>()
         val seen = HashSet<String>()
+        val codeStrings = StringMatcher(dexBacked) { it.contains(q, ignoreCase = true) }
 
         fun addHit(
             desc: String,
@@ -480,6 +502,7 @@ object DexEngine {
         }
 
         for (cls in dexBacked.classes) {
+            if (isCancelled()) break
             val desc = cls.type
             val simple = getSimpleClassName(desc)
             val pkg = getPackageName(desc)
@@ -514,7 +537,7 @@ object DexEngine {
                     val ref = (insn as? ReferenceInstruction)?.reference ?: continue
                     val snippet = when (ref) {
                         is StringReference ->
-                            if (ref.string.contains(q, ignoreCase = true)) "\"${ref.string.take(120)}\"" else null
+                            if (codeStrings.matches(ref)) "\"${ref.string.take(120)}\"" else null
                         is MethodReference ->
                             if (ref.definingClass.contains(q, ignoreCase = true) ||
                                 ref.name.contains(q, ignoreCase = true)

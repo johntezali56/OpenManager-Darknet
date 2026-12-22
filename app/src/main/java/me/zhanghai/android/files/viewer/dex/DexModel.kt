@@ -69,7 +69,31 @@ data class DexStringModel(
     val index: Int,
     var value: String,
     val sourceDexName: String = ""
-)
+) {
+    /** Too long for a text field: laying it out would hold the main thread for seconds. */
+    val isHuge: Boolean
+        get() = value.length > MAX_EDITABLE_CHARS
+
+    /**
+     * What the two lines of the list can show. A TextView measures its whole text even when it
+     * shows two lines, so a string of 2 MB would stop the list.
+     */
+    val preview: String
+        get() {
+            if (value.length <= MAX_PREVIEW_CHARS) return value
+            // Not between the two halves of a surrogate pair.
+            val end = if (value[MAX_PREVIEW_CHARS - 1].isHighSurrogate()) MAX_PREVIEW_CHARS - 1 else MAX_PREVIEW_CHARS
+            return value.substring(0, end) + "…"
+        }
+
+    companion object {
+        const val MAX_PREVIEW_CHARS = 512
+        const val MAX_EDITABLE_CHARS = 64 * 1024
+
+        /** Larger clips can fail to reach the clipboard (binder limit). */
+        const val MAX_CLIP_CHARS = 400_000
+    }
+}
 
 data class DexSearchHit(
     val sourceDexName: String,
