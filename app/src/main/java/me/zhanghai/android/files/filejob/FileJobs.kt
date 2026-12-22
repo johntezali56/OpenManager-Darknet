@@ -165,6 +165,22 @@ private const val PROGRESS_INTERVAL_MILLIS = 200L
 
 private const val NOTIFICATION_INTERVAL_MILLIS = 500L
 
+/**
+ * At most one notification per [NOTIFICATION_INTERVAL_MILLIS], however many files go by: each one
+ * takes several binder calls, and the system drops the updates of an app that posts too many.
+ */
+internal class NotificationThrottle {
+    private var lastTimeMillis = 0L
+
+    fun shouldPost(currentTimeMillis: Long = System.currentTimeMillis()): Boolean {
+        if (lastTimeMillis + NOTIFICATION_INTERVAL_MILLIS >= currentTimeMillis) {
+            return false
+        }
+        lastTimeMillis = currentTimeMillis
+        return true
+    }
+}
+
 private fun FileJob.showToast(textRes: Int, duration: Int = Toast.LENGTH_SHORT) {
     service.mainExecutorCompat.execute {
         service.showToast(textRes, duration)
@@ -341,7 +357,7 @@ private class ScanInfo {
     var size = 0L
         private set
 
-    private var lastNotificationTimeMillis = 0L
+    private val notificationThrottle = NotificationThrottle()
 
     fun incrementFileCount() {
         ++fileCount
@@ -351,16 +367,7 @@ private class ScanInfo {
         this.size += size
     }
 
-    fun shouldPostNotification(): Boolean {
-        val currentTimeMillis = System.currentTimeMillis()
-        return if (fileCount % 100 == 0
-            || lastNotificationTimeMillis + NOTIFICATION_INTERVAL_MILLIS < currentTimeMillis) {
-            lastNotificationTimeMillis = currentTimeMillis
-            true
-        } else {
-            false
-        }
-    }
+    fun shouldPostNotification(): Boolean = notificationThrottle.shouldPost()
 }
 
 private fun FileJob.postTransferSizeNotification(
@@ -466,7 +473,7 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
     var transferredSize = 0L
         private set
 
-    private var lastNotificationTimeMillis = 0L
+    private val notificationThrottle = NotificationThrottle()
     private val speedTracker = TransferSpeedTracker(SystemClock.elapsedRealtime())
 
     fun currentBytesPerSecond(): Long = speedTracker.update(transferredSize, SystemClock.elapsedRealtime())
@@ -513,15 +520,7 @@ private class TransferInfo(scanInfo: ScanInfo, val target: Path?) {
         transferredSize += size
     }
 
-    fun shouldPostNotification(): Boolean {
-        val currentTimeMillis = System.currentTimeMillis()
-        return if (lastNotificationTimeMillis + NOTIFICATION_INTERVAL_MILLIS < currentTimeMillis) {
-            lastNotificationTimeMillis = currentTimeMillis
-            true
-        } else {
-            false
-        }
-    }
+    fun shouldPostNotification(): Boolean = notificationThrottle.shouldPost()
 }
 
 // TODO: Make invalid file name, remount etc user actions as well.

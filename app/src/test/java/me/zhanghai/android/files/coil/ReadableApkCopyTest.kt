@@ -15,6 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
@@ -68,5 +69,63 @@ class ReadableApkCopyTest {
             }
         }
         assertEquals(0, reads)
+    }
+
+    private fun copyFiles() = File(folder.root, "apk_icon").list()!!.size
+
+    @Test
+    fun aCopyLivesUntilItIsClosed() {
+        val bytes = ByteArray(200_000) { (it * 7).toByte() }
+        val copy = runBlocking {
+            ReadableApkCopy.copy(bytes.size.toLong(), folder.root) { bytes.inputStream() }
+        }
+        assertArrayEquals(bytes, copy.file.readBytes())
+        // Another copy cleans the folder without touching the one still open.
+        val other = runBlocking { ReadableApkCopy.copy(1, folder.root) { ByteArray(1).inputStream() } }
+        assertArrayEquals(bytes, copy.file.readBytes())
+        copy.close()
+        copy.close()
+        assertEquals(false, copy.file.exists())
+        assertTrue(other.file.exists())
+        other.close()
+        assertEquals(0, copyFiles())
+    }
+
+    @Test
+    fun leftoversOfAKilledProcessAreDeleted() {
+        val leftover = File(folder.newFolder("apk_icon"), "icon123.apk")
+        leftover.writeText("old")
+        runBlocking { ReadableApkCopy.copy(1, folder.root) { ByteArray(1).inputStream() } }.close()
+        assertEquals(false, leftover.exists())
+    }
+
+    @Test
+    fun aFailedCopyLeavesNothing() {
+        val broken = object : InputStream() {
+            override fun read(): Int = throw IOException("broken")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw IOException("broken")
+        }
+        assertThrows(IOException::class.java) {
+            runBlocking { ReadableApkCopy.copy(10, folder.root) { broken } }
+        }
+        assertThrows(IOException::class.java) {
+            runBlocking { ReadableApkCopy.copy(10, folder.root) { throw IOException("no root") } }
+        }
+        assertEquals(0, copyFiles())
+    }
+
+    @Test
+    fun anApkOverTheLimitIsNotOpened() {
+        var opened = false
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                ReadableApkCopy.copy(ReadableApkCopy.MAX_BYTES + 1, folder.root) {
+                    opened = true
+                    ByteArray(1).inputStream()
+                }
+            }
+        }
+        assertEquals(false, opened)
+        assertEquals(0, copyFiles())
     }
 }
