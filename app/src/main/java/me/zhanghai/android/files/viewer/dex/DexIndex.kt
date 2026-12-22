@@ -38,7 +38,11 @@ class DexIndex private constructor(
         // The descriptor contains the class name, and the package too but for its dots.
         val searchPackage = '.' in q
         // Each distinct name is compared once, however many classes have it.
-        val matchingNames = BooleanArray(memberNames.size) { memberNames[it].contains(q, ignoreCase = true) }
+        val matchingNames = BooleanArray(memberNames.size)
+        for (i in memberNames.indices) {
+            if (i and 0x3FF == 0 && isCancelled()) return emptyList()
+            matchingNames[i] = memberNames[i].contains(q, ignoreCase = true)
+        }
         val found = ArrayList<ClassMatch>()
         for (i in classes.indices) {
             if (i and 0x3FF == 0 && isCancelled()) break
@@ -64,9 +68,16 @@ class DexIndex private constructor(
     fun searchStrings(query: String, limit: Int, isCancelled: () -> Boolean = { false }): List<DexStringModel> {
         val q = query.lowercase()
         val found = ArrayList<DexStringModel>()
-        for (i in strings.indices) {
-            if (found.size >= limit || (i and 0x3FF == 0 && isCancelled())) break
-            if (containsLowercase(strings[i].value, q)) found.add(strings[i])
+        // Counted in characters: one string can be as long as a hundred thousand others.
+        var untilCheck = 0
+        for (string in strings) {
+            if (found.size >= limit) break
+            if (untilCheck <= 0) {
+                if (isCancelled()) break
+                untilCheck = CANCEL_CHECK_CHARS
+            }
+            untilCheck -= string.value.length + 16
+            if (containsLowercase(string.value, q)) found.add(string)
         }
         return found
     }
@@ -125,16 +136,17 @@ class DexIndex private constructor(
     companion object {
         val EMPTY = Builder().build()
 
+        private const val CANCEL_CHECK_CHARS = 1 shl 16
+
         /**
          * `text.lowercase().contains(query)` for a [query] already in lower case, without a copy
          * of the text unless a character needs it.
          */
         internal fun containsLowercase(text: String, query: String): Boolean {
             if (query.isEmpty()) return true
-            if (query.any { it.code >= 0x80 }) {
-                // A text of only ASCII has none of these characters.
-                return text.any { it.code >= 0x80 } && text.lowercase().contains(query)
-            }
+            // Before reading a query that may be long: no character has more than two in lower case.
+            if (query.length > 2 * text.length) return false
+            if (query.any { it.code >= 0x80 }) return containsNonAscii(text, query)
             val first = query[0]
             for (start in 0..text.length - query.length) {
                 val c = text[start]
@@ -150,6 +162,37 @@ class DexIndex private constructor(
                 if (k == query.length) return true
             }
             return false
+        }
+
+        /** [containsLowercase] for a [query] with characters outside ASCII. */
+        private fun containsNonAscii(text: String, query: String): Boolean {
+            var ascii = true
+            for (i in text.indices) {
+                val c = text[i]
+                if (c.code < 0x80) continue
+                ascii = false
+                if (!lowersAlone(text, i)) return text.lowercase().contains(query)
+            }
+            // A text of only ASCII has none of these characters.
+            if (ascii) return false
+            for (start in 0..text.length - query.length) {
+                var k = 0
+                while (k < query.length && text[start + k].lowercaseChar() == query[k]) k++
+                if (k == query.length) return true
+            }
+            return false
+        }
+
+        /**
+         * Whether the lower case of the character at [i] is one character that depends on no other:
+         * not so for `İ`, the final sigma and the few letters written as a surrogate pair.
+         */
+        private fun lowersAlone(text: String, i: Int): Boolean {
+            val c = text[i]
+            if (c == '\u0130' || c == '\u03A3') return false
+            if (!c.isHighSurrogate()) return true
+            val codePoint = text.codePointAt(i)
+            return Character.toLowerCase(codePoint) == codePoint
         }
 
         /** The only two characters outside ASCII with ASCII in their lower case (`i` and `k`). */

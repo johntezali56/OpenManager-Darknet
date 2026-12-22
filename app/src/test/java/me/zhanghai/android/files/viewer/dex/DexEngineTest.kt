@@ -5,6 +5,16 @@
 
 package me.zhanghai.android.files.viewer.dex
 
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.Opcodes
+import com.android.tools.smali.dexlib2.immutable.ImmutableClassDef
+import com.android.tools.smali.dexlib2.immutable.ImmutableDexFile
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction31c
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableStringReference
+import com.android.tools.smali.dexlib2.writer.pool.DexPool
 import com.android.tools.smali.smali.Smali
 import com.android.tools.smali.smali.SmaliOptions
 import org.junit.Assert.assertEquals
@@ -183,6 +193,47 @@ class DexEngineTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `a giant string is found in every method that uses it`() {
+        val dir = Files.createTempDirectory("dex_giant_test").toFile()
+        try {
+            val dex = dir.resolve("classes.dex")
+            val giant = "QUJD".repeat(250_000) + "Needle"
+            val methods = (0 until 40).map { i ->
+                val code = ImmutableMethodImplementation(
+                    1,
+                    listOf(
+                        ImmutableInstruction31c(Opcode.CONST_STRING_JUMBO, 0, ImmutableStringReference(giant)),
+                        ImmutableInstruction10x(Opcode.RETURN_VOID)
+                    ),
+                    null,
+                    null
+                )
+                ImmutableMethod("La/A;", "m$i", emptyList(), "V", 9, null, null, code)
+            }
+            val cls = ImmutableClassDef("La/A;", 1, "Ljava/lang/Object;", null, null, null, null, methods)
+            DexPool.writeTo(dex.absolutePath, ImmutableDexFile(Opcodes.forApi(28), listOf(cls)))
+
+            assertTrue(DexEngine.searchCodeAndMembers(dex, "not there").isEmpty())
+            val hits = DexEngine.searchCodeAndMembers(dex, "needle")
+            assertEquals(40, hits.size)
+            assertTrue(hits.all { it.snippet.length <= 122 })
+            assertEquals(40, DexEngine.findStringUsages(dex, giant, exactMatch = true).size)
+            assertEquals(7, DexEngine.findStringUsages(dex, giant, exactMatch = true, limit = 7).size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `searching the code stops once cancelled`() = withSampleDex { dex, _ ->
+        assertTrue(DexEngine.searchCodeAndMembers(dex, "pairip") { true }.isEmpty())
+        assertTrue(DexEngine.findStringUsages(dex, "pairip_guard", exactMatch = true) { true }.isEmpty())
+        var checks = 0
+        val hits = DexEngine.searchCodeAndMembers(dex, "L") { ++checks > 1 }
+        assertEquals(1, hits.map { it.classDescriptor }.distinct().size)
     }
 
     @Test
