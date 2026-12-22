@@ -135,10 +135,58 @@ class DexIndexTest {
                 )
             }
         }
-        val texts = listOf("", "a", "AbC", "aab", "Ünïcode", "ПРИВЕТ", "Straße", "ΟΔΟΣ", "abK", "İstanbul")
-        val queries = listOf("", "a", "ab", "abc", "abk", "ünï", "привет", "ß", "οδος", "stan", "istanbul", "zz")
+        val texts = listOf(
+            "", "a", "AbC", "aab", "Ünïcode", "ПРИВЕТ", "Straße", "ΟΔΟΣ", "abK", "İstanbul", "İ",
+            // Emoji, and a letter whose lower case is a surrogate pair too (U+10400).
+            "Привет 😀 МИР", "é \uD801\uDC00", "é \uD801"
+        )
+        val queries = listOf(
+            "", "a", "ab", "abc", "abk", "ünï", "привет", "ß", "οδος", "stan", "istanbul", "zz",
+            "οδοσ", "İ".lowercase(), "😀 мир", "\uD801\uDC28", "привет и ещё много слов", "ет"
+        )
         for (text in texts) for (query in queries) {
             assertEquals("$query in $text", text.lowercase().contains(query), DexIndex.containsLowercase(text, query))
         }
+    }
+
+    @Test
+    fun aGiantStringIsSearchedToItsEnd() {
+        val built = DexIndex.Builder().apply {
+            addString(0, "QUJD".repeat(250_000) + "Needle", "classes.dex")
+            addString(1, "{\"ключ\":\"Значение 😀\"},".repeat(40_000) + "ИГОЛКА", "classes.dex")
+        }.build()
+        assertEquals(listOf(0), built.searchStrings("needle", 10).map { it.index })
+        assertEquals(listOf(1), built.searchStrings("иголка", 10).map { it.index })
+        assertTrue(built.searchStrings("нет такого", 10).isEmpty())
+    }
+
+    /** Milliseconds; minutes when the query was read again for every string. */
+    @Test(timeout = 60_000)
+    fun aQueryLongerThanTheStringsIsNotReadForEach() {
+        val built = DexIndex.Builder().apply {
+            for (i in 0 until 100_000) addString(i, "string number $i", "classes.dex")
+        }.build()
+        assertTrue(built.searchStrings("a".repeat(1_000_000), 10).isEmpty())
+    }
+
+    @Test
+    fun cancellingIsNoticedBetweenGiantStrings() {
+        val giant = "x".repeat(200_000)
+        val built = DexIndex.Builder().apply {
+            for (i in 0 until 50) addString(i, giant + i, "classes.dex")
+        }.build()
+        var checks = 0
+        // Fewer strings than the 1024 between two checks when they were counted by number.
+        assertEquals(3, built.searchStrings("x", 100) { ++checks > 3 }.size)
+    }
+
+    @Test
+    fun theListOnlyGetsTheStartOfALongString() {
+        val max = DexStringModel.MAX_PREVIEW_CHARS
+        val short = "a".repeat(max)
+        assertSame(short, DexStringModel(0, short).preview)
+        assertEquals("$short…", DexStringModel(0, "a".repeat(2_000_000)).preview)
+        // A surrogate pair is not cut in half.
+        assertEquals("a".repeat(max - 1) + "…", DexStringModel(0, "a".repeat(max - 1) + "😀b").preview)
     }
 }

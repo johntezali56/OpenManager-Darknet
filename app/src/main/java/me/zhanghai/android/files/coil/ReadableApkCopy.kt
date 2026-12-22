@@ -13,15 +13,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.provider.linux.isLinuxPath
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
 /**
- * The icon of an APK that only root can read, e.g. the ones of the Second Space
+ * The icon and details of an APK that only root can read, e.g. the ones of the Second Space
  * (/storage/emulated/10). PackageManager.getPackageArchiveInfo() opens the file by its path inside
  * this process, so it finds nothing there even though the list itself (read through root) shows it.
- * The APK is read through the provider into a temporary file, only while its icon is loaded.
+ * The APK is read through the provider into a temporary file, only while it is being looked at.
  */
 internal object ReadableApkCopy {
     /** Larger APKs keep the generic icon: copying them would take too long for an icon. */
@@ -38,6 +39,14 @@ internal object ReadableApkCopy {
     /** One copy at a time: a folder full of APKs must not fill the storage. */
     private val mutex = Mutex()
 
+    /** Files being read now: any other in the folder was left by a process killed during a copy. */
+    private val live = HashSet<File>()
+
+    /** A readable copy, deleted when closed. */
+    class Copy internal constructor(val file: File) : Closeable {
+        override fun close() = release(file)
+    }
+
     fun isNeeded(path: Path): Boolean = path.isLinuxPath && !path.toFile().canRead()
 
     fun canCopy(size: Long, usableBytes: Long): Boolean =
@@ -45,21 +54,39 @@ internal object ReadableApkCopy {
 
     suspend fun <R> use(path: Path, size: Long, cacheDir: File, block: suspend (Path) -> R): R =
         mutex.withLock {
-            val directory = File(cacheDir, DIR)
-            // Left behind if the process was killed during a copy.
-            directory.listFiles()?.forEach { it.delete() }
+            copy(size, cacheDir) { path.newInputStream() }.use { block(Paths.get(it.file.path)) }
+        }
+
+    /**
+     * The copy itself, for a caller that keeps it open for a while (a dialog). It does not wait for
+     * the icons of a folder, nor do they delete it when they clean up.
+     */
+    @Throws(IOException::class)
+    suspend fun copy(size: Long, cacheDir: File, openSource: () -> InputStream): Copy {
+        val directory = File(cacheDir, DIR)
+        val file = synchronized(live) {
+            directory.listFiles()?.forEach { if (it !in live) it.delete() }
             directory.mkdirs()
             if (!canCopy(size, directory.usableSpace)) {
-                throw IOException("Not copying $path ($size bytes) for its icon")
+                throw IOException("Not copying an APK of $size bytes")
             }
-            val copy = File.createTempFile("icon", ".apk", directory)
-            try {
-                path.newInputStream().use { copyTo(it, copy) }
-                block(Paths.get(copy.path))
-            } finally {
-                copy.delete()
-            }
+            File.createTempFile("icon", ".apk", directory).also { live += it }
         }
+        try {
+            openSource().use { copyTo(it, file) }
+        } catch (e: Throwable) {
+            release(file)
+            throw e
+        }
+        return Copy(file)
+    }
+
+    private fun release(file: File) {
+        synchronized(live) {
+            file.delete()
+            live -= file
+        }
+    }
 
     /** Stops when the row scrolls away, and at [maxBytes] if the file is larger than it said. */
     suspend fun copyTo(input: InputStream, target: File, maxBytes: Long = MAX_BYTES) {

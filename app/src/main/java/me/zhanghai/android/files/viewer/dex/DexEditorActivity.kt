@@ -730,7 +730,11 @@ class DexEditorActivity : AppActivity() {
                 when (which) {
                     0 -> showStringUsages(stringModel)
                     1 -> showReplaceStringDialog(stringModel)
-                    2 -> clipboardManager.copyText(stringModel.value, this)
+                    2 -> if (stringModel.value.length > DexStringModel.MAX_CLIP_CHARS) {
+                        Toast.makeText(this, R.string.sora_editor_clip_text_length_too_large, Toast.LENGTH_LONG).show()
+                    } else {
+                        clipboardManager.copyText(stringModel.value, this)
+                    }
                 }
             }
             .show()
@@ -748,8 +752,8 @@ class DexEditorActivity : AppActivity() {
                         exactMatch = true,
                         sourceDexName = entry.displayName,
                         limit = 400 - collected.size
-                    )
-                    if (collected.size >= 400) break
+                    ) { !isActive }
+                    if (collected.size >= 400 || !isActive) break
                 }
                 collected
             }.getOrDefault(emptyList())
@@ -768,8 +772,14 @@ class DexEditorActivity : AppActivity() {
 
     private fun showReplaceStringDialog(stringModel: DexStringModel) {
         val editText = EditText(this).apply {
-            setText(stringModel.value)
-            setSelection(stringModel.value.length)
+            if (stringModel.isHuge) {
+                // Only its start, as a hint: what is typed replaces the whole string.
+                hint = stringModel.preview
+                maxLines = 8
+            } else {
+                setText(stringModel.value)
+                setSelection(stringModel.value.length)
+            }
             setPadding(40, 30, 40, 30)
             textSize = 13.5f
         }
@@ -780,7 +790,7 @@ class DexEditorActivity : AppActivity() {
             .setPositiveButton(R.string.save) { _, _ ->
                 val oldVal = stringModel.value
                 val newVal = editText.text.toString()
-                if (oldVal == newVal) return@setPositiveButton
+                if (oldVal == newVal || (stringModel.isHuge && newVal.isEmpty())) return@setPositiveButton
                 val targetEntry = entryFor(stringModel.sourceDexName) ?: return@setPositiveButton
                 binding.progressBar.visibility = View.VISIBLE
                 lifecycleScope.launch(Dispatchers.IO) {
@@ -852,8 +862,8 @@ class DexEditorActivity : AppActivity() {
                         sourceDexName = entry.displayName,
                         limit = 400 - collected.size,
                         packageName = packageName
-                    )
-                    if (collected.size >= 400) break
+                    ) { !isActive }
+                    if (collected.size >= 400 || !isActive) break
                 }
                 collected
             }.getOrDefault(emptyList())
@@ -863,7 +873,7 @@ class DexEditorActivity : AppActivity() {
                 if (hits.isEmpty()) {
                     Toast.makeText(this@DexEditorActivity, R.string.om_dex_no_results, Toast.LENGTH_SHORT).show()
                 } else {
-                    showSearchHitsDialog(getString(R.string.om_dex_search_results_format, query, hits.size), hits)
+                    showSearchHitsDialog(getString(R.string.om_dex_search_results_format, query.take(40), hits.size), hits)
                 }
             }
         }
@@ -1223,7 +1233,7 @@ class DexEditorActivity : AppActivity() {
             val item = items[position]
             with(holder.binding) {
                 tvStringIndex.text = "#%04d".format(item.index)
-                tvStringValue.text = item.value
+                tvStringValue.text = item.preview
                 btnEditString.setOnClickListener { onClick(item) }
                 root.setOnClickListener { onClick(item) }
             }

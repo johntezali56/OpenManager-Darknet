@@ -1,0 +1,5 @@
+• Editor DEX: búsquedas de cadenas gigantes hasta 72× más rápidas, cero basura en cirílico
+• Comprimidos (Rust): soporte de «:» si el almacenamiento lo rechaza; no omite a:b.txt
+• Tareas de archivos: notificaciones de escaneo limitadas por tiempo (menos carga IPC)
+• APKs de Segundo Espacio: diálogo de apertura y pestaña APK leen APKs solo root
+• Título «Comparar» acortado en español para caber completo en pantallas de 720 px

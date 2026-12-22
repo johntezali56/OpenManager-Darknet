@@ -1,0 +1,5 @@
+• DEX editor: up to 72x faster huge-string searches, zero Cyrillic GC, 512-char row previews
+• Archives (Rust): handle colons (:) on storage that rejects them; stop skipping a:b.txt
+• File jobs: strictly time-throttle scan notifications (fewer IPC wakeups on huge folders)
+• Second Space APKs: Open APK dialog and APK info tab now read root-only APKs
+• Spanish Compare toolbar title shortened so it fits cleanly on 720 px screens
