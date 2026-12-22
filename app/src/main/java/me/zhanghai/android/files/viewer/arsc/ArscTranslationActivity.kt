@@ -58,6 +58,7 @@ import me.zhanghai.android.files.provider.archive.archiveFile
 import me.zhanghai.android.files.provider.archive.isArchivePath
 import me.zhanghai.android.files.provider.common.newInputStream
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
+import me.zhanghai.android.files.ui.ThemedFastScroller
 import me.zhanghai.android.files.ui.applyEdgeToEdgeInsets
 import me.zhanghai.android.files.ui.isUiAlive
 import me.zhanghai.android.files.ui.tintNavigationIconLikeActions
@@ -349,6 +350,7 @@ class ArscTranslationActivity : AppActivity() {
             isVisible = false
         }
         listContainer.addView(recyclerView)
+        ThemedFastScroller.create(recyclerView)
         listContainer.addView(progressBar)
         listContainer.addView(tvEmpty)
 
