@@ -158,4 +158,97 @@ class OmPackageSecurityTest {
             OmPackageSecurity.validateThemeManifest(bad)
         }
     }
+
+    @Test
+    fun settingPlaceholdersAreSafelyQuoted() {
+        val template = "_om_py={setting.python_bin}; _om_u={setting.unbuffered}; " +
+            "_om_tlib=''; " +
+            "if [ -n \"\$_om_py\" ] && [ -x \"\$_om_py\" ]; then _om_bin=\"\$_om_py\"; " +
+            "elif [ -n \"\$_om_py\" ] && command -v \"\$_om_py\" >/dev/null 2>&1; then _om_bin=\"\$_om_py\"; " +
+            "elif command -v python3 >/dev/null 2>&1; then _om_bin=python3; " +
+            "elif command -v python >/dev/null 2>&1; then _om_bin=python; " +
+            "elif [ -n \"\$PREFIX\" ] && [ -x \"\$PREFIX/bin/python3\" ]; then _om_bin=\"\$PREFIX/bin/python3\"; " +
+            "elif [ -x /data/data/com.termux/files/usr/bin/python3 ]; then " +
+            "_om_bin=/data/data/com.termux/files/usr/bin/python3; _om_tlib=/data/data/com.termux/files/usr/lib; " +
+            "else echo 'Python 3 was not found in this shell.'; " +
+            "echo 'Install Termux (pkg install python) and enable Run as root in Plugins -> Python Runner -> Settings,'; " +
+            "echo 'or enter your python3 binary path there.'; exit 127; fi; " +
+            "if [ -n \"\$_om_tlib\" ] && [ \"\$_om_u\" = true ]; then " +
+            "env -u PYTHONHOME LD_LIBRARY_PATH=\"\$_om_tlib\" \"\$_om_bin\" -u {path}; " +
+            "elif [ -n \"\$_om_tlib\" ]; then " +
+            "env -u PYTHONHOME LD_LIBRARY_PATH=\"\$_om_tlib\" \"\$_om_bin\" {path}; " +
+            "elif [ \"\$_om_u\" = true ]; then \"\$_om_bin\" -u {path}; " +
+            "else \"\$_om_bin\" {path}; fi"
+
+        val built = OmPackageSecurity.buildSafeCommand(
+            template,
+            "/sdcard/my'script.py",
+            "/sdcard",
+            "my'script.py",
+            mapOf("python_bin" to "/opt/py';id", "unbuffered" to "true")
+        )
+        assertTrue(built.startsWith("_om_py='/opt/py'\\'';id'; _om_u='true';"))
+        assertTrue(built.endsWith("'/sdcard/my'\\''script.py'; fi"))
+
+        val withDefaults = OmPackageSecurity.buildSafeCommand(template, "/sdcard/hi.py", "/sdcard", "hi.py")
+        assertTrue(withDefaults.startsWith("_om_py=''; _om_u='';"))
+
+        assertThrows(OmSecurityException::class.java) {
+            OmPackageSecurity.validateCommandTemplate("echo \"{setting.python_bin}\"")
+        }
+    }
+
+    @Test
+    fun pluginSettingsIconAndScreenshotsAreValidated() {
+        val base = OmPluginManifest(
+            id = "org.openmanager.cfg",
+            name = "Config Plugin",
+            version = "1.1.0",
+            author = "uamo11",
+            description = "Tests settings and media fields",
+            permissions = listOf(OmPermission.TERMINAL_EXEC, OmPermission.FILE_READ),
+            actions = listOf(
+                OmPluginAction(
+                    id = "run_it",
+                    type = OmActionType.FILE_ACTION,
+                    title = "Run",
+                    extensions = listOf("py"),
+                    runner = OmRunner(kind = OmRunnerKind.TERMINAL_COMMAND, commandTemplate = "echo {path}")
+                )
+            ),
+            category = "Scripting",
+            icon = "icon.png",
+            screenshots = listOf("https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/run-python/preview.png"),
+            settings = listOf(
+                OmPluginSetting(key = "python_bin", title = "Python path", type = OmSettingType.STRING),
+                OmPluginSetting(key = "use_root", title = "Use root", type = OmSettingType.BOOL, defaultValue = "false"),
+                OmPluginSetting(key = "mode", title = "Mode", type = OmSettingType.SELECT, defaultValue = "fast", options = listOf("fast", "safe")),
+                OmPluginSetting(key = "timeout", title = "Timeout", type = OmSettingType.INT, defaultValue = "30")
+            )
+        )
+        OmPackageSecurity.validatePluginManifest(base)
+
+        assertThrows(OmFormatException::class.java) {
+            OmPackageSecurity.validatePluginManifest(base.copy(settings = listOf(OmPluginSetting(key = "Bad-Key", title = "x"))))
+        }
+        assertThrows(OmFormatException::class.java) {
+            OmPackageSecurity.validatePluginManifest(
+                base.copy(settings = listOf(OmPluginSetting(key = "a", title = "A"), OmPluginSetting(key = "a", title = "B")))
+            )
+        }
+        assertThrows(OmFormatException::class.java) {
+            OmPackageSecurity.validatePluginManifest(
+                base.copy(settings = listOf(OmPluginSetting(key = "m", title = "M", type = OmSettingType.SELECT, options = emptyList())))
+            )
+        }
+        assertThrows(OmSecurityException::class.java) {
+            OmPackageSecurity.validatePluginManifest(base.copy(icon = "../escape.png"))
+        }
+        assertThrows(OmSecurityException::class.java) {
+            OmPackageSecurity.validatePluginManifest(base.copy(screenshots = listOf("http://example.com/a.png")))
+        }
+        assertThrows(OmSecurityException::class.java) {
+            OmPackageSecurity.validatePluginManifest(base.copy(screenshots = listOf("https://127.0.0.1/a.png")))
+        }
+    }
 }

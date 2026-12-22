@@ -126,6 +126,44 @@ data class OmPluginAction(
     }
 }
 
+object OmSettingType {
+    const val STRING = "string"
+    const val BOOL = "bool"
+    const val SELECT = "select"
+    const val INT = "int"
+
+    val ALL = setOf(STRING, BOOL, SELECT, INT)
+}
+
+data class OmPluginSetting(
+    val key: String,
+    val title: String,
+    val type: String = OmSettingType.STRING,
+    val defaultValue: String = "",
+    val options: List<String> = emptyList(),
+    val description: String = ""
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("key", key)
+        put("title", title)
+        put("type", type)
+        put("defaultValue", defaultValue)
+        if (options.isNotEmpty()) put("options", JSONArray(options))
+        if (description.isNotEmpty()) put("description", description)
+    }
+
+    companion object {
+        fun fromJson(json: JSONObject) = OmPluginSetting(
+            key = json.requireString("key"),
+            title = json.requireString("title"),
+            type = json.stringOrNull("type") ?: OmSettingType.STRING,
+            defaultValue = json.stringOrNull("defaultValue").orEmpty(),
+            options = json.stringList("options"),
+            description = json.stringOrNull("description").orEmpty()
+        )
+    }
+}
+
 data class OmPluginManifest(
     val id: String,
     val name: String,
@@ -135,7 +173,11 @@ data class OmPluginManifest(
     val permissions: List<String>,
     val actions: List<OmPluginAction>,
     val format: String = OM_FORMAT_PLUGIN,
-    val schemaVersion: Int = OM_SCHEMA_VERSION
+    val schemaVersion: Int = OM_SCHEMA_VERSION,
+    val category: String = "",
+    val icon: String = "",
+    val screenshots: List<String> = emptyList(),
+    val settings: List<OmPluginSetting> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("format", format)
@@ -147,6 +189,10 @@ data class OmPluginManifest(
         put("description", description)
         put("permissions", JSONArray(permissions))
         put("actions", JSONArray().apply { actions.forEach { put(it.toJson()) } })
+        if (category.isNotEmpty()) put("category", category)
+        if (icon.isNotEmpty()) put("icon", icon)
+        if (screenshots.isNotEmpty()) put("screenshots", JSONArray(screenshots))
+        if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
     }
 
     companion object {
@@ -160,7 +206,11 @@ data class OmPluginManifest(
             permissions = json.stringList("permissions"),
             actions = json.objectList("actions").map { OmPluginAction.fromJson(it) },
             format = json.requireString("format"),
-            schemaVersion = json.requireInt("schemaVersion")
+            schemaVersion = json.requireInt("schemaVersion"),
+            category = json.stringOrNull("category").orEmpty(),
+            icon = json.stringOrNull("icon").orEmpty(),
+            screenshots = json.stringList("screenshots"),
+            settings = json.objectList("settings").map { OmPluginSetting.fromJson(it) }
         )
 
         fun parse(text: String): OmPluginManifest = fromJson(OmJson.parseObject(text))
@@ -341,14 +391,22 @@ data class OmRegistryItem(
     val sha256: String?,
     val sizeBytes: Long,
     val permissions: List<String>,
-    val tags: List<String>
+    val tags: List<String>,
+    val category: String = "",
+    val iconUrl: String? = null,
+    val screenshots: List<String> = emptyList(),
+    val settings: List<OmPluginSetting> = emptyList()
 ) {
     val isPlugin: Boolean get() = format == OM_FORMAT_PLUGIN
+
+    val displayCategory: String
+        get() = category.ifBlank { if (isPlugin) "Plugins" else "Themes" }
 
     fun matches(query: String): Boolean {
         val needle = query.trim()
         return needle.isEmpty() || name.contains(needle, true) || id.contains(needle, true) ||
             author.contains(needle, true) || description.contains(needle, true) ||
+            displayCategory.contains(needle, true) ||
             tags.any { it.contains(needle, true) }
     }
 
@@ -364,6 +422,10 @@ data class OmRegistryItem(
         put("sizeBytes", sizeBytes)
         put("permissions", JSONArray(permissions))
         put("tags", JSONArray(tags))
+        if (category.isNotEmpty()) put("category", category)
+        if (iconUrl != null) put("iconUrl", iconUrl)
+        if (screenshots.isNotEmpty()) put("screenshots", JSONArray(screenshots))
+        if (settings.isNotEmpty()) put("settings", JSONArray().apply { settings.forEach { put(it.toJson()) } })
     }
 
     companion object {
@@ -383,6 +445,13 @@ data class OmRegistryItem(
             val sha256 = json.stringOrNull("sha256")?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
             // A broken checksum is not the same as none: never install that item as "unverified".
             if (sha256 != null && !SHA256.matches(sha256)) throw OmFormatException("Invalid sha256 of $id")
+            val iconUrl = json.stringOrNull("iconUrl")?.trim()?.takeIf { OmPackageSecurity.isSafeHttpsUrl(it) }
+            val screenshots = json.stringList("screenshots")
+                .filter { OmPackageSecurity.isSafeHttpsUrl(it) }
+                .take(8)
+            val settings = json.objectList("settings").mapNotNull { obj ->
+                runCatching { OmPluginSetting.fromJson(obj) }.getOrNull()
+            }.take(24)
             return OmRegistryItem(
                 format = format,
                 id = id,
@@ -394,7 +463,11 @@ data class OmRegistryItem(
                 sha256 = sha256,
                 sizeBytes = (json.longOrNull("sizeBytes") ?: 0L).coerceAtLeast(0L),
                 permissions = json.stringList("permissions").filter { it in OmPermission.ALL },
-                tags = json.stringList("tags").take(16)
+                tags = json.stringList("tags").take(16),
+                category = json.stringOrNull("category").orEmpty().trim().take(32),
+                iconUrl = iconUrl,
+                screenshots = screenshots,
+                settings = settings
             )
         }
     }

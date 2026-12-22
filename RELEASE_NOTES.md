@@ -1,4 +1,14 @@
-# OpenManager v3.6.21: Pulido completo de `.omplugin` y `.omtheme`, acciones en pulsación larga y selector de idioma en traducción
+# OpenManager v3.6.21: Tienda de plugins renovada (iconos, categorías, ajustes y vista de detalle), Python Runner v1.1.0 y pulido de `.omtheme`
+
+### 🛍️ Tienda de plugins y temas renovada
+- **Cuadrado de icono** (`52–54 dp`) en cada tarjeta de **Tienda** e **Instalados** (icono local o remoto con caché acotada `OmMediaCache` por HTTPS con protección SSRF).
+- **Chips de categoría** en la Tienda (`Todos`, `Plugins`, `Themes` y categorías dinámicas como `Scripting`, `Editor`).
+- **Botón de ajustes (⚙)** junto a Instalar/Reinstalar/Interruptor para plugins que declaren `settings` (`string`, `bool`, `select`, `int`), guardados en `index.json` y sustituidos de forma segura con comillas POSIX `{setting.<clave>}`.
+- **Vista de detalle al tocar el nombre o icono:** metadatos, permisos, SHA-256 y galería de **capturas de pantalla** con vista a pantalla completa.
+
+### 🐍 Fix de Python Runner (`v1.1.0`)
+- Diagnóstico claro cuando `python3` no está en el shell del sistema Android (con soporte para ruta personalizada `python_bin`, salida sin buffer `unbuffered`, ejecución opcional con root para Termux `use_root`, y detección automática de `python3`, `python`, `$PREFIX/bin/python3` y `/data/data/com.termux/files/usr/bin/python3` ajustando `LD_LIBRARY_PATH`).
+- Tanto el toque normal como el menú de pulsación larga (`MtFileMenuHelper`) respetan los ajustes guardados del plugin.
 
 ### 🎨 Temas `.omtheme` completos y restauración limpia
 - Los **17 iconos** personalizables se aplican ahora también a los botones `toolbar_menu` y `toolbar_more` del explorador.

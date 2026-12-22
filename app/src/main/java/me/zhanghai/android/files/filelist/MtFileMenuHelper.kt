@@ -382,7 +382,7 @@ object MtFileMenuHelper {
                 setBackgroundResource(ripple)
                 setOnClickListener {
                     dialog.dismissSafely()
-                    runPluginAction(fragment, file, action)
+                    runPluginAction(fragment, file, plugin, action)
                 }
             }
             row.addView(ImageView(context).apply {
@@ -415,11 +415,25 @@ object MtFileMenuHelper {
         )
     }
 
-    private fun runPluginAction(fragment: FileListFragment, file: FileItem, action: OmPluginAction) {
+    private fun runPluginAction(
+        fragment: FileListFragment,
+        file: FileItem,
+        plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
+        action: OmPluginAction
+    ) {
         val context = fragment.context ?: return
         runCatching {
-            val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, file.path.toString())
-            fragment.startActivity(TerminalActivity.createIntent(context, path = cwd, command = command))
+            val settings = me.zhanghai.android.files.extensions.OmPluginManager.settingsFor(plugin.id)
+            val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, file.path.toString(), settings)
+            val forceRoot = settings["use_root"]?.equals("true", ignoreCase = true)
+            fragment.startActivity(
+                TerminalActivity.createIntent(
+                    context,
+                    path = cwd,
+                    command = command,
+                    forceRoot = if (forceRoot == true) true else null
+                )
+            )
         }.onFailure {
             Toast.makeText(context, it.message ?: it.toString(), Toast.LENGTH_SHORT).show()
         }

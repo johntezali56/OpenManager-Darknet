@@ -320,7 +320,8 @@ object OmPackageSecurity {
 
     // region Commands
 
-    private val PLACEHOLDER = Regex("\\{(path|dir|name|stem|ext)\\}")
+    private val PLACEHOLDER = Regex("\\{(path|dir|name|stem|ext|setting\\.[a-z0-9_]{1,40})\\}")
+    private val SETTING_KEY = Regex("^[a-z0-9_]{1,40}$")
 
     /**
      * [value] as one POSIX shell word. Control characters are refused, not quoted: the command is
@@ -334,20 +335,29 @@ object OmPackageSecurity {
         return "'" + value.replace("'", "'\\''") + "'"
     }
 
-    fun buildSafeCommand(template: String, path: String, dir: String, name: String): String {
+    fun buildSafeCommand(
+        template: String,
+        path: String,
+        dir: String,
+        name: String,
+        settings: Map<String, String> = emptyMap()
+    ): String {
         validateCommandTemplate(template)
         val dot = name.lastIndexOf('.')
         val stem = if (dot > 0) name.substring(0, dot) else name
         val ext = if (dot > 0) name.substring(dot + 1) else ""
         // One pass: a file called "{dir}" is not expanded again.
         return PLACEHOLDER.replace(template) { match ->
+            val token = match.groupValues[1]
             shellQuote(
-                when (match.groupValues[1]) {
-                    "path" -> path
-                    "dir" -> dir
-                    "name" -> notAnOption(name)
-                    "stem" -> notAnOption(stem)
-                    else -> ext
+                when {
+                    token == "path" -> path
+                    token == "dir" -> dir
+                    token == "name" -> notAnOption(name)
+                    token == "stem" -> notAnOption(stem)
+                    token == "ext" -> ext
+                    token.startsWith("setting.") -> settings[token.removePrefix("setting.")].orEmpty()
+                    else -> ""
                 }
             )
         }
@@ -510,6 +520,24 @@ object OmPackageSecurity {
             if (missing.isNotEmpty()) {
                 throw OmSecurityException("Action \"${action.id}\" needs the permission ${missing.joinToString()}")
             }
+        }
+        if (manifest.settings.size > 24) throw OmFormatException("Too many plugin settings")
+        val seenKeys = HashSet<String>()
+        for (setting in manifest.settings) {
+            if (!SETTING_KEY.matches(setting.key)) throw OmFormatException("Invalid setting key \"${setting.key}\"")
+            if (!seenKeys.add(setting.key)) throw OmFormatException("Repeated setting key \"${setting.key}\"")
+            if (setting.type !in OmSettingType.ALL) throw OmFormatException("Unknown setting type \"${setting.type}\"")
+            checkText("title", setting.title, 80, required = true)
+            checkText("description", setting.description, 300)
+            if (setting.type == OmSettingType.SELECT && setting.options.isEmpty()) {
+                throw OmFormatException("Select setting \"${setting.key}\" needs options")
+            }
+        }
+        if (manifest.icon.isNotEmpty()) {
+            if (!isSafeRelativePath(manifest.icon)) throw OmSecurityException("Path outside the package: ${manifest.icon}")
+        }
+        for (shot in manifest.screenshots) {
+            if (!isSafeHttpsUrl(shot)) throw OmSecurityException("Screenshot URL not allowed: $shot")
         }
     }
 

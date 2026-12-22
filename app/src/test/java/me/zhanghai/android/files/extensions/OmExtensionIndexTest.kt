@@ -269,6 +269,62 @@ class OmExtensionIndexTest {
         assertEquals("Español", languages.displayName("es"))
     }
 
+    @Test
+    fun registryItemParsesCategoryIconScreenshotsAndSettingsSafely() {
+        val json = """
+            {
+              "schemaVersion": 1,
+              "name": "Store v1.1",
+              "items": [
+                {
+                  "format": "omplugin",
+                  "id": "org.openmanager.run-python",
+                  "name": "Python Runner",
+                  "version": "1.1.0",
+                  "author": "uamo11",
+                  "description": "Run Python scripts",
+                  "downloadUrl": "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/dist/run-python-1.1.0.omplugin",
+                  "sha256": "${"a".repeat(64)}",
+                  "sizeBytes": 3000,
+                  "permissions": ["terminal.exec", "file.read"],
+                  "tags": ["plugin", "scripting"],
+                  "category": "Scripting",
+                  "iconUrl": "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/run-python/icon.png",
+                  "screenshots": [
+                    "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/run-python/preview.png",
+                    "http://insecure.example.com/bad.png",
+                    "https://127.0.0.1/ssrf.png"
+                  ],
+                  "settings": [
+                    {
+                      "key": "python_bin",
+                      "title": "Python binary",
+                      "type": "string",
+                      "defaultValue": "",
+                      "description": "Optional path"
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+        val registry = OmRegistry.parse(json)
+        val item = registry.items.single()
+        assertEquals("Scripting", item.displayCategory)
+        assertTrue(item.matches("scripting"))
+        assertEquals(
+            "https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/run-python/icon.png",
+            item.iconUrl
+        )
+        assertEquals(
+            listOf("https://raw.githubusercontent.com/uamo11/OpenManager-Plugins/main/plugins/run-python/preview.png"),
+            item.screenshots
+        )
+        assertEquals(1, item.settings.size)
+        assertEquals("python_bin", item.settings[0].key)
+        assertEquals(registry, OmRegistry.fromJson(registry.toJson()))
+    }
+
     private companion object {
         const val THEME_ID = "org.openmanager.theme.test"
 

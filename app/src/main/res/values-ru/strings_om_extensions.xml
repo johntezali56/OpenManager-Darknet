@@ -36,4 +36,11 @@
     <string name="om_ext_translate_error_format">Ошибка перевода: %1$s</string>
     <string name="om_ext_translate_to_format">Перевести на: %1$s</string>
     <string name="om_ext_open_default">Открыть как обычно</string>
+    <string name="om_ext_cat_all">Все</string>
+    <string name="om_ext_plugin_settings">Настройки</string>
+    <string name="om_ext_settings_saved">Настройки сохранены</string>
+    <string name="om_ext_settings_reset">Сбросить</string>
+    <string name="om_ext_screenshots_title">СКРИНШОТЫ</string>
+    <string name="om_ext_permissions_header">РАЗРЕШЕНИЯ</string>
+    <string name="om_ext_has_screenshots">Скриншоты</string>
 </resources>

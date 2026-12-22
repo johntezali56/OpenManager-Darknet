@@ -28,7 +28,8 @@ object OmExtensionStorage {
         val manifest: OmPluginManifest,
         val enabled: Boolean,
         val installedAtMs: Long,
-        val sha256: String?
+        val sha256: String?,
+        val settingsValues: Map<String, String> = emptyMap()
     )
 
     data class InstalledThemeRecord(
@@ -70,7 +71,8 @@ object OmExtensionStorage {
                         manifest = manifest,
                         enabled = obj.optBoolean("enabled", true),
                         installedAtMs = obj.longOrNull("installedAtMs") ?: 0L,
-                        sha256 = obj.stringOrNull("sha256")
+                        sha256 = obj.stringOrNull("sha256"),
+                        settingsValues = obj.stringMap("settingsValues")
                     )
                 }.getOrNull()
             }
@@ -104,6 +106,11 @@ object OmExtensionStorage {
                         put("enabled", rec.enabled)
                         put("installedAtMs", rec.installedAtMs)
                         put("sha256", rec.sha256)
+                        if (rec.settingsValues.isNotEmpty()) {
+                            put("settingsValues", JSONObject().apply {
+                                rec.settingsValues.forEach { (k, v) -> put(k, v) }
+                            })
+                        }
                     })
                 }
             })
@@ -113,6 +120,11 @@ object OmExtensionStorage {
                         put("manifest", rec.manifest.toJson())
                         put("installedAtMs", rec.installedAtMs)
                         put("sha256", rec.sha256)
+                        if (rec.settingsValues.isNotEmpty()) {
+                            put("settingsValues", JSONObject().apply {
+                                rec.settingsValues.forEach { (k, v) -> put(k, v) }
+                            })
+                        }
                     })
                 }
             })

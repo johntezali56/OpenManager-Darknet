@@ -1,5 +1,5 @@
+• Tienda renovada: iconos cuadrados, filtros por categoría, botón de ajustes (⚙) para plugins y vista de detalle con capturas de pantalla
+• Python Runner v1.1.0: detecta python3/python/Termux, añade ajustes (ruta personalizada, sin buffer, root para Termux) y diagnóstico claro en Android
 • .omtheme: los 17 iconos incluyen toolbar_menu y toolbar_more del explorador; al quitar un tema se restauran los iconos y tintes originales
-• Refresco en vivo del tema aunque solo cambien los iconos; corregido que la terminal sobrescribiera los iconos de detener y auditar
-• El menú de pulsación larga muestra acciones de plugin compatibles (p. ej. Run Python en .py)
-• El diálogo de traducción por plugin abre al instante con selector de 11 idiomas, recuerda el último y cachea resultados
-• Nuevos tests unitarios para registry.json v1, cambios de tema, iconos y selección de idioma
+• Pulsación larga aplica los ajustes guardados del plugin; el traductor ofrece 11 idiomas con caché y recuerdo del último
+• Nuevos tests unitarios para ajustes seguros, validación, campos de tienda, cambios de tema e iconos

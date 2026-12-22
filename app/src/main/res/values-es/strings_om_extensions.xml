@@ -36,4 +36,11 @@
     <string name="om_ext_translate_error_format">Error al traducir: %1$s</string>
     <string name="om_ext_translate_to_format">Traducir a: %1$s</string>
     <string name="om_ext_open_default">Abrir normalmente</string>
+    <string name="om_ext_cat_all">Todo</string>
+    <string name="om_ext_plugin_settings">Ajustes</string>
+    <string name="om_ext_settings_saved">Ajustes guardados</string>
+    <string name="om_ext_settings_reset">Restablecer</string>
+    <string name="om_ext_screenshots_title">VISTA PREVIA</string>
+    <string name="om_ext_permissions_header">PERMISOS</string>
+    <string name="om_ext_has_screenshots">Capturas</string>
 </resources>

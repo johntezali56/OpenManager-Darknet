@@ -66,6 +66,33 @@ object OmPluginManager {
 
     fun installedPlugins(): List<OmExtensionStorage.InstalledPluginRecord> = snapshot.records
 
+    fun settingsFor(pluginId: String): Map<String, String> {
+        val rec = snapshot.records.firstOrNull { it.manifest.id == pluginId } ?: return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        for (def in rec.manifest.settings) {
+            result[def.key] = rec.settingsValues[def.key] ?: def.defaultValue
+        }
+        return result
+    }
+
+    fun saveSettings(context: Context, pluginId: String, values: Map<String, String>) {
+        val updated = OmExtensionStorage.updateIndex(context.filesDir) { idx ->
+            idx.copy(
+                plugins = idx.plugins.map { rec ->
+                    if (rec.manifest.id == pluginId) rec.copy(settingsValues = values) else rec
+                }
+            )
+        }
+        rebuildFrom(updated)
+    }
+
+    fun localIconFile(context: Context, pluginId: String): File? {
+        val rec = snapshot.records.firstOrNull { it.manifest.id == pluginId } ?: return null
+        val rel = rec.manifest.icon.ifBlank { "icon.png" }
+        val file = File(OmExtensionStorage.pluginDir(context.filesDir, pluginId), rel)
+        return file.takeIf { it.isFile }
+    }
+
     fun fileActionsFor(extension: String): List<Pair<OmPluginManifest, OmPluginAction>> {
         val snap = snapshot
         val clean = extension.trim().removePrefix(".").lowercase()
@@ -90,13 +117,15 @@ object OmPluginManager {
         OmExtensionStorage.installPackageFiles(targetDir, pkg)
         val sha = OmPackageSecurity.sha256Hex(zipBytes)
         val updated = OmExtensionStorage.updateIndex(filesDir) { idx ->
+            val previous = idx.plugins.firstOrNull { it.manifest.id == manifest.id }
             val rest = idx.plugins.filterNot { it.manifest.id == manifest.id }
             idx.copy(
                 plugins = rest + OmExtensionStorage.InstalledPluginRecord(
                     manifest = manifest,
-                    enabled = true,
+                    enabled = previous?.enabled ?: true,
                     installedAtMs = System.currentTimeMillis(),
-                    sha256 = sha
+                    sha256 = sha,
+                    settingsValues = previous?.settingsValues.orEmpty()
                 )
             )
         }

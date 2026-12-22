@@ -28,7 +28,8 @@ object OmActionExecutor {
 
     fun buildTerminalInvocation(
         action: OmPluginAction,
-        filePath: String
+        filePath: String,
+        settings: Map<String, String> = emptyMap()
     ): Pair<String, String?> {
         val template = action.runner.commandTemplate
             ?: throw OmFormatException("Missing commandTemplate")
@@ -36,7 +37,7 @@ object OmActionExecutor {
         val lastSlash = normalized.lastIndexOf('/')
         val dir = if (lastSlash > 0) normalized.substring(0, lastSlash) else "/"
         val name = if (lastSlash >= 0) normalized.substring(lastSlash + 1) else normalized
-        val command = OmPackageSecurity.buildSafeCommand(template, normalized, dir, name)
+        val command = OmPackageSecurity.buildSafeCommand(template, normalized, dir, name, settings)
         val cwd = OmPackageSecurity.resolveWorkingDirectory(action.runner.cwd, dir)
         return command to cwd
     }
