@@ -171,6 +171,18 @@ class FileListActivity : AppActivity() {
     private var lastAppliedPalette: OpenManagerPalette? = null
     private var lastNavIconIsSelection: Boolean? = null
     private var lastNavIconTint: Int = 0
+    private var lastNavIconRevision = -1
+
+    /** OmThemeManager.revision shown last: a theme can change the icons and keep the palette. */
+    private var appliedThemeRevision = -1
+
+    /** Views that show an icon of the `.omtheme` in place of the built-in one. */
+    private val customIconViews = HashSet<Int>()
+
+    /** Applies a theme change at once while on screen (otherwise [onResume] does it). */
+    private val themeChangeListener: () -> Unit = {
+        runOnUiThread { if (!isFinishing && !isDestroyed) applyVisualTheme() }
+    }
     private var isDiskStatsRefreshing = false
     private var pendingNightModeSwitch: me.zhanghai.android.files.theme.night.NightMode? = null
 
@@ -455,6 +467,7 @@ class FileListActivity : AppActivity() {
 
     override fun onStart() {
         super.onStart()
+        me.zhanghai.android.files.extensions.OmThemeManager.addThemeChangeListener(themeChangeListener)
         // Every time the app is opened, also when Android kept it in memory, and in Ultra RAM mode
         // too: the check is one small request after the first frame.
         me.zhanghai.android.files.update.UpdateChecker.checkOnForeground(this)
@@ -462,6 +475,7 @@ class FileListActivity : AppActivity() {
 
     override fun onStop() {
         super.onStop()
+        me.zhanghai.android.files.extensions.OmThemeManager.removeThemeChangeListener(themeChangeListener)
         if (PerformanceModeManager.isEnabled) {
             sharedRecycledViewPool.clear()
             PerformanceModeManager.trimTransientCaches(aggressive = false)
@@ -3225,9 +3239,11 @@ class FileListActivity : AppActivity() {
     }
 
     private fun applyVisualTheme() {
+        val themeRevision = me.zhanghai.android.files.extensions.OmThemeManager.revision
         val palette = OpenManagerPalette.from(this)
-        if (lastAppliedPalette == palette) return
+        if (lastAppliedPalette == palette && appliedThemeRevision == themeRevision) return
         lastAppliedPalette = palette
+        appliedThemeRevision = themeRevision
         drawerLayout.setStatusBarBackgroundColor(palette.toolbarBg)
         window.statusBarColor = palette.toolbarBg
         window.navigationBarColor = palette.bottomBarBg
@@ -3286,6 +3302,7 @@ class FileListActivity : AppActivity() {
         // Classic from the start: the layout already looks that way, nothing to do.
         if (style == UiIconStyles.CLASSIC && appliedUiIconStyle <= UiIconStyles.CLASSIC) {
             appliedUiIconStyle = style
+            applyCustomThemeIcons(palette)
             return
         }
         appliedUiIconStyle = style
@@ -3345,6 +3362,8 @@ class FileListActivity : AppActivity() {
                 }
             )
         }
+        // Last: the theme's own icons win over the icon style.
+        applyCustomThemeIcons(palette)
         if (BuildConfig.DEBUG) {
             android.util.Log.d("OMUiIconStyle", "style=$style drawer icons=$drawn bar buttons=${barButtons.size}")
         }
@@ -3356,19 +3375,13 @@ class FileListActivity : AppActivity() {
         findViewById<View>(R.id.layoutDrawerHeader)?.setBackgroundColor(palette.drawerHeaderBg)
         findViewById<View>(R.id.drawerFooterDivider)?.setBackgroundColor(palette.dividerLineColor)
         findViewById<ImageView>(R.id.btnDrawerSettings)?.let {
-            val custom = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "nav_settings")
-            if (custom != null) {
-                it.setImageDrawable(custom)
-                ImageViewCompat.setImageTintList(it, null)
-            } else {
-                ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
-            }
+            ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
         }
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.let {
             ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
         }
         applyPaletteToDrawerTree(drawerView, palette)
-        applyCustomThemeIcons()
+        applyCustomThemeIcons(palette)
         for ((headerId, _, _) in DRAWER_SECTIONS) {
             findViewById<TextView>(headerId)?.let {
                 TextViewCompat.setCompoundDrawableTintList(it, ColorStateList.valueOf(it.currentTextColor))
@@ -3376,8 +3389,14 @@ class FileListActivity : AppActivity() {
         }
     }
 
-    private fun applyCustomThemeIcons() {
+    /**
+     * Shows the icons of the active `.omtheme` and gives back the built-in ones to the views that
+     * had one and no longer do. The toolbar's ☰ is in [updateMainToolbarNavigationIcon].
+     */
+    private fun applyCustomThemeIcons(palette: OpenManagerPalette) {
         val tm = me.zhanghai.android.files.extensions.OmThemeManager
+        // Most of the time: no theme now, and none before.
+        if (tm.activeThemeId == null && customIconViews.isEmpty()) return
         fun findFirstImage(v: View?): ImageView? {
             if (v is ImageView) return v
             if (v is ViewGroup) {
@@ -3387,7 +3406,9 @@ class FileListActivity : AppActivity() {
             }
             return null
         }
-        val rowSlots = listOf(
+        val slots = listOf(
+            R.id.btnMainMore to "toolbar_more",
+            R.id.btnDrawerSettings to "nav_settings",
             R.id.drawerItemAbout to "nav_about",
             R.id.drawerItemExit to "nav_exit",
             R.id.drawerItemTerminal to "nav_terminal",
@@ -3397,13 +3418,44 @@ class FileListActivity : AppActivity() {
             R.id.btnBottomAdd to "bottom_add",
             R.id.btnBottomSwap to "bottom_swap"
         )
-        for ((viewId, slot) in rowSlots) {
-            val icon = tm.resolveIcon(this, slot) ?: continue
+        for ((viewId, slot) in slots) {
             val img = findFirstImage(findViewById(viewId)) ?: continue
-            img.setImageDrawable(icon)
-            ImageViewCompat.setImageTintList(img, null)
-            img.setTag(R.id.tag_ui_icon_bg, true)
+            val icon = tm.resolveIcon(this, slot)
+            if (icon != null) {
+                img.setImageDrawable(icon)
+                ImageViewCompat.setImageTintList(img, null)
+                img.setTag(R.id.tag_ui_icon_bg, true)
+                customIconViews.add(viewId)
+            } else if (customIconViews.remove(viewId)) {
+                img.setTag(R.id.tag_ui_icon_bg, null)
+                restoreBuiltInIcon(viewId, img, palette)
+            }
         }
+    }
+
+    /** The drawable and tint [viewId] has without a theme, in the current app icon style. */
+    private fun restoreBuiltInIcon(viewId: Int, image: ImageView, palette: OpenManagerPalette) {
+        val style = UiIconStyles.current
+        val classic = UiIconStyles.usesClassicGlyphs(style)
+        val line = UiIconStyles.isTintedLineStyle(style)
+        val res: Int = UiIconStyles.drawerIcon(viewId, style)
+            ?: UiIconStyles.barIcon(viewId, style)
+            ?: when (viewId) {
+                R.id.btnMainMore -> R.drawable.more_vertical_icon_white_24dp
+                R.id.btnDrawerSettings -> R.drawable.settings_icon_white_24dp
+                R.id.drawerItemAbout -> R.drawable.about_icon_white_24dp
+                R.id.drawerItemExit -> R.drawable.exit_to_app_icon_white_24dp
+                else -> return
+            }
+        val tint: Int? = when (viewId) {
+            R.id.btnMainMore, R.id.btnDrawerSettings -> palette.iconTint
+            R.id.drawerItemAbout, R.id.drawerItemExit -> palette.drawerIconTint
+            // The 3D, Modern and Simple icons keep their own colors.
+            in UiIconStyles.barButtons -> if (classic || line) palette.iconTint else null
+            else -> if (classic) palette.drawerIconTint else if (line) palette.accentColor else null
+        }
+        image.setImageResource(res)
+        ImageViewCompat.setImageTintList(image, tint?.let { ColorStateList.valueOf(it) })
     }
 
     private fun applyPaletteToDrawerTree(view: View, palette: OpenManagerPalette) {
@@ -3652,11 +3704,15 @@ class FileListActivity : AppActivity() {
         updateForwardButton()
 
         val navTint = (lastAppliedPalette ?: OpenManagerPalette.from(this)).iconTint
-        if (isSelection == lastNavIconIsSelection && navTint == lastNavIconTint) {
+        val themeRevision = me.zhanghai.android.files.extensions.OmThemeManager.revision
+        if (isSelection == lastNavIconIsSelection && navTint == lastNavIconTint &&
+            themeRevision == lastNavIconRevision
+        ) {
             return
         }
         lastNavIconIsSelection = isSelection
         lastNavIconTint = navTint
+        lastNavIconRevision = themeRevision
 
         if (isSelection) {
             mainToolbar.setNavigationIcon(R.drawable.close_icon_control_normal_24dp)
@@ -3666,8 +3722,13 @@ class FileListActivity : AppActivity() {
                 activeFragment.clearSelectedFiles()
             }
         } else {
-            mainToolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
-            mainToolbar.navigationIcon?.mutate()?.setTint(navTint)
+            val customMenu = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "toolbar_menu")
+            if (customMenu != null) {
+                mainToolbar.navigationIcon = customMenu
+            } else {
+                mainToolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
+                mainToolbar.navigationIcon?.mutate()?.setTint(navTint)
+            }
             mainToolbar.navigationContentDescription = getString(R.string.open_navigation_drawer)
             mainToolbar.setNavigationOnClickListener {
                 drawerLayout.openDrawer(GravityCompat.START)

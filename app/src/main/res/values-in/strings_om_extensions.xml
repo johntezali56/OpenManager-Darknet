@@ -34,5 +34,6 @@
     <string name="om_ext_translate_result_title">Terjemahan</string>
     <string name="om_ext_translate_replace">Ganti</string>
     <string name="om_ext_translate_error_format">Kesalahan terjemahan: %1$s</string>
+    <string name="om_ext_translate_to_format">Terjemahkan ke: %1$s</string>
     <string name="om_ext_open_default">Buka normal</string>
 </resources>
