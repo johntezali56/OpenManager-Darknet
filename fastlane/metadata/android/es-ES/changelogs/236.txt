@@ -1,0 +1,5 @@
+• PDF: soporta /Contents y /Kids indirectos; extracción 2,4× más rápida y 5,8× menos basura
+• Editor DEX: índice compacto reduce la RAM retenida 3,8× (75 → 20 MB) y acelera la búsqueda ~5×
+• Vídeo: deslizar para buscar mantiene ocultos los controles; añadido Eliminar en el menú ⋮
+• Iconos reales de APK en rutas solo root como Segundo Espacio
+• El menú de pulsación larga ofrece Comparar directamente al seleccionar 2 archivos (#26)

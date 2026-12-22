@@ -1,3 +1,27 @@
+# OpenManager v3.6.17: Índice DEX compacto, extracción de PDF mucho más rápida, mejoras en vídeo y Comparar en pulsación larga
+
+### 📄 PDF: lectura de arrays `/Contents` indirectos y extracción hasta 5,8× más ligera
+- Los PDF de Skia/Chrome cuyo `/Contents` (o `/Kids`) apunta a un objeto indirecto que contiene un array de flujos (`[n 0 R ...]`) devolvían texto vacío en todas las páginas. Ahora se leen enteros: en un libro real de 717 páginas (`Skia/PDF m159`), 716 de 717 páginas coinciden exactamente con `pdftotext -raw` (1,49 M caracteres, 0 páginas vacías).
+- Eliminado el coste de `toFloatOrNull()` (regex por cada palabra del PDF):
+  - CPU de extracción en caliente (717 págs): de `1.213–1.328 ms` a `510–539 ms`.
+  - Memoria asignada al extraer: de `914 MB` a `157 MB` (**5,8× menos basura**).
+  - Parseo de un PDF escaneado de 40 MB: de `244–249 ms` a `56–91 ms`.
+
+### 🧩 Editor DEX mucho más ligero y rápido al buscar
+- Nuevo índice compacto (`DexIndex`) que guarda cada cadena una sola vez y los miembros por índice numérico en lugar de listas de nombres por clase. Medido con 5 DEX sintéticos (`50.000` clases, `100.000` cadenas):
+  - Memoria retenida: de `75 MB` a `19–21 MB` (**~3,8× menos**).
+  - Objetos retenidos: de `2,32 M` a `0,48 M` (**~4,8× menos**).
+  - Heap mínimo para cargar: de `80 MB` a `32 MB`.
+  - Búsqueda de clases/miembros (ahora asíncrona fuera del hilo principal): de `138–185 ms` a `16–39 ms`, y asignaciones de `11 MB` a `0–0,12 MB`.
+
+### 🎬 Reproductor de vídeo más cómodo
+- Deslizar horizontalmente para avanzar o retroceder ya no hace reaparecer la barra de controles ni tapa el indicador de tiempo con los botones centrales. Tocar la pantalla sigue alternando los controles como siempre.
+- Nueva opción **Eliminar** (con confirmación mostrando el nombre del archivo) en el menú `⋮` del reproductor, junto a Estadísticas y Abrir ubicación. Al borrar pasa al siguiente vídeo (o al anterior si era el último, o cierra si era el único). Funciona también en la Bóveda (borrado directo y diálogo protegido contra capturas) y se oculta en comprimidos, solo lectura o URIs externos.
+
+### 📁 Iconos de APK en Segundo Espacio y «Comparar» más accesible (#26)
+- Los APK que solo puede leer root (por ejemplo, en el Segundo Espacio `/storage/emulated/10/`) muestran ahora su icono real: se copian temporalmente uno a uno (tope de `256 MB`) para extraerlo y guardarlo en caché.
+- Al seleccionar **exactamente 2 archivos** y mantener pulsado, el menú de pulsación larga incluye ahora el botón **Comparar** directamente (además de seguir en Selección → `⋮` → Comparar).
+
 # OpenManager v3.6.16: SFTP y SSH más rápidos y eficientes, terminal fluida bajo ráfagas, y cálculo de carpetas en paralelo
 
 ### ⚡ SFTP y SSH más eficientes y con menos consumo
