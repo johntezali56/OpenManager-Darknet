@@ -71,12 +71,6 @@ data class DexStringModel(
     val sourceDexName: String = ""
 )
 
-data class DexParsedData(
-    val classes: List<DexClassModel>,
-    val strings: List<DexStringModel>,
-    val membersByClass: Map<String, List<String>>
-)
-
 data class DexSearchHit(
     val sourceDexName: String,
     val classDescriptor: String,
