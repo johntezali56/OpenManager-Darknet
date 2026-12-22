@@ -416,9 +416,8 @@
             android:layout_weight="1"
             android:clipToPadding="false">
 
-            <!-- Shorter than the room: the list takes only its height and the footer follows it,
-                 with no gap above About and Exit; taller: it scrolls above the fixed footer
-                 (FileListActivity.fitDrawerContent). -->
+            <!-- The list takes all the room above the footer: a short one starts at the top, a
+                 taller one scrolls. Its rows keep their size either way. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -966,7 +965,8 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <!-- Always visible, whatever the drawer holds above. -->
+        <!-- Always at the bottom edge, whatever the drawer holds above; the navigation bar's
+             inset is added to the footer's padding (FileListActivity). -->
         <View
             android:id="@+id/drawerFooterDivider"
             android:layout_width="match_parent"
@@ -1035,13 +1035,6 @@
                     android:textSize="14.5sp" />
             </LinearLayout>
         </LinearLayout>
-
-        <!-- The room below the footer when the list is short (fitDrawerContent). -->
-        <View
-            android:id="@+id/drawerBottomSpace"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:visibility="gone" />
     </LinearLayout>
 
 </androidx.drawerlayout.widget.DrawerLayout>
