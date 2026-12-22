@@ -1,3 +1,19 @@
+# OpenManager v3.6.20: Tienda de plugins `.omplugin` y temas `.omtheme`, barra inferior del menú lateral fija y repo oficial en GitHub
+
+### 🧩 Plugins `.omplugin` y temas `.omtheme` (seguros y en < 0,1 s)
+- Nuevo ecosistema declarativo de extensiones sin código DEX/SO arbitrario ni reflexión:
+  - **`.omplugin`**: añade acciones para archivos (ej. **Ejecutar Python** al tocar un `.py`, lanzando la terminal con ruta escapada con comillas simples POSIX) y acciones de selección en el editor de texto (ej. **Traducir (Plugin)** vía HTTPS con SSRF guard y timeout acotado).
+  - **`.omtheme`**: sobrescribe la paleta completa (`OpenManagerPalette`) y hasta **17 iconos personalizados PNG/WebP** (incluyendo **`terminal_send`** en la barra de composición de la terminal, barra superior/inferior de la terminal, menú lateral, barra superior y barra inferior) desde un `LruCache` en memoria.
+- **Tienda integrada (`Plugins y Temas`)** accesible desde el menú lateral: pestañas **Instalados**, **Tienda** y **Repos**, importación local tocando cualquier `.omplugin`/`.omtheme`, vista previa de permisos antes de instalar, verificación **SHA-256** en tiempo constante y soporte para múltiples repositorios de GitHub (`registry.json` con varios plugins/temas por repo).
+- **Repositorio oficial preconfigurado:** `https://github.com/uamo11/OpenManager-Plugins` con:
+  - `run-python-1.0.0.omplugin`
+  - `text-translator-1.0.0.omplugin`
+  - `cyber-emerald-1.0.0.omtheme` (con 17 iconos PNG 96×96 propios, incluyendo `terminal_send`).
+- **Seguridad reforzada (`OmPackageSecurity`):** lectura directa del directorio central del ZIP (bloquea zip-slip, enlaces simbólicos, bombas de compresión > 50×, nombres duplicados y cabeceras contradictorias), comprobación SSRF IPv4/IPv6 y escapado estricto POSIX.
+
+### 📌 Menú lateral
+- La barra inferior (**Acerca de** / **Salir**) queda ahora **siempre fijada al borde inferior** de la pantalla independientemente de cuántos marcadores o secciones haya (eliminado `drawerBottomSpace` / `fitDrawerContent()`), respetando el inset de la barra de navegación.
+
 # OpenManager v3.6.19: Ajustes de terminal en tema claro, reproductor de audio, barra de desplazamiento en ARSC y respaldo para APKs en Segundo Espacio
 
 ### 🎨 Ajustes de terminal legibles en modo claro, oscuro y AMOLED

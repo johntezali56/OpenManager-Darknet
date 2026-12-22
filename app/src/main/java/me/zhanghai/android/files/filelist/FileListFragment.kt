@@ -3193,6 +3193,54 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
             openApk(file)
             return
         }
+        if (!file.attributes.isDirectory && !file.path.isArchivePath && file.path.isLinuxPath &&
+            (ext == "omplugin" || ext == "omtheme")
+        ) {
+            me.zhanghai.android.files.extensions.OmStoreActivity.start(requireContext(), pathString)
+            return
+        }
+        if (!file.attributes.isDirectory && !file.path.isArchivePath && file.path.isLinuxPath) {
+            val pluginActions = me.zhanghai.android.files.extensions.OmPluginManager.fileActionsFor(ext)
+            if (pluginActions.isNotEmpty()) {
+                val labels = ArrayList<String>(pluginActions.size + 1)
+                for ((plugin, action) in pluginActions) {
+                    labels.add("${action.title} · ${plugin.name}")
+                }
+                labels.add(getString(R.string.om_ext_open_default))
+                MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(fileName)
+                    .setItems(labels.toTypedArray()) { _, which ->
+                        if (which < pluginActions.size) {
+                            val (_, action) = pluginActions[which]
+                            runCatching {
+                                val (cmd, cwd) = me.zhanghai.android.files.extensions.OmActionExecutor
+                                    .buildTerminalInvocation(action, pathString)
+                                startActivity(
+                                    me.zhanghai.android.files.terminal.TerminalActivity.createIntent(
+                                        requireContext(),
+                                        path = cwd,
+                                        command = cmd
+                                    )
+                                )
+                            }.onFailure { err ->
+                                showToast(err.message ?: err.toString())
+                            }
+                        } else {
+                            openFileDefault(file)
+                        }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                return
+            }
+        }
+        openFileDefault(file)
+    }
+
+    private fun openFileDefault(file: FileItem) {
+        val fileName = file.name
+        val pathString = file.path.toString()
+        val ext = file.extension.lowercase()
         // A signing key (.pk8, or its .x509.pem next to one): import it in one tap, as MP Manager
         // (it used to need a keystore with its alias and passwords).
         if (!file.attributes.isDirectory && !file.path.isArchivePath && file.path.isLinuxPath &&

@@ -766,13 +766,20 @@ class TerminalActivity : AppActivity() {
         toolbar.setBackgroundColor(chromeBg)
         toolbar.setTitleTextColor(titleText)
         toolbar.setSubtitleTextColor(subtitleText)
-        toolbar.navigationIcon?.setTint(iconTint)
+        toolbar.navigationIcon?.let {
+            val customBack = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "toolbar_back")
+            if (customBack != null) {
+                toolbar.navigationIcon = customBack
+            } else {
+                it.setTint(iconTint)
+            }
+        }
 
         val tint = ColorStateList.valueOf(iconTint)
-        btnCopyScreen?.imageTintList = tint
-        btnOverflowMenu?.imageTintList = tint
-        btnScriptAudit?.imageTintList = tint
-        btnStopSession?.imageTintList = tint
+        applyThemedTerminalIcon(btnCopyScreen, "terminal_copy", tint)
+        applyThemedTerminalIcon(btnOverflowMenu, "terminal_more", tint)
+        applyThemedTerminalIcon(btnScriptAudit, "terminal_audit", tint)
+        applyThemedTerminalIcon(btnStopSession, "terminal_stop", tint)
 
         layoutTerminalHud?.setBackgroundColor(chromeBg)
         viewHudBottomDivider?.setBackgroundColor(dividerColor)
@@ -865,8 +872,24 @@ class TerminalActivity : AppActivity() {
             setTextColor(deck.keyText)
             setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(deck.keyText, 0x88))
         }
-        (findViewById<android.widget.ImageButton>(R.id.composeSend))?.imageTintList =
-            ColorStateList.valueOf(deck.accentColor)
+        findViewById<android.widget.ImageButton>(R.id.composeSend)?.let { sendBtn ->
+            applyThemedTerminalIcon(sendBtn, "terminal_send", ColorStateList.valueOf(deck.accentColor))
+        }
+    }
+
+    private fun applyThemedTerminalIcon(
+        button: ImageButton?,
+        slot: String,
+        fallbackTint: ColorStateList
+    ) {
+        if (button == null) return
+        val custom = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, slot)
+        if (custom != null) {
+            button.setImageDrawable(custom)
+            button.imageTintList = null
+        } else {
+            button.imageTintList = fallbackTint
+        }
     }
 
     private fun updateCwdDisplay(rawPath: String?) {

@@ -2823,6 +2823,47 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         }
 
+        override fun runPluginAction(
+            plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
+            action: me.zhanghai.android.files.extensions.OmPluginAction,
+            text: String
+        ) {
+            val ctx = context ?: return
+            val cursor = editor.cursor
+            val selLeft = cursor.left
+            val selRight = cursor.right
+            val hadSelection = cursor.isSelected && !isReadOnly && editor.isEditable
+            showToast("${action.title}…")
+            viewLifecycleOwner.lifecycleScope.launch {
+                val res = me.zhanghai.android.files.extensions.OmActionExecutor
+                    .runEditorSelectionAction(ctx, action, text)
+                if (!isAdded) return@launch
+                res.onSuccess { output ->
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(action.title)
+                        .setMessage(output)
+                        .apply {
+                            if (hadSelection) {
+                                setPositiveButton(R.string.om_ext_translate_replace) { _, _ ->
+                                    runCatching {
+                                        editor.text.replace(selLeft.line, selLeft.column, selRight.line, selRight.column, output)
+                                    }
+                                }
+                            }
+                        }
+                        .setNeutralButton(R.string.copy) { _, _ ->
+                            val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText(action.title, output))
+                            showToast(R.string.docx_text_copied)
+                        }
+                        .setNegativeButton(R.string.close, null)
+                        .show()
+                }.onFailure { err ->
+                    showToast(getString(R.string.om_ext_translate_error_format, err.message ?: err.toString()))
+                }
+            }
+        }
+
     }
 
     private fun startTextIntent(intent: Intent) {

@@ -1,0 +1,5 @@
+• 全新 .omplugin 插件与 .omtheme 主题生态：极速 (< 100 ms)、安全沙箱、不加载任意 DEX/SO 代码
+• 内置商店（工具 → 插件与主题），支持多条目 GitHub 仓库 (registry.json)、SHA-256 校验与安装前权限预览
+• 预置官方仓库 uamo11/OpenManager-Plugins，包含 Python Runner、Text Translator 与 Cyber Emerald 主题（含 terminal_send 等 17 个自定义图标）
+• 文本编辑器划词菜单与文件点击（如 .py）已接入已安装插件动作
+• 侧边栏底部栏（关于 / 退出）现已始终固定在屏幕最底部

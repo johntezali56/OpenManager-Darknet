@@ -42,6 +42,11 @@ class OmTextActionWindow(
         fun share(text: String)
         fun translate(text: String)
         fun openLink(url: String)
+        fun runPluginAction(
+            plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
+            action: me.zhanghai.android.files.extensions.OmPluginAction,
+            text: String
+        ) {}
     }
 
     class Action(val key: String, @DrawableRes val icon: Int, @StringRes val label: Int)
@@ -51,6 +56,7 @@ class OmTextActionWindow(
 
     // Filled in init: sora's constructor calls applyColorScheme() before this class is set up.
     private var buttons: MutableMap<String, ImageButton>? = null
+    private var pluginButtons: MutableList<Pair<ImageButton, Pair<me.zhanghai.android.files.extensions.OmPluginManifest, me.zhanghai.android.files.extensions.OmPluginAction>>> = ArrayList()
 
     init {
         val row = buttonRow()
@@ -76,6 +82,29 @@ class OmTextActionWindow(
                 made[action.key] = button
             }
             buttons = made
+            val pluginActions = runCatching {
+                me.zhanghai.android.files.extensions.OmPluginManager.editorSelectionActions()
+            }.getOrDefault(emptyList())
+            for ((plugin, action) in pluginActions) {
+                val iconRes = if (action.icon == "translate") R.drawable.omedit_translate else R.drawable.ic_perf_bolt_24dp
+                val pBtn = ImageButton(codeEditor.context).apply {
+                    layoutParams = LinearLayout.LayoutParams(size, size)
+                    setPadding(pad, pad, pad, pad)
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    setImageResource(iconRes)
+                    background = ripple?.newDrawable()
+                    contentDescription = action.title
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        tooltipText = action.title
+                    }
+                    setOnClickListener {
+                        host.runPluginAction(plugin, action, selectedText())
+                        dismiss()
+                    }
+                }
+                row.addView(pBtn)
+                pluginButtons.add(pBtn to (plugin to action))
+            }
             tintButtons()
             if (me.zhanghai.android.files.BuildConfig.DEBUG) {
                 (row.parent as? View)?.setOnScrollChangeListener { v, _, _, _, _ ->
@@ -106,6 +135,9 @@ class OmTextActionWindow(
         map.values.forEach {
             it.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
         }
+        pluginButtons.forEach { (btn, _) ->
+            btn.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
+        }
     }
 
     private fun selectedText(): String {
@@ -131,6 +163,10 @@ class OmTextActionWindow(
                 }
                 button.visibility = if (visible && key in enabled) View.VISIBLE else View.GONE
             }
+        }
+        val showPluginBtns = codeEditor.cursor.isSelected && selectedText().isNotBlank()
+        pluginButtons.forEach { (btn, _) ->
+            btn.visibility = if (showPluginBtns) View.VISIBLE else View.GONE
         }
         // Each time from the first button (it kept the last scroll position).
         (buttonRow()?.parent as? HorizontalScrollView)?.scrollTo(0, 0)

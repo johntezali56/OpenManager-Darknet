@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">插件与主题</string>
+    <string name="om_ext_perf_subtitle_format">插件: %1$d ms · 主题: %2$d ms</string>
+    <string name="om_ext_tab_installed">已安装</string>
+    <string name="om_ext_tab_store">商店</string>
+    <string name="om_ext_tab_repos">仓库</string>
+    <string name="om_ext_search_hint">搜索插件或主题…</string>
+    <string name="om_ext_import_file">导入 .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">添加 GitHub 仓库</string>
+    <string name="om_ext_refresh">刷新</string>
+    <string name="om_ext_section_plugins">插件 (%1$d)</string>
+    <string name="om_ext_section_themes">主题 (%1$d)</string>
+    <string name="om_ext_no_plugins">尚未安装插件。请打开商店或导入 .omplugin 文件。</string>
+    <string name="om_ext_no_themes">尚未安装主题。请打开商店或导入 .omtheme 文件。</string>
+    <string name="om_ext_reset_theme">恢复内置主题</string>
+    <string name="om_ext_active">使用中</string>
+    <string name="om_ext_apply">应用</string>
+    <string name="om_ext_update">更新</string>
+    <string name="om_ext_reinstall">重新安装</string>
+    <string name="om_ext_theme_applied_ms">已在 %2$d ms 内应用 %1$s</string>
+    <string name="om_ext_theme_reset_ms">已在 %1$d ms 内恢复默认主题</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d 个自定义图标</string>
+    <string name="om_ext_store_empty">暂无条目，点击刷新以获取 GitHub 仓库索引。</string>
+    <string name="om_ext_permissions_format">权限: %1$s</string>
+    <string name="om_ext_no_permissions">无需特殊权限。</string>
+    <string name="om_ext_install_confirm_format">版本 %1$s · 作者 %2$s\n\n权限：\n%3$s</string>
+    <string name="om_ext_installed_ms">已在 %2$d ms 内安装 %1$s</string>
+    <string name="om_ext_install_failed_format">安装失败: %1$s</string>
+    <string name="om_ext_invalid_repo">请输入 owner/repo、https://github.com/owner/repo 或 registry.json 链接。</string>
+    <string name="om_ext_repo_count_format">%1$d 项</string>
+    <string name="om_ext_repo_not_loaded">尚未刷新</string>
+    <string name="om_ext_repo_errors_format">%1$d 个仓库刷新失败。</string>
+    <string name="om_ext_translate_result_title">翻译结果</string>
+    <string name="om_ext_translate_replace">替换</string>
+    <string name="om_ext_translate_error_format">翻译失败: %1$s</string>
+    <string name="om_ext_open_default">正常打开</string>
+</resources>

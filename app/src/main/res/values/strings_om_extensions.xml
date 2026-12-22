@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="om_ext_store_title">Plugins &amp; Themes</string>
+    <string name="om_ext_perf_subtitle_format">Plugins: %1$d ms · Theme: %2$d ms</string>
+    <string name="om_ext_tab_installed">Installed</string>
+    <string name="om_ext_tab_store">Store</string>
+    <string name="om_ext_tab_repos">Repos</string>
+    <string name="om_ext_search_hint">Search plugins or themes…</string>
+    <string name="om_ext_import_file">Import .omplugin / .omtheme…</string>
+    <string name="om_ext_add_repo">Add GitHub repo</string>
+    <string name="om_ext_refresh">Refresh</string>
+    <string name="om_ext_section_plugins">PLUGINS (%1$d)</string>
+    <string name="om_ext_section_themes">THEMES (%1$d)</string>
+    <string name="om_ext_no_plugins">No plugins installed yet. Open the Store tab or import a .omplugin file.</string>
+    <string name="om_ext_no_themes">No custom themes installed yet. Open the Store tab or import a .omtheme file.</string>
+    <string name="om_ext_reset_theme">Reset to built-in theme</string>
+    <string name="om_ext_active">Active</string>
+    <string name="om_ext_apply">Apply</string>
+    <string name="om_ext_update">Update</string>
+    <string name="om_ext_reinstall">Reinstall</string>
+    <string name="om_ext_theme_applied_ms">Applied %1$s in %2$d ms</string>
+    <string name="om_ext_theme_reset_ms">Theme reset in %1$d ms</string>
+    <string name="om_ext_theme_icons_format">%1$s · %2$d custom icons</string>
+    <string name="om_ext_store_empty">No items loaded yet. Tap Refresh to fetch GitHub registries.</string>
+    <string name="om_ext_permissions_format">Permissions: %1$s</string>
+    <string name="om_ext_no_permissions">No special permissions required.</string>
+    <string name="om_ext_install_confirm_format">Version %1$s by %2$s\n\nPermissions:\n%3$s</string>
+    <string name="om_ext_installed_ms">Installed %1$s in %2$d ms</string>
+    <string name="om_ext_install_failed_format">Install failed: %1$s</string>
+    <string name="om_ext_invalid_repo">Enter owner/repo, a https://github.com/owner/repo link, or a registry.json URL.</string>
+    <string name="om_ext_repo_count_format">%1$d items</string>
+    <string name="om_ext_repo_not_loaded">Not refreshed yet</string>
+    <string name="om_ext_repo_errors_format">Could not refresh %1$d repo(s).</string>
+    <string name="om_ext_translate_result_title">Translation</string>
+    <string name="om_ext_translate_replace">Replace</string>
+    <string name="om_ext_translate_error_format">Translation error: %1$s</string>
+    <string name="om_ext_open_default">Open normally</string>
+</resources>
