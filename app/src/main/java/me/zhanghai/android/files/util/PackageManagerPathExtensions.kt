@@ -34,7 +34,8 @@ val Path.isGetPackageArchiveInfoCompatible: Boolean
  */
 fun PackageManager.getPackageArchiveInfoCompat(
     path: Path,
-    flags: Int
+    flags: Int,
+    fallbackCopyOnNull: Boolean = true
 ): Pair<PackageInfo?, Closeable?> {
     val archiveFilePath: String
     val closeable: Closeable?
@@ -58,7 +59,8 @@ fun PackageManager.getPackageArchiveInfoCompat(
         else -> throw IllegalArgumentException(path.toString())
     }
     var successful = false
-    val packageInfo: PackageInfo?
+    var packageInfo: PackageInfo?
+    var returnedCloseable: Closeable? = closeable
     try {
         packageInfo = getPackageArchiveInfoCompat(archiveFilePath, flags)?.apply {
             applicationInfo?.apply {
@@ -69,13 +71,39 @@ fun PackageManager.getPackageArchiveInfoCompat(
                 applicationInfo = applicationInfo?.let { CopiedApplicationInfo(it, archiveFilePath) }
             }
         }
+        // Some Second Space / FUSE mounts report canRead() == true yet block direct parsing.
+        if (packageInfo == null && fallbackCopyOnNull && path.isLinuxPath && !isCopy) {
+            val copy = copyForReading(path)
+            if (copy != null) {
+                val copyPath = copy.file.path
+                val copiedInfo = try {
+                    getPackageArchiveInfoCompat(copyPath, flags)?.apply {
+                        applicationInfo = applicationInfo?.let {
+                            it.sourceDir = copyPath
+                            it.publicSourceDir = copyPath
+                            CopiedApplicationInfo(it, copyPath)
+                        }
+                    }
+                } catch (e: Throwable) {
+                    copy.close()
+                    throw e
+                }
+                if (copiedInfo != null) {
+                    closeable?.close()
+                    packageInfo = copiedInfo
+                    returnedCloseable = copy
+                } else {
+                    copy.close()
+                }
+            }
+        }
         successful = true
     } finally {
         if (!successful) {
-            closeable?.close()
+            returnedCloseable?.close()
         }
     }
-    return packageInfo to closeable
+    return packageInfo to returnedCloseable
 }
 
 private fun copyForReading(path: Path): ReadableApkCopy.Copy? {
@@ -87,7 +115,7 @@ private fun copyForReading(path: Path): ReadableApkCopy.Copy? {
             ReadableApkCopy.copy(path.size(), application.cacheDir) { path.newInputStream() }
         }
     } catch (e: IOException) {
-        e.printStackTrace()
+        android.util.Log.w("OMApkIcon", "APK root copy failed for $path: ${e.message}")
         null
     }
 }

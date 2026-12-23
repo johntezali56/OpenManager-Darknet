@@ -171,6 +171,18 @@ class FileListActivity : AppActivity() {
     private var lastAppliedPalette: OpenManagerPalette? = null
     private var lastNavIconIsSelection: Boolean? = null
     private var lastNavIconTint: Int = 0
+    private var lastNavIconRevision = -1
+
+    /** OmThemeManager.revision shown last: a theme can change the icons and keep the palette. */
+    private var appliedThemeRevision = -1
+
+    /** Views that show an icon of the `.omtheme` in place of the built-in one. */
+    private val customIconViews = HashSet<Int>()
+
+    /** Applies a theme change at once while on screen (otherwise [onResume] does it). */
+    private val themeChangeListener: () -> Unit = {
+        runOnUiThread { if (!isFinishing && !isDestroyed) applyVisualTheme() }
+    }
     private var isDiskStatsRefreshing = false
     private var pendingNightModeSwitch: me.zhanghai.android.files.theme.night.NightMode? = null
 
@@ -455,6 +467,7 @@ class FileListActivity : AppActivity() {
 
     override fun onStart() {
         super.onStart()
+        me.zhanghai.android.files.extensions.OmThemeManager.addThemeChangeListener(themeChangeListener)
         // Every time the app is opened, also when Android kept it in memory, and in Ultra RAM mode
         // too: the check is one small request after the first frame.
         me.zhanghai.android.files.update.UpdateChecker.checkOnForeground(this)
@@ -462,6 +475,7 @@ class FileListActivity : AppActivity() {
 
     override fun onStop() {
         super.onStop()
+        me.zhanghai.android.files.extensions.OmThemeManager.removeThemeChangeListener(themeChangeListener)
         if (PerformanceModeManager.isEnabled) {
             sharedRecycledViewPool.clear()
             PerformanceModeManager.trimTransientCaches(aggressive = false)
@@ -1524,7 +1538,7 @@ class FileListActivity : AppActivity() {
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads,
             R.id.drawerItemAndroidData, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemConnections,
-            R.id.drawerItemTerminal, R.id.drawerItemRecycleBin, R.id.drawerItemAbout
+            R.id.drawerItemStore, R.id.drawerItemTerminal, R.id.drawerItemRecycleBin, R.id.drawerItemAbout
         )
         for (id in ids) {
             val item = findViewById<View>(id) ?: continue
@@ -1552,13 +1566,6 @@ class FileListActivity : AppActivity() {
     }
 
     private fun setupDrawerControls() {
-        // Fit again when the room changes (rotation, insets) or the list does (storage bars
-        // arriving, a bookmark added, a section folded).
-        val fitOnResize = View.OnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) v.post { fitDrawerContent() }
-        }
-        findViewById<View>(R.id.navigationDrawerView)?.addOnLayoutChangeListener(fitOnResize)
-        findViewById<ViewGroup>(R.id.drawerScrollView)?.getChildAt(0)?.addOnLayoutChangeListener(fitOnResize)
         setupDrawerSections()
         findViewById<ImageView>(R.id.btnDrawerNightMode)?.apply {
             val dark = isDarkThemeShown
@@ -1736,6 +1743,11 @@ class FileListActivity : AppActivity() {
                     .setNegativeButton(android.R.string.cancel, null)
                     .show()
             }
+        }
+
+        findViewById<View>(R.id.drawerItemStore)?.setOnClickListener {
+            drawerLayout.closeDrawer(GravityCompat.START)
+            me.zhanghai.android.files.extensions.OmStoreActivity.start(this)
         }
 
         findViewById<View>(R.id.drawerItemAbout).setOnClickListener {
@@ -2007,48 +2019,23 @@ class FileListActivity : AppActivity() {
         }
         refreshDrawerBookmarks()
         applyDrawerPalette(OpenManagerPalette.from(this))
-        fitDrawerContent()
+        logDrawerFit()
     }
 
     /**
-     * The side bar's list at its own height, with About and Exit right below it (no gap above
-     * them); a list taller than the room scrolls above the fixed footer. Rows and text keep
-     * their size (14.5 sp titles, 36 dp icon circles): with many bookmarks the sections fold
-     * under their headers ([setupDrawerSections]) instead of the rows shrinking.
+     * Debug builds log whether the side bar's list fits above About and Exit (read by the E2E).
+     * The layout itself does the fitting: the list takes the room above the pinned footer and
+     * scrolls when it is taller. Rows and text keep their size (14.5 sp titles, 36 dp icon
+     * circles): with many bookmarks the sections fold under their headers ([setupDrawerSections]).
      */
-    private fun fitDrawerContent() {
-        val drawer = findViewById<LinearLayout>(R.id.navigationDrawerView) ?: return
-        val scroll = findViewById<View>(R.id.drawerScrollView) ?: return
-        val content = (scroll as? ViewGroup)?.getChildAt(0) ?: return
-        val space = findViewById<View>(R.id.drawerBottomSpace) ?: return
-        if (drawer.height <= 0) return
-        var others = drawer.paddingTop + drawer.paddingBottom
-        for (i in 0 until drawer.childCount) {
-            val child = drawer.getChildAt(i)
-            if (child === scroll || child === space || child.visibility == View.GONE) continue
-            val lp = child.layoutParams as ViewGroup.MarginLayoutParams
-            others += child.height + lp.topMargin + lp.bottomMargin
-        }
-        val room = drawer.height - others
-        val list = content.height + scroll.paddingTop + scroll.paddingBottom
-        val fits = list in 1 until room
-        val lp = scroll.layoutParams as LinearLayout.LayoutParams
-        val height = if (fits) list else 0
-        val weight = if (fits) 0f else 1f
-        if (lp.height != height || lp.weight != weight) {
-            lp.height = height
-            lp.weight = weight
-            scroll.layoutParams = lp
-        }
-        val spaceLp = space.layoutParams as LinearLayout.LayoutParams
-        if (spaceLp.weight != 1f) {
-            spaceLp.weight = 1f
-            space.layoutParams = spaceLp
-        }
-        space.isVisible = fits
-        if (BuildConfig.DEBUG) {
+    private fun logDrawerFit() {
+        if (!BuildConfig.DEBUG) return
+        val scroll = findViewById<ViewGroup>(R.id.drawerScrollView) ?: return
+        scroll.post {
+            val room = scroll.height
+            val list = (scroll.getChildAt(0)?.height ?: 0) + scroll.paddingTop + scroll.paddingBottom
             val dp = resources.displayMetrics.density
-            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=$fits roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
+            android.util.Log.d("OMDrawerFit", "room=$room list=$list fits=${list <= room} roomDp=${(room / dp).toInt()} listDp=${(list / dp).toInt()}")
         }
     }
 
@@ -3252,9 +3239,11 @@ class FileListActivity : AppActivity() {
     }
 
     private fun applyVisualTheme() {
+        val themeRevision = me.zhanghai.android.files.extensions.OmThemeManager.revision
         val palette = OpenManagerPalette.from(this)
-        if (lastAppliedPalette == palette) return
+        if (lastAppliedPalette == palette && appliedThemeRevision == themeRevision) return
         lastAppliedPalette = palette
+        appliedThemeRevision = themeRevision
         drawerLayout.setStatusBarBackgroundColor(palette.toolbarBg)
         window.statusBarColor = palette.toolbarBg
         window.navigationBarColor = palette.bottomBarBg
@@ -3313,6 +3302,7 @@ class FileListActivity : AppActivity() {
         // Classic from the start: the layout already looks that way, nothing to do.
         if (style == UiIconStyles.CLASSIC && appliedUiIconStyle <= UiIconStyles.CLASSIC) {
             appliedUiIconStyle = style
+            applyCustomThemeIcons(palette)
             return
         }
         appliedUiIconStyle = style
@@ -3372,6 +3362,8 @@ class FileListActivity : AppActivity() {
                 }
             )
         }
+        // Last: the theme's own icons win over the icon style.
+        applyCustomThemeIcons(palette)
         if (BuildConfig.DEBUG) {
             android.util.Log.d("OMUiIconStyle", "style=$style drawer icons=$drawn bar buttons=${barButtons.size}")
         }
@@ -3389,11 +3381,81 @@ class FileListActivity : AppActivity() {
             ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(palette.iconTint))
         }
         applyPaletteToDrawerTree(drawerView, palette)
+        applyCustomThemeIcons(palette)
         for ((headerId, _, _) in DRAWER_SECTIONS) {
             findViewById<TextView>(headerId)?.let {
                 TextViewCompat.setCompoundDrawableTintList(it, ColorStateList.valueOf(it.currentTextColor))
             }
         }
+    }
+
+    /**
+     * Shows the icons of the active `.omtheme` and gives back the built-in ones to the views that
+     * had one and no longer do. The toolbar's ☰ is in [updateMainToolbarNavigationIcon].
+     */
+    private fun applyCustomThemeIcons(palette: OpenManagerPalette) {
+        val tm = me.zhanghai.android.files.extensions.OmThemeManager
+        // Most of the time: no theme now, and none before.
+        if (tm.activeThemeId == null && customIconViews.isEmpty()) return
+        fun findFirstImage(v: View?): ImageView? {
+            if (v is ImageView) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    findFirstImage(v.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+        val slots = listOf(
+            R.id.btnMainMore to "toolbar_more",
+            R.id.btnDrawerSettings to "nav_settings",
+            R.id.drawerItemAbout to "nav_about",
+            R.id.drawerItemExit to "nav_exit",
+            R.id.drawerItemTerminal to "nav_terminal",
+            R.id.drawerItemTextEditor to "nav_editor",
+            R.id.drawerItemInstalledApps to "nav_apps",
+            R.id.btnBottomHome to "bottom_home",
+            R.id.btnBottomAdd to "bottom_add",
+            R.id.btnBottomSwap to "bottom_swap"
+        )
+        for ((viewId, slot) in slots) {
+            val img = findFirstImage(findViewById(viewId)) ?: continue
+            val icon = tm.resolveIcon(this, slot)
+            if (icon != null) {
+                img.setImageDrawable(icon)
+                ImageViewCompat.setImageTintList(img, null)
+                img.setTag(R.id.tag_ui_icon_bg, true)
+                customIconViews.add(viewId)
+            } else if (customIconViews.remove(viewId)) {
+                img.setTag(R.id.tag_ui_icon_bg, null)
+                restoreBuiltInIcon(viewId, img, palette)
+            }
+        }
+    }
+
+    /** The drawable and tint [viewId] has without a theme, in the current app icon style. */
+    private fun restoreBuiltInIcon(viewId: Int, image: ImageView, palette: OpenManagerPalette) {
+        val style = UiIconStyles.current
+        val classic = UiIconStyles.usesClassicGlyphs(style)
+        val line = UiIconStyles.isTintedLineStyle(style)
+        val res: Int = UiIconStyles.drawerIcon(viewId, style)
+            ?: UiIconStyles.barIcon(viewId, style)
+            ?: when (viewId) {
+                R.id.btnMainMore -> R.drawable.more_vertical_icon_white_24dp
+                R.id.btnDrawerSettings -> R.drawable.settings_icon_white_24dp
+                R.id.drawerItemAbout -> R.drawable.about_icon_white_24dp
+                R.id.drawerItemExit -> R.drawable.exit_to_app_icon_white_24dp
+                else -> return
+            }
+        val tint: Int? = when (viewId) {
+            R.id.btnMainMore, R.id.btnDrawerSettings -> palette.iconTint
+            R.id.drawerItemAbout, R.id.drawerItemExit -> palette.drawerIconTint
+            // The 3D, Modern and Simple icons keep their own colors.
+            in UiIconStyles.barButtons -> if (classic || line) palette.iconTint else null
+            else -> if (classic) palette.drawerIconTint else if (line) palette.accentColor else null
+        }
+        image.setImageResource(res)
+        ImageViewCompat.setImageTintList(image, tint?.let { ColorStateList.valueOf(it) })
     }
 
     private fun applyPaletteToDrawerTree(view: View, palette: OpenManagerPalette) {
@@ -3642,11 +3704,15 @@ class FileListActivity : AppActivity() {
         updateForwardButton()
 
         val navTint = (lastAppliedPalette ?: OpenManagerPalette.from(this)).iconTint
-        if (isSelection == lastNavIconIsSelection && navTint == lastNavIconTint) {
+        val themeRevision = me.zhanghai.android.files.extensions.OmThemeManager.revision
+        if (isSelection == lastNavIconIsSelection && navTint == lastNavIconTint &&
+            themeRevision == lastNavIconRevision
+        ) {
             return
         }
         lastNavIconIsSelection = isSelection
         lastNavIconTint = navTint
+        lastNavIconRevision = themeRevision
 
         if (isSelection) {
             mainToolbar.setNavigationIcon(R.drawable.close_icon_control_normal_24dp)
@@ -3656,8 +3722,13 @@ class FileListActivity : AppActivity() {
                 activeFragment.clearSelectedFiles()
             }
         } else {
-            mainToolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
-            mainToolbar.navigationIcon?.mutate()?.setTint(navTint)
+            val customMenu = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "toolbar_menu")
+            if (customMenu != null) {
+                mainToolbar.navigationIcon = customMenu
+            } else {
+                mainToolbar.setNavigationIcon(R.drawable.menu_icon_control_normal_24dp)
+                mainToolbar.navigationIcon?.mutate()?.setTint(navTint)
+            }
             mainToolbar.navigationContentDescription = getString(R.string.open_navigation_drawer)
             mainToolbar.setNavigationOnClickListener {
                 drawerLayout.openDrawer(GravityCompat.START)
@@ -4696,7 +4767,7 @@ class FileListActivity : AppActivity() {
             R.id.drawerItemRoot, R.id.drawerItemInternal, R.id.drawerItemDownloads, R.id.drawerItemAndroidData,
             R.id.drawerItemAddStorage, R.id.drawerItemApktool, R.id.drawerItemInstalledApps,
             R.id.drawerItemRunningApps, R.id.drawerItemTextEditor, R.id.drawerItemTerminal,
-            R.id.drawerItemConnections, R.id.drawerItemRecycleBin
+            R.id.drawerItemConnections, R.id.drawerItemStore, R.id.drawerItemRecycleBin
         )
         /** Menu entries whose icons keep their own colors. */
         private val COLORED_MENU_ICONS = setOf(R.id.mt_menu_search_text, R.id.mt_menu_export_file_list)

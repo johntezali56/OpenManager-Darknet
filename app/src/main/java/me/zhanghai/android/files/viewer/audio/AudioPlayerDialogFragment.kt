@@ -305,7 +305,7 @@ class AudioPlayerDialogFragment : AppCompatDialogFragment() {
         renderArt(metadata)
         ivPlayPause.setImageResource(if (c.isPlaying) R.drawable.ic_pause_24dp else R.drawable.ic_play_arrow_24dp)
         val on = Color.parseColor("#2196F3")
-        val off = Color.parseColor("#666666")
+        val off = Color.parseColor("#C8C8C8")
         btnLoop.setImageResource(
             if (c.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one_24dp else R.drawable.ic_repeat_24dp
         )

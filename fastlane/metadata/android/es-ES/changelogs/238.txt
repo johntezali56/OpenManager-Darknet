@@ -1,0 +1,4 @@
+• Ajustes de terminal: tarjetas, divisores y encabezados siguen los temas claro, oscuro y AMOLED
+• Reproductor de audio: los botones Repetir y Aleatorio ya no se recortan y se ven mejor inactivos
+• Traducción de resources.arsc: añadida barra de desplazamiento rápido arrastrable
+• APKs de Segundo Espacio: respaldo con copia temporal root si canRead() engaña, modo solo lectura, caché y registro de errores (OMApkIcon)

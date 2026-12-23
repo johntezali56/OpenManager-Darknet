@@ -1,0 +1,4 @@
+• Motor nativo Python 3 integrado (om-py, PocketPy v2.2.1, ~472 KB en C11, MIT, alineado a 16 KB, sin root ni Termux)
+• Enlazado como om-py, python3 y python al final de PATH para que cualquier CPython real (sistema/Termux) mantenga prioridad
+• Arranque instantáneo (~10-15 ms) con os, sys (argv estilo CPython), math, json, time, random, collections, functools, io, base64 y datetime
+• Compatible con Python Runner v1.2.0 (selector de motor: auto / embedded / system) y directo desde la terminal

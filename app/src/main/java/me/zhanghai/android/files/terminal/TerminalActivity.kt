@@ -766,13 +766,21 @@ class TerminalActivity : AppActivity() {
         toolbar.setBackgroundColor(chromeBg)
         toolbar.setTitleTextColor(titleText)
         toolbar.setSubtitleTextColor(subtitleText)
-        toolbar.navigationIcon?.setTint(iconTint)
+        val customBack = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, "toolbar_back")
+        if (customBack != null) {
+            toolbar.navigationIcon = customBack
+            // The toolbar may tint any icon it is given; a theme's image keeps its own colors.
+            toolbar.navigationIcon?.setTintList(null)
+        } else {
+            toolbar.setNavigationIcon(R.drawable.arrow_back_icon_white_24dp)
+            toolbar.navigationIcon?.mutate()?.setTint(iconTint)
+        }
 
         val tint = ColorStateList.valueOf(iconTint)
-        btnCopyScreen?.imageTintList = tint
-        btnOverflowMenu?.imageTintList = tint
-        btnScriptAudit?.imageTintList = tint
-        btnStopSession?.imageTintList = tint
+        applyThemedTerminalIcon(btnCopyScreen, "terminal_copy", tint)
+        applyThemedTerminalIcon(btnOverflowMenu, "terminal_more", tint)
+        applyThemedTerminalIcon(btnScriptAudit, "terminal_audit", tint)
+        applyThemedTerminalIcon(btnStopSession, "terminal_stop", tint)
 
         layoutTerminalHud?.setBackgroundColor(chromeBg)
         viewHudBottomDivider?.setBackgroundColor(dividerColor)
@@ -865,8 +873,38 @@ class TerminalActivity : AppActivity() {
             setTextColor(deck.keyText)
             setHintTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(deck.keyText, 0x88))
         }
-        (findViewById<android.widget.ImageButton>(R.id.composeSend))?.imageTintList =
-            ColorStateList.valueOf(deck.accentColor)
+        findViewById<android.widget.ImageButton>(R.id.composeSend)?.let { sendBtn ->
+            applyThemedTerminalIcon(sendBtn, "terminal_send", ColorStateList.valueOf(deck.accentColor))
+        }
+    }
+
+    /** The active theme's icon for [slot], or the built-in drawable with [fallbackTint] without one. */
+    private fun applyThemedTerminalIcon(
+        button: ImageButton?,
+        slot: String,
+        fallbackTint: ColorStateList
+    ) {
+        if (button == null) return
+        val custom = me.zhanghai.android.files.extensions.OmThemeManager.resolveIcon(this, slot)
+        if (custom != null) {
+            button.setImageDrawable(custom)
+            button.imageTintList = null
+        } else {
+            button.setImageResource(builtInTerminalIcon(slot))
+            button.imageTintList = fallbackTint
+        }
+    }
+
+    private fun builtInTerminalIcon(slot: String): Int {
+        val remote = remoteProfile != null
+        return when (slot) {
+            "terminal_stop" -> if (remote) R.drawable.close_icon_white_24dp else R.drawable.ic_terminal_stop_24dp
+            "terminal_audit" -> if (remote) R.drawable.lock_icon_white_24dp else R.drawable.shield_icon_white_24dp
+            "terminal_copy" -> R.drawable.copy_icon_control_normal_24dp
+            "terminal_more" -> R.drawable.more_vertical_icon_white_24dp
+            "terminal_send" -> R.drawable.ic_compose_send_24dp
+            else -> throw IllegalArgumentException(slot)
+        }
     }
 
     private fun updateCwdDisplay(rawPath: String?) {
@@ -1644,12 +1682,12 @@ class TerminalActivity : AppActivity() {
      */
     private fun applyToolbarMode() {
         val remote = remoteProfile != null
+        val tint = ColorStateList.valueOf(lastChromeColors[2])
         btnCopyScreen?.isVisible = false
         btnStopSession?.isVisible = true
-        btnStopSession?.setImageResource(if (remote) R.drawable.close_icon_white_24dp else R.drawable.ic_terminal_stop_24dp)
-        btnStopSession?.imageTintList = ColorStateList.valueOf(lastChromeColors[2])
+        applyThemedTerminalIcon(btnStopSession, "terminal_stop", tint)
         btnStopSession?.contentDescription = getString(if (remote) R.string.om_conn_disconnect else R.string.om_term_close_this_session)
-        btnScriptAudit?.setImageResource(if (remote) R.drawable.lock_icon_white_24dp else R.drawable.shield_icon_white_24dp)
+        applyThemedTerminalIcon(btnScriptAudit, "terminal_audit", tint)
         btnScriptAudit?.contentDescription = getString(if (remote) R.string.om_conn_title else R.string.script_audit_title)
     }
 

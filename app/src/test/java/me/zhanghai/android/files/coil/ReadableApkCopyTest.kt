@@ -80,6 +80,7 @@ class ReadableApkCopyTest {
             ReadableApkCopy.copy(bytes.size.toLong(), folder.root) { bytes.inputStream() }
         }
         assertArrayEquals(bytes, copy.file.readBytes())
+        assertEquals(false, copy.file.canWrite())
         // Another copy cleans the folder without touching the one still open.
         val other = runBlocking { ReadableApkCopy.copy(1, folder.root) { ByteArray(1).inputStream() } }
         assertArrayEquals(bytes, copy.file.readBytes())

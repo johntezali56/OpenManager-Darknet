@@ -74,6 +74,8 @@ internal object ReadableApkCopy {
         }
         try {
             openSource().use { copyTo(it, file) }
+            // Android 14+ / HyperOS hardening prefers read-only APKs when opened from cacheDir.
+            file.setReadOnly()
         } catch (e: Throwable) {
             release(file)
             throw e

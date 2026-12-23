@@ -68,6 +68,7 @@ import me.zhanghai.android.files.databinding.TextEditorFragmentBinding
 import me.zhanghai.android.files.file.formatBinaryFileSize
 import me.zhanghai.android.files.provider.root.DeadManProtectionManager
 import me.zhanghai.android.files.settings.PerformanceModeManager
+import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.util.ActionState
 import me.zhanghai.android.files.util.DataState
 import me.zhanghai.android.files.util.ParcelableArgs
@@ -2823,6 +2824,180 @@ class TextEditorFragment : Fragment(), ConfirmReloadDialogFragment.Listener,
             startTextIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
         }
 
+        override fun runPluginAction(
+            plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
+            action: me.zhanghai.android.files.extensions.OmPluginAction,
+            text: String
+        ) {
+            val ctx = context ?: return
+            val cursor = editor.cursor
+            val selLeftLine = cursor.leftLine
+            val selLeftCol = cursor.leftColumn
+            val selRightLine = cursor.rightLine
+            val selRightCol = cursor.rightColumn
+            val hadSelection = cursor.isSelected && !isReadOnly && editor.isEditable
+            if (action.runner.kind == me.zhanghai.android.files.extensions.OmRunnerKind.HTTP_TRANSLATE) {
+                val replaceSelection: (String) -> Unit = { output ->
+                    runCatching {
+                        editor.text.replace(selLeftLine, selLeftCol, selRightLine, selRightCol, output)
+                    }
+                }
+                showPluginTranslation(action, text, replaceSelection.takeIf { hadSelection })
+                return
+            }
+            showToast("${action.title}…")
+            viewLifecycleOwner.lifecycleScope.launch {
+                val res = me.zhanghai.android.files.extensions.OmActionExecutor
+                    .runEditorSelectionAction(ctx, action, text)
+                if (!isAdded) return@launch
+                res.onSuccess { output ->
+                    MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(action.title)
+                        .setMessage(output)
+                        .apply {
+                            if (hadSelection) {
+                                setPositiveButton(R.string.om_ext_translate_replace) { _, _ ->
+                                    runCatching {
+                                        editor.text.replace(selLeftLine, selLeftCol, selRightLine, selRightCol, output)
+                                    }
+                                }
+                            }
+                        }
+                        .setNeutralButton(R.string.copy) { _, _ ->
+                            val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            cm?.setPrimaryClip(android.content.ClipData.newPlainText(action.title, output))
+                            showToast(R.string.docx_text_copied)
+                        }
+                        .setNegativeButton(R.string.close, null)
+                        .show()
+                }.onFailure { err ->
+                    showToast(getString(R.string.om_ext_translate_error_format, err.message ?: err.toString()))
+                }
+            }
+        }
+
+    }
+
+    /**
+     * The translation of [source] by a plugin, with a pill to change the target language on the
+     * spot. The language is remembered, and the ones already translated here come back at once.
+     * [onReplace] is null when the text can not be written back.
+     */
+    private fun showPluginTranslation(
+        action: me.zhanghai.android.files.extensions.OmPluginAction,
+        source: String,
+        onReplace: ((String) -> Unit)?
+    ) {
+        val languages = me.zhanghai.android.files.extensions.OmTranslateLanguages
+        val ctx = requireContext()
+        val accent = me.zhanghai.android.files.theme.custom.OpenManagerPalette.from(ctx).accentColor
+        val density = resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+
+        val options = languages.optionsFor(action.runner.defaultTargetLang)
+        var target = languages.load(ctx, action.runner.defaultTargetLang)
+        val translations = HashMap<String, String>()
+        var job: Job? = null
+
+        val pill = TextView(ctx).apply {
+            textSize = 13f
+            setTextColor(accent)
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(40)
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            val outline = GradientDrawable().apply {
+                cornerRadius = 20 * density
+                setStroke(dp(1), accent)
+            }
+            val mask = GradientDrawable().apply {
+                cornerRadius = 20 * density
+                setColor(Color.WHITE)
+            }
+            val ripple = ColorStateList.valueOf(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0x33))
+            background = android.graphics.drawable.RippleDrawable(ripple, outline, mask)
+        }
+        val result = TextView(ctx).apply {
+            textSize = 16f
+            setTextIsSelectable(true)
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        val content = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), 0)
+            addView(pill, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            // The weight only shrinks it: a long translation scrolls and the pill stays in place.
+            addView(android.widget.ScrollView(ctx).apply { addView(result) }, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ))
+        }
+        val builder = MaterialAlertDialogBuilder(ctx)
+            .setTitle(action.title)
+            .setView(content)
+            .setNeutralButton(R.string.copy) { _, _ ->
+                val output = translations[target] ?: return@setNeutralButton
+                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText(action.title, output))
+                showToast(R.string.docx_text_copied)
+            }
+            .setNegativeButton(R.string.close, null)
+        if (onReplace != null) {
+            builder.setPositiveButton(R.string.om_ext_translate_replace) { _, _ ->
+                translations[target]?.let(onReplace)
+            }
+        }
+        val dialog = builder.create()
+
+        fun showResult(text: String, isTranslation: Boolean) {
+            result.text = text
+            result.alpha = if (isTranslation) 1f else 0.6f
+            dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.isEnabled = isTranslation
+            dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)?.isEnabled = isTranslation
+        }
+
+        fun translate(code: String) {
+            job?.cancel()
+            target = code
+            pill.text = getString(R.string.om_ext_translate_to_format, languages.displayName(code)) + "  ▾"
+            translations[code]?.let {
+                showResult(it, true)
+                return
+            }
+            // The previous text stays, dimmed, until the new one arrives.
+            showResult(result.text.toString().ifEmpty { "…" }, false)
+            job = viewLifecycleOwner.lifecycleScope.launch {
+                val outcome = me.zhanghai.android.files.extensions.OmActionExecutor
+                    .runEditorSelectionAction(ctx, action, source, code)
+                // Another language was picked meanwhile, or the dialog is gone.
+                if (!isActive || !dialog.isShowing) return@launch
+                outcome.onSuccess {
+                    translations[code] = it
+                    showResult(it, true)
+                }.onFailure {
+                    showResult(getString(R.string.om_ext_translate_error_format, it.message ?: it.toString()), false)
+                }
+            }
+        }
+
+        pill.setOnClickListener {
+            val popup = androidx.appcompat.widget.PopupMenu(ctx, pill)
+            options.forEachIndexed { index, code ->
+                popup.menu.add(1, index, index, languages.displayName(code)).isChecked = code == target
+            }
+            popup.menu.setGroupCheckable(1, true, true)
+            popup.setOnMenuItemClickListener { item ->
+                val code = options[item.itemId]
+                languages.save(ctx, code)
+                // The same one again retries after an error.
+                translate(code)
+                true
+            }
+            popup.show()
+        }
+        dialog.show()
+        dialog.bindToLifecycle(viewLifecycleOwner)
+        translate(target)
     }
 
     private fun startTextIntent(intent: Intent) {

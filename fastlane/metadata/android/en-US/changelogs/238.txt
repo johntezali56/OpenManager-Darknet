@@ -1,0 +1,4 @@
+• Terminal settings: cards, dividers, and headers now match light, dark, and AMOLED themes
+• Audio player: Repeat and Shuffle buttons no longer clip on narrow dialogs and are brighter when off
+• resources.arsc translation: added a draggable fast-scroll thumb for long string lists
+• Second Space APKs: fallback to root temp copy even when FUSE reports canRead() == true, mark temp copy read-only, cache fallback icons, and log failures (OMApkIcon)

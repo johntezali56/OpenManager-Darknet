@@ -1,3 +1,68 @@
+# OpenManager v3.6.22: Motor nativo Python 3 integrado (`om-py` / PocketPy v2.2.1, ~470 KB, sin root ni Termux)
+
+### 🐍 Python 3 nativo ultrarrápido sin instalar nada externo
+- Integrado **`libom_py.so`** (`PocketPy v2.2.1`, C11 puro, licencia MIT, **~472 KB** por arquitectura sin dependencias externas, alineado a **16 KB** para Android 15+ y compatible con **W^X / SELinux** en Android 10–16).
+- Enlazado automáticamente como `om-py`, `python3` y `python` al final del `PATH` de la terminal:
+  - Si tienes un `python3` real (sistema o Termux), **siempre tiene prioridad**.
+  - En cualquier Android sin Termux ni root, ejecutar un `.py` desde el plugin **Python Runner (`v1.2.0`)** o desde la terminal (`python3 hello.py`, `om-py -c "..."`, REPL interactivo) funciona al instante (**~10–15 ms** de arranque).
+- Incluye `sys` (con `sys.argv[0]` compatible con CPython), `os`, `math`, `json`, `time`, `random`, `collections`, `functools`, `io`, `base64`, `datetime`, clases, *f-strings* y *list comprehensions*.
+- El plugin **`Python Runner v1.2.0`** añade selector de motor (`auto` / `embedded` / `system`) y el nuevo icono oficial sin fondo (y **`Text Translator v1.2.0`** su nuevo icono limpio `A/文` sin fondo).
+
+# OpenManager v3.6.21: Tienda de plugins renovada (iconos, categorías, ajustes y vista de detalle), Python Runner v1.1.0 y pulido de `.omtheme`
+
+### 🛍️ Tienda de plugins y temas renovada
+- **Cuadrado de icono** (`52–54 dp`) en cada tarjeta de **Tienda** e **Instalados** (icono local o remoto con caché acotada `OmMediaCache` por HTTPS con protección SSRF).
+- **Chips de categoría** en la Tienda (`Todos`, `Plugins`, `Themes` y categorías dinámicas como `Scripting`, `Editor`).
+- **Botón de ajustes (⚙)** junto a Instalar/Reinstalar/Interruptor para plugins que declaren `settings` (`string`, `bool`, `select`, `int`), guardados en `index.json` y sustituidos de forma segura con comillas POSIX `{setting.<clave>}`.
+- **Vista de detalle al tocar el nombre o icono:** metadatos, permisos, SHA-256 y galería de **capturas de pantalla** con vista a pantalla completa.
+
+### 🐍 Fix de Python Runner (`v1.1.0`)
+- Diagnóstico claro cuando `python3` no está en el shell del sistema Android (con soporte para ruta personalizada `python_bin`, salida sin buffer `unbuffered`, ejecución opcional con root para Termux `use_root`, y detección automática de `python3`, `python`, `$PREFIX/bin/python3` y `/data/data/com.termux/files/usr/bin/python3` ajustando `LD_LIBRARY_PATH`).
+- Tanto el toque normal como el menú de pulsación larga (`MtFileMenuHelper`) respetan los ajustes guardados del plugin.
+
+### 🎨 Temas `.omtheme` completos y restauración limpia
+- Los **17 iconos** personalizables se aplican ahora también a los botones `toolbar_menu` y `toolbar_more` del explorador.
+- Al cambiar o desactivar un tema, tanto el explorador como la terminal restauran los iconos y tintes vectoriales originales según el estilo de iconos activo (corregido también que abrir una sesión de terminal pisara los iconos de detener y auditar).
+- Actualización en vivo en el explorador aunque dos temas compartan colores y solo cambien sus iconos.
+
+### 🧩 Plugins `.omplugin` en pulsación larga y traductor mejorado
+- El menú de pulsación larga (`MtFileMenuHelper`) muestra las acciones de terminal de los plugins activos (p. ej. **Run Python · Python Runner** sobre `.py`).
+- El diálogo de traducción por plugin en el editor de texto se abre al instante con selector de **11 idiomas** (`OmTranslateLanguages`), recuerda el último elegido y reutiliza en memoria los idiomas ya traducidos sin repetir llamadas de red.
+- Nuevas pruebas unitarias para el esquema real `registry.json` v1, cambios de tema, tamaño de iconos y selección de idioma.
+
+# OpenManager v3.6.20: Tienda de plugins `.omplugin` y temas `.omtheme`, barra inferior del menú lateral fija y repo oficial en GitHub
+
+### 🧩 Plugins `.omplugin` y temas `.omtheme` (seguros y en < 0,1 s)
+- Nuevo ecosistema declarativo de extensiones sin código DEX/SO arbitrario ni reflexión:
+  - **`.omplugin`**: añade acciones para archivos (ej. **Ejecutar Python** al tocar un `.py`, lanzando la terminal con ruta escapada con comillas simples POSIX) y acciones de selección en el editor de texto (ej. **Traducir (Plugin)** vía HTTPS con SSRF guard y timeout acotado).
+  - **`.omtheme`**: sobrescribe la paleta completa (`OpenManagerPalette`) y hasta **17 iconos personalizados PNG/WebP** (incluyendo **`terminal_send`** en la barra de composición de la terminal, barra superior/inferior de la terminal, menú lateral, barra superior y barra inferior) desde un `LruCache` en memoria.
+- **Tienda integrada (`Plugins y Temas`)** accesible desde el menú lateral: pestañas **Instalados**, **Tienda** y **Repos**, importación local tocando cualquier `.omplugin`/`.omtheme`, vista previa de permisos antes de instalar, verificación **SHA-256** en tiempo constante y soporte para múltiples repositorios de GitHub (`registry.json` con varios plugins/temas por repo).
+- **Repositorio oficial preconfigurado:** `https://github.com/uamo11/OpenManager-Plugins` con:
+  - `run-python-1.0.0.omplugin`
+  - `text-translator-1.0.0.omplugin`
+  - `cyber-emerald-1.0.0.omtheme` (con 17 iconos PNG 96×96 propios, incluyendo `terminal_send`).
+- **Seguridad reforzada (`OmPackageSecurity`):** lectura directa del directorio central del ZIP (bloquea zip-slip, enlaces simbólicos, bombas de compresión > 50×, nombres duplicados y cabeceras contradictorias), comprobación SSRF IPv4/IPv6 y escapado estricto POSIX.
+
+### 📌 Menú lateral
+- La barra inferior (**Acerca de** / **Salir**) queda ahora **siempre fijada al borde inferior** de la pantalla independientemente de cuántos marcadores o secciones haya (eliminado `drawerBottomSpace` / `fitDrawerContent()`), respetando el inset de la barra de navegación.
+
+# OpenManager v3.6.19: Ajustes de terminal en tema claro, reproductor de audio, barra de desplazamiento en ARSC y respaldo para APKs en Segundo Espacio
+
+### 🎨 Ajustes de terminal legibles en modo claro, oscuro y AMOLED
+- Las tarjetas, divisores y encabezados del diálogo **Ajustes de terminal** ahora siguen la paleta activa de la app (`OpenManagerPalette`). Se corrige el texto negro ilegible sobre tarjetas oscuras en modo claro.
+- Mejor contraste para el estado del paquete de expansión en modo claro.
+
+### 🎧 Reproductor de audio
+- Los botones **Repetir** y **Aleatorio** ya no se recortan en pantallas o diálogos estrechos (los espaciadores fijos pasan a ser flexibles).
+- Mayor contraste cuando están inactivos (`#666666 → #C8C8C8`).
+
+### 🌐 Traductor de `resources.arsc`
+- Añadida barra de desplazamiento rápido arrastrable (`ThemedFastScroller`) para moverse al instante entre miles de cadenas.
+
+### 📱 APKs de Segundo Espacio
+- Respaldo automático a copia temporal con root cuando el montaje FUSE/Segundo Espacio indica `canRead() == true` pero bloquea el análisis directo (`getPackageArchiveInfo` devuelve `null`), tanto en iconos de lista (serializados y cacheados en disco) como en diálogos de APK.
+- La copia temporal se marca como solo lectura (`setReadOnly()`) antes de abrirla en Android 14+/HyperOS y registra avisos claros en `logcat` (`OMApkIcon`) si falla.
+
 # OpenManager v3.6.18: Búsquedas DEX ultrarrápidas con cadenas gigantes, archivos con «:», notificaciones más ligeras y APKs en Segundo Espacio
 
 ### 🧩 Editor DEX ágil incluso con cadenas y búsquedas de megabytes

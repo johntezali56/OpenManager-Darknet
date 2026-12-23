@@ -22,8 +22,8 @@ android {
         //noinspection OldTargetApi
         targetSdk 36
         // -PomVersionCode / -PomVersionName let CI build an "older" app to test self-updates.
-        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 237
-        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.6.18'
+        versionCode project.hasProperty('omVersionCode') ? project.property('omVersionCode').toInteger() : 241
+        versionName project.hasProperty('omVersionName') ? project.property('omVersionName').toString() : '3.6.22'
         resValue 'string', 'app_version', versionName + ' (' + versionCode + ')'
         buildConfigField 'String', 'FILE_PROVIDIER_AUTHORITY', 'APPLICATION_ID + ".file_provider"'
         resValue 'string', 'app_provider_authority', applicationId + '.app_provider'
@@ -261,11 +261,51 @@ tasks.register('buildOmExtract') {
         }
     }
 }
+// om-py (native/om-py, PocketPy v2.2.1 MIT): ~470 KB native Python 3 runner compiled as
+// lib/<abi>/libom_py.so (16 KB page aligned, no root/Termux needed, W^X safe in nativeLibraryDir).
+def omPyOut = layout.buildDirectory.dir('generated/omPy/jniLibs')
+android.sourceSets.main.jniLibs.srcDirs += omPyOut
+tasks.register('buildOmPy') {
+    def pyDir = rootProject.file('native/om-py')
+    def mainSrc = new File(pyDir, 'om_py_main.c')
+    def pkSrc = new File(pyDir, 'pocketpy.c')
+    def pkHdr = new File(pyDir, 'pocketpy.h')
+    inputs.file(mainSrc)
+    inputs.file(pkSrc)
+    inputs.file(pkHdr)
+    outputs.dir(omPyOut)
+    doLast {
+        def abis = [
+                'arm64-v8a'  : 'aarch64-linux-android',
+                'armeabi-v7a': 'armv7a-linux-androideabi',
+                'x86_64'     : 'x86_64-linux-android',
+                'x86'        : 'i686-linux-android',
+        ]
+        def ndk = omSentinelNdk.get().asFile
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def bin = new File(ndk, "toolchains/llvm/prebuilt/${host}/bin")
+        def api = android.defaultConfig.minSdk
+        abis.each { abi, clangPrefix ->
+            def clang = new File(bin, "${clangPrefix}${api}-clang").path
+            def outDir = omPyOut.get().dir(abi).asFile
+            outDir.mkdirs()
+            def outBin = new File(outDir, 'libom_py.so')
+            omSentinelServices.execOps.exec {
+                commandLine clang, '-Os', '-fPIE', '-pie', '-DNDEBUG', '-std=c11',
+                        '-ffunction-sections', '-fdata-sections',
+                        '-Wl,-z,max-page-size=16384', '-Wl,--gc-sections', '-s',
+                        '-I', pyDir.path,
+                        '-o', outBin.path, mainSrc.path, pkSrc.path, '-lm', '-ldl'
+            }
+        }
+    }
+}
 // Only the APK needs them (unit tests do not): before the native libraries are merged.
 tasks.configureEach { task ->
     if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
         task.dependsOn 'buildOmSentinel'
         task.dependsOn 'buildOmExtract'
+        task.dependsOn 'buildOmPy'
     }
 }
 

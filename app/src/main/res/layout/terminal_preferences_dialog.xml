@@ -24,6 +24,7 @@
         <!-- SECTION 1: ENTORNO & DIRECTORIO                           -->
         <!-- ========================================================= -->
         <TextView
+            android:id="@+id/labelEnvSection"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -35,6 +36,7 @@
             android:fontFamily="monospace" />
 
         <LinearLayout
+            android:id="@+id/cardEnvSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -98,6 +100,7 @@
         <!-- SECTION 2: TIPOGRAFÍA & APARIENCIA                        -->
         <!-- ========================================================= -->
         <TextView
+            android:id="@+id/labelDisplaySection"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -110,6 +113,7 @@
             android:fontFamily="monospace" />
 
         <LinearLayout
+            android:id="@+id/cardDisplaySection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -163,7 +167,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="46dp"
-                android:background="#262D37" />
+                android:background="#262D37"
+                android:tag="om_divider" />
 
             <!-- 3. Tamaño de fuente -->
             <LinearLayout
@@ -214,7 +219,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="46dp"
-                android:background="#262D37" />
+                android:background="#262D37"
+                android:tag="om_divider" />
 
             <!-- 4. Mantener tema negro -->
             <LinearLayout
@@ -254,6 +260,7 @@
         <!-- SECTION 3: PRIVILEGIOS & EXPANSIÓN                        -->
         <!-- ========================================================= -->
         <TextView
+            android:id="@+id/labelSystemSection"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -266,6 +273,7 @@
             android:fontFamily="monospace" />
 
         <LinearLayout
+            android:id="@+id/cardSystemSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -309,7 +317,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="46dp"
-                android:background="#262D37" />
+                android:background="#262D37"
+                android:tag="om_divider" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -346,7 +355,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="46dp"
-                android:background="#262D37" />
+                android:background="#262D37"
+                android:tag="om_divider" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -383,7 +393,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="46dp"
-                android:background="#262D37" />
+                android:background="#262D37"
+                android:tag="om_divider" />
 
             <!-- 6. Paquete de expansión de terminal -->
             <LinearLayout

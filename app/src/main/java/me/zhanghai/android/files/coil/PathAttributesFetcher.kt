@@ -37,6 +37,7 @@ import me.zhanghai.android.files.file.lastModifiedInstant
 import me.zhanghai.android.files.filelist.isRemotePath
 import me.zhanghai.android.files.provider.common.AndroidFileTypeDetector
 import me.zhanghai.android.files.provider.common.newInputStream
+import me.zhanghai.android.files.provider.common.size
 import me.zhanghai.android.files.provider.content.resolver.ResolverException
 import me.zhanghai.android.files.provider.document.documentSupportsThumbnail
 import me.zhanghai.android.files.provider.document.isDocumentPath
@@ -72,16 +73,19 @@ class PathAttributesFetcher(
     private val videoFrameFetcherFactory: VideoFrameFetcher.Factory<Path>,
     private val pdfPageFetcherFactory: PdfPageFetcher.Factory<Path>
 ) : Fetcher {
+    private var usedReadableApkCopy = false
+
     override suspend fun fetch(): FetchResult? {
         val (path, attributes) = data
         val (width, height) = options.size
         val px = maxOf((width as? Dimension.Pixels)?.px ?: 0, (height as? Dimension.Pixels)?.px ?: 0)
+        val isApk = AndroidFileTypeDetector.getMimeType(path, attributes).asMimeType().isApk
         // Ultra RAM: the memory cache is tiny, so expensive thumbnails (video frame, APK icon,
         // PDF page) are kept as small files instead of being made again on every scroll back. So is
         // the icon of an APK only root can read, which takes a copy of the whole file.
-        if (px !in 1..512 ||
-            !(PerformanceModeManager.isEnabled || keepVideoFrameOnDisk() || isApkOnlyRootCanRead())
-        ) {
+        val cacheInitially = PerformanceModeManager.isEnabled || keepVideoFrameOnDisk() || isApkOnlyRootCanRead()
+        val canReadCache = cacheInitially || (isApk && path.isLinuxPath)
+        if (px !in 1..512 || !canReadCache) {
             return fetchUncached()
         }
         val context = options.context
@@ -95,7 +99,7 @@ class PathAttributesFetcher(
             }
         }
         val result = fetchUncached()
-        if (result is DrawableResult) {
+        if (result is DrawableResult && (cacheInitially || usedReadableApkCopy)) {
             ThumbnailDiskCache.put(context, key, result.drawable, px)
         }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
@@ -165,17 +169,35 @@ class PathAttributesFetcher(
         val mimeType = AndroidFileTypeDetector.getMimeType(data.first, data.second).asMimeType()
         when {
             mimeType.isApk && path.isGetPackageArchiveInfoCompatible -> {
+                var usedCopy = false
                 try {
                     if (!ReadableApkCopy.isNeeded(path)) {
-                        return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                        try {
+                            return appIconFetcherFactory.create(path, options, imageLoader).fetch()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (!path.isLinuxPath) throw e
+                            android.util.Log.w(
+                                "OMApkIcon",
+                                "Direct APK icon load failed for $path (${e.message}); trying root copy"
+                            )
+                        }
                     }
-                    return ReadableApkCopy.use(path, attributes.size(), options.context.cacheDir) {
+                    usedCopy = true
+                    usedReadableApkCopy = true
+                    val apkSize = attributes.size().takeIf { it > 0 }
+                        ?: runCatching { path.size() }.getOrDefault(0L)
+                    return ReadableApkCopy.use(path, apkSize, options.context.cacheDir) {
                         appIconFetcherFactory.create(it, options, imageLoader).fetch()
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    android.util.Log.w(
+                        "OMApkIcon",
+                        "Failed to load APK icon for $path (copy=$usedCopy): ${e.message}"
+                    )
                 }
             }
             mimeType.isImage || mimeType == MimeType.GENERIC -> {
@@ -228,7 +250,7 @@ class PathAttributesFetcher(
         ) {
             override fun getApplicationInfo(data: Path): Pair<ApplicationInfo, Closeable?> {
                 val (packageInfo, closeable) =
-                    context.packageManager.getPackageArchiveInfoCompat(data, 0)
+                    context.packageManager.getPackageArchiveInfoCompat(data, 0, fallbackCopyOnNull = false)
                 val applicationInfo = packageInfo?.applicationInfo
                 if (applicationInfo == null) {
                     closeable?.close()
