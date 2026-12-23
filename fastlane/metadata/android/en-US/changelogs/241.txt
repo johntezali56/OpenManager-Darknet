@@ -1,0 +1,4 @@
+• Built-in native Python 3 runner (om-py, PocketPy v2.2.1, ~472 KB C11, MIT, 16 KB page aligned, no root or Termux needed)
+• Linked as om-py, python3, and python at the end of terminal PATH so any real system/Termux CPython still takes priority
+• Instant startup (~10-15 ms) with os, sys (CPython-style argv), math, json, time, random, collections, functools, io, base64, datetime
+• Works seamlessly with Python Runner v1.2.0 (engine selector: auto / embedded / system) and directly in Terminal

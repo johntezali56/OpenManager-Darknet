@@ -274,34 +274,46 @@ object TerminalExpansionManager {
         "stat", "tail", "tar", "unzstd", "xxd", "zstd", "zstdcat"
     )
 
+    /** Built-in lightweight Python 3 runner (native/om-py, PocketPy v2.2.1). */
+    private val OM_PY_ALIASES = listOf("om-py", "python3", "python")
+
     /**
-     * Links every om-box tool name to nativeLibraryDir/libom_box.so in files/om-box/bin. The links
+     * Links every om-box tool name to nativeLibraryDir/libom_box.so in files/om-box/bin,
+     * and om-py/python3/python to nativeLibraryDir/libom_py.so when bundled. The links
      * live in app data but point at the installed library, so SELinux lets them run (a copy would
-     * not). The folder goes at the end of PATH: toybox keeps its tools, om-box adds what is missing
-     * (zstd, xxd on old releases...) and `om-box <tool>` always reaches its own version.
+     * not). The folder goes at the end of PATH: toybox keeps its tools, real system/Termux python3
+     * keeps priority when installed, and om-py works out of the box with no root or Termux.
      * The library moves with every update (/data/app/~~random/), so stale links are replaced.
      */
     fun ensureOmBox(context: Context): File? {
-        val lib = File(context.applicationInfo?.nativeLibraryDir ?: return null, "libom_box.so")
-        if (!lib.isFile) return null
+        val nativeDir = context.applicationInfo?.nativeLibraryDir ?: return null
+        val lib = File(nativeDir, "libom_box.so")
+        val pyLib = File(nativeDir, "libom_py.so")
+        if (!lib.isFile && !pyLib.isFile) return null
         val dir = File(context.filesDir, "om-box/bin")
         if (!dir.isDirectory && !dir.mkdirs()) return null
         var linked = 0
-        for (tool in OM_BOX_TOOLS) {
-            val link = File(dir, tool)
+        fun linkTool(name: String, target: File) {
+            val link = File(dir, name)
             try {
                 val current = try { android.system.Os.readlink(link.path) } catch (_: Throwable) { null }
-                if (current != lib.path) {
+                if (current != target.path) {
                     link.delete()
-                    android.system.Os.symlink(lib.path, link.path)
+                    android.system.Os.symlink(target.path, link.path)
                 }
                 linked++
             } catch (e: Throwable) {
-                android.util.Log.w("OMBox", "Could not link $tool: $e")
+                android.util.Log.w("OMBox", "Could not link $name: $e")
             }
         }
+        if (lib.isFile) {
+            for (tool in OM_BOX_TOOLS) linkTool(tool, lib)
+        }
+        if (pyLib.isFile) {
+            for (alias in OM_PY_ALIASES) linkTool(alias, pyLib)
+        }
         if (me.zhanghai.android.files.BuildConfig.DEBUG) {
-            android.util.Log.d("OMBox", "Linked $linked tools in ${dir.path} -> ${lib.path}")
+            android.util.Log.d("OMBox", "Linked $linked tools in ${dir.path}")
         }
         return if (linked > 0) dir else null
     }
