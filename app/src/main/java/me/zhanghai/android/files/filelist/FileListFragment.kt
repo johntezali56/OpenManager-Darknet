@@ -3211,15 +3211,18 @@ class FileListFragment : Fragment(), BreadcrumbLayout.Listener, FileListAdapter.
                     .setTitle(fileName)
                     .setItems(labels.toTypedArray()) { _, which ->
                         if (which < pluginActions.size) {
-                            val (_, action) = pluginActions[which]
+                            val (plugin, action) = pluginActions[which]
                             runCatching {
+                                val settings = me.zhanghai.android.files.extensions.OmPluginManager.settingsFor(plugin.id)
                                 val (cmd, cwd) = me.zhanghai.android.files.extensions.OmActionExecutor
-                                    .buildTerminalInvocation(action, pathString)
+                                    .buildTerminalInvocation(action, pathString, settings)
+                                val forceRoot = settings["use_root"]?.equals("true", ignoreCase = true)
                                 startActivity(
                                     me.zhanghai.android.files.terminal.TerminalActivity.createIntent(
                                         requireContext(),
                                         path = cwd,
-                                        command = cmd
+                                        command = cmd,
+                                        forceRoot = if (forceRoot == true) true else null
                                     )
                                 )
                             }.onFailure { err ->

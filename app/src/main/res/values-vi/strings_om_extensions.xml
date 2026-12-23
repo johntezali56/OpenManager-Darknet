@@ -34,5 +34,13 @@
     <string name="om_ext_translate_result_title">Bản dịch</string>
     <string name="om_ext_translate_replace">Thay thế</string>
     <string name="om_ext_translate_error_format">Lỗi dịch: %1$s</string>
+    <string name="om_ext_translate_to_format">Dịch sang: %1$s</string>
     <string name="om_ext_open_default">Mở bình thường</string>
+    <string name="om_ext_cat_all">Tất cả</string>
+    <string name="om_ext_plugin_settings">Cài đặt</string>
+    <string name="om_ext_settings_saved">Đã lưu cài đặt</string>
+    <string name="om_ext_settings_reset">Đặt lại</string>
+    <string name="om_ext_screenshots_title">XEM TRƯỚC</string>
+    <string name="om_ext_permissions_header">QUYỀN</string>
+    <string name="om_ext_has_screenshots">Ảnh chụp</string>
 </resources>

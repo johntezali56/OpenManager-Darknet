@@ -8,24 +8,35 @@ package me.zhanghai.android.files.filelist
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isVisible
 import me.zhanghai.android.files.R
+import me.zhanghai.android.files.extensions.OmActionExecutor
+import me.zhanghai.android.files.extensions.OmPluginAction
+import me.zhanghai.android.files.extensions.OmPluginManager
+import me.zhanghai.android.files.extensions.OmRunnerKind
 import me.zhanghai.android.files.file.FileItem
 import me.zhanghai.android.files.file.fileSize
 import me.zhanghai.android.files.file.formatMtDate
 import me.zhanghai.android.files.file.formatSelectionSize
 import me.zhanghai.android.files.provider.archive.isArchivePath
+import me.zhanghai.android.files.provider.linux.isLinuxPath
+import me.zhanghai.android.files.terminal.TerminalActivity
 import me.zhanghai.android.files.theme.custom.OpenManagerPalette
 import me.zhanghai.android.files.ui.bindToLifecycle
 import me.zhanghai.android.files.ui.dismissSafely
@@ -58,6 +69,10 @@ object MtFileMenuHelper {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_mt_file_menu, null)
         dialog.setContentView(view)
         dialog.bindToLifecycle(fragment.viewLifecycleOwner)
+        if (isSingleFile && !isDirectory && !isArchivePath && !isBlockPartition && file.path.isLinuxPath) {
+            // Before the palette, which recolors these rows like the ones in the layout.
+            addPluginActions(fragment, file, view as LinearLayout, dialog)
+        }
         OpenManagerPalette.from(context).applyToDialogSurface(view, cornerRadiusDp = 12f, strokeWidthDp = 1f)
 
         dialog.window?.apply {
@@ -334,6 +349,94 @@ object MtFileMenuHelper {
         }
 
         dialog.show()
+    }
+
+    /**
+     * One row per terminal action of the enabled plugins for this kind of file ("Run Python" on a
+     * .py), above the usual ones. Without any, the menu gets no extra view.
+     */
+    private fun addPluginActions(
+        fragment: FileListFragment,
+        file: FileItem,
+        root: LinearLayout,
+        dialog: AppCompatDialog
+    ) {
+        val actions = OmPluginManager.fileActionsFor(file.extension)
+            .filter { (_, action) -> action.runner.kind == OmRunnerKind.TERMINAL_COMMAND }
+        if (actions.isEmpty()) return
+        val context = root.context
+        fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).toInt()
+
+        val rows = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val ripple = TypedValue().also {
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+        }.resourceId
+        for ((plugin, action) in actions) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPaddingRelative(dp(12), 0, dp(8), 0)
+                setBackgroundResource(ripple)
+                setOnClickListener {
+                    dialog.dismissSafely()
+                    runPluginAction(fragment, file, plugin, action)
+                }
+            }
+            row.addView(ImageView(context).apply {
+                setImageResource(
+                    if (action.icon == "terminal") R.drawable.terminal_icon_white_24dp else R.drawable.ic_perf_bolt_24dp
+                )
+                imageTintList = ColorStateList.valueOf(0xFFE0E0E0.toInt())
+            }, LinearLayout.LayoutParams(dp(22), dp(22)))
+            row.addView(TextView(context).apply {
+                text = "${action.title} · ${plugin.name}"
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                setPaddingRelative(dp(12), 0, 0, 0)
+                setSingleLine()
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        }
+
+        // Above the grid of actions, the last child. Many plugins scroll in the space of 2.5 rows.
+        val section = if (actions.size <= 2) rows else ScrollView(context).apply { addView(rows) }
+        val height = if (actions.size <= 2) ViewGroup.LayoutParams.WRAP_CONTENT else dp(124)
+        root.addView(
+            section, root.childCount - 1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
+        )
+        root.addView(
+            View(context).apply { setBackgroundColor(0xFF383838.toInt()) },
+            root.childCount - 1,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        )
+    }
+
+    private fun runPluginAction(
+        fragment: FileListFragment,
+        file: FileItem,
+        plugin: me.zhanghai.android.files.extensions.OmPluginManifest,
+        action: OmPluginAction
+    ) {
+        val context = fragment.context ?: return
+        runCatching {
+            val settings = me.zhanghai.android.files.extensions.OmPluginManager.settingsFor(plugin.id)
+            val (command, cwd) = OmActionExecutor.buildTerminalInvocation(action, file.path.toString(), settings)
+            val forceRoot = settings["use_root"]?.equals("true", ignoreCase = true)
+            fragment.startActivity(
+                TerminalActivity.createIntent(
+                    context,
+                    path = cwd,
+                    command = command,
+                    forceRoot = if (forceRoot == true) true else null
+                )
+            )
+        }.onFailure {
+            Toast.makeText(context, it.message ?: it.toString(), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showToolsMenu(

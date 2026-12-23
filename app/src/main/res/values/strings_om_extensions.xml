@@ -34,5 +34,13 @@
     <string name="om_ext_translate_result_title">Translation</string>
     <string name="om_ext_translate_replace">Replace</string>
     <string name="om_ext_translate_error_format">Translation error: %1$s</string>
+    <string name="om_ext_translate_to_format">Translate to: %1$s</string>
     <string name="om_ext_open_default">Open normally</string>
+    <string name="om_ext_cat_all">All</string>
+    <string name="om_ext_plugin_settings">Settings</string>
+    <string name="om_ext_settings_saved">Settings saved</string>
+    <string name="om_ext_settings_reset">Reset defaults</string>
+    <string name="om_ext_screenshots_title">PREVIEW</string>
+    <string name="om_ext_permissions_header">PERMISSIONS</string>
+    <string name="om_ext_has_screenshots">Preview</string>
 </resources>

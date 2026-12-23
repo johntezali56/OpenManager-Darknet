@@ -1,0 +1,5 @@
+• Store UI: icon squares, category filter chips, Settings gear button for configurable plugins, and detail dialog with screenshot previews
+• Python Runner v1.1.0: detects python3/python/Termux paths, adds Settings (custom path, unbuffered, root for Termux), and clear diagnostics on Android
+• .omtheme: all 17 icon slots now include explorer toolbar_menu and toolbar_more; removing a theme restores original vector icons and tints
+• Long-press menu runs plugin actions with saved settings; plugin translator dialog offers 11 languages with caching
+• Added unit tests for safe setting placeholders, validation, registry media fields, theme swaps, and icon bounds
