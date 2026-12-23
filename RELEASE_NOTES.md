@@ -1,3 +1,13 @@
+# OpenManager v3.6.22: Motor nativo Python 3 integrado (`om-py` / PocketPy v2.2.1, ~470 KB, sin root ni Termux)
+
+### 🐍 Python 3 nativo ultrarrápido sin instalar nada externo
+- Integrado **`libom_py.so`** (`PocketPy v2.2.1`, C11 puro, licencia MIT, **~472 KB** por arquitectura sin dependencias externas, alineado a **16 KB** para Android 15+ y compatible con **W^X / SELinux** en Android 10–16).
+- Enlazado automáticamente como `om-py`, `python3` y `python` al final del `PATH` de la terminal:
+  - Si tienes un `python3` real (sistema o Termux), **siempre tiene prioridad**.
+  - En cualquier Android sin Termux ni root, ejecutar un `.py` desde el plugin **Python Runner (`v1.2.0`)** o desde la terminal (`python3 hello.py`, `om-py -c "..."`, REPL interactivo) funciona al instante (**~10–15 ms** de arranque).
+- Incluye `sys` (con `sys.argv[0]` compatible con CPython), `os`, `math`, `json`, `time`, `random`, `collections`, `functools`, `io`, `base64`, `datetime`, clases, *f-strings* y *list comprehensions*.
+- El plugin **`Python Runner v1.2.0`** añade selector de motor (`auto` / `embedded` / `system`) y el nuevo icono oficial sin fondo (y **`Text Translator v1.2.0`** su nuevo icono limpio `A/文` sin fondo).
+
 # OpenManager v3.6.21: Tienda de plugins renovada (iconos, categorías, ajustes y vista de detalle), Python Runner v1.1.0 y pulido de `.omtheme`
 
 ### 🛍️ Tienda de plugins y temas renovada

@@ -1,0 +1,4 @@
+• 内置轻量级原生 Python 3 运行时（om-py，PocketPy v2.2.1，约 472 KB 纯 C11，MIT，16 KB 页对齐，免 Root 免 Termux）
+• 以 om-py、python3 和 python 链接至终端 PATH 末尾，若系统/Termux 已安装真实 CPython 则始终优先使用
+• 毫秒级启动（约 10–15 ms），支持 os、sys（兼容 CPython 的 argv）、math、json、time、random、collections、functools、io、base64 与 datetime
+• 配合 Python Runner v1.2.0 插件（引擎选择：auto / embedded / system）与终端直接运行开箱即用
